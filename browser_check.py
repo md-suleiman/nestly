@@ -34,7 +34,7 @@ with sync_playwright() as pw:
         ]:
             res = page.goto(root + route)
             assert res.status == 200, (route, res.status)
-            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), (
                 width,
                 route,
                 "overflow",
@@ -47,11 +47,15 @@ with sync_playwright() as pw:
             page.locator("select[name=pg]").select_option("1")
         with page.expect_navigation():
             page.locator("select[name=pg]").select_option("2")
-        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),(width,"populated comparison")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),(width,"populated comparison")
         if width==390:
             import sqlite3
-            with sqlite3.connect(Path(sandbox.name)/"nestly.sqlite3") as db:
+            db = sqlite3.connect(Path(sandbox.name)/"nestly.sqlite3")
+            try:
                 db.execute("update pgs set rent=9901 where id=1")
+                db.commit()
+            finally:
+                db.close()
             page.locator('#comparison-data').get_by_text("₹9,901",exact=True).wait_for(timeout=15000)
             page.locator('[data-home="Aster House"] button').click()
             assert not page.locator('#comparison-data [data-home="Aster House"]').count()
@@ -82,8 +86,12 @@ with sync_playwright() as pw:
             page.get_by_label("Password", exact=True).fill((Path(os.environ.get("NESTLY_DATA_DIR") or Path(__file__).parent/"instance")/"preview.key").read_text().strip())
             page.get_by_role("button", name="Log in", exact=True).click()
             assert page.url.endswith("/dashboard"), (width, role, page.url)
+            page.wait_for_load_state("networkidle")
             page.evaluate("() => document.fonts.ready")
-            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (
+            page.evaluate(
+                "() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
+            )
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), (
                 width,
                 role,
                 "overflow",

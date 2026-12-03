@@ -20,7 +20,7 @@ document.addEventListener("click", (e) => {
       fail();
       return;
     }
-    status.textContent = "Finding your locationâ€¦";
+    status.textContent = "Finding your location...";
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         form.elements.lat.value = pos.coords.latitude;

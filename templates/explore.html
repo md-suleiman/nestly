@@ -20,7 +20,7 @@
         </label>
       </div>
       <details class="filter-panel" {{'open' if request.args.filters}}>
-        <summary>{{ icon('filter',17) }} Filters<span>{{ active|length }}</span></summary>
+        <summary>{{ icon('filter',17) }} Filter PGs<span aria-label="{{ active|length }} active filters">{{ active|length }}</span></summary>
         <div class="filter-body"><h3>Locality</h3><div class="checks">{% for place in localities %}<a class="chip" href="{{url_for('explore',q=place)}}" data-locality="{{place}}">{{place}}</a>{% endfor %}</div>
         <div class="fields">
           {% for k,label,max in [('rent','Maximum rent (₹)',10000000),('score','Minimum Trust Score',100),('distance','Maximum distance (km)',20000)] %}

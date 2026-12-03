@@ -1,4 +1,33 @@
 @font-face {font-family:"DM Sans";src:url("/static/fonts/dm-sans.ttf") format("truetype");font-style:normal;font-weight:100 1000;font-display:swap;}
+html {
+  scrollbar-color: #a7b9ad transparent;
+  scrollbar-width: thin;
+}
+html::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+html::-webkit-scrollbar-track {
+  background: transparent;
+}
+html::-webkit-scrollbar-thumb {
+  background-color: #a7b9ad;
+  background-clip: content-box;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  transition: background-color 180ms ease;
+}
+html::-webkit-scrollbar-thumb:hover {
+  background-color: #789382;
+}
+html::-webkit-scrollbar-thumb:active {
+  background-color: #567663;
+}
+@media (prefers-reduced-motion: reduce) {
+  html::-webkit-scrollbar-thumb {
+    transition: none;
+  }
+}
 * {
   box-sizing: border-box;
 }
@@ -367,12 +396,16 @@ small,
 }
 .pgcard {
   box-shadow: 0 2px 6px #23433208;
+  min-width: 0;
 }
 .cardphoto {
   display: block;
   position: relative;
+  width: 100%;
+  min-width: 0;
   height: clamp(165px, 13.5vw, 225px);
   background: #e5e9e0;
+  overflow: hidden;
 }
 .cardphoto img,
 .cover,
@@ -880,7 +913,7 @@ img {
 .admin-stats strong{font-size:1.8rem}.filter-panel{background:#f4f7f2;border-radius:8px;padding:11px 14px}.filter-panel summary{min-height:32px}
 .js .fallback-submit{display:none}
 .working{opacity:.7;cursor:progress}
-.working:after{content:"â€¦"}
+.working:after{content:"..."}
 .image-fallback{background:#e5eee5;padding:20px;display:grid;place-items:center}
 .cardfoot{align-items:flex-start}.cardfoot .trustpill{max-width:55%}
 #trust-score{scroll-margin:12px}
@@ -893,6 +926,7 @@ img {
 @media(max-width:680px){.launch-panel{grid-template-columns:1fr;gap:14px}}
 
 .filters .filter-panel{background:transparent;padding:0;border:0}
+.filter-panel>summary{cursor:pointer}
 .filter-panel>summary{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border:1px solid #597e6a;border-radius:9px;background:#ecf4eb;min-height:44px;list-style:none}
 .filter-panel>summary::-webkit-details-marker{display:none}
 .filter-panel>summary span{display:grid;place-items:center;border-radius:50%;background:#245a43;color:white;min-width:24px;height:24px}

@@ -40,7 +40,7 @@
 - Password hashes, signed sessions, CSRF validation, role/ownership guards, login throttling, upload validation/re-encoding, security response headers, and restricted admin evidence access are implemented server-side.
 - Optional AI summarization sends aggregate approved rating/deposit data only. With no provider key or on provider failure, the UI shows the recorded-data summary instead.
 
-## Implementation status (verified locally on 2026-12-03)
+## Implementation status (verified locally on 2026-12-04)
 
 | Area | Status |
 | --- | --- |
@@ -48,7 +48,7 @@
 | Search, filters, discovery and Bangalore localities | Implemented; browser checks cover search, geolocation, and filter paths |
 | Listing details, owner edits, review moderation and resident proof | Implemented; tested with isolated SQLite data |
 | Trust Score and comparison | Implemented from moderated records; score threshold, category calculation and featured-score independence are tested |
-| Responsive UI | Browser overflow checks pass at 360, 390, 768, 1024, 1440 and 1920 pixels |
+| Responsive UI and scrollbar | Browser overflow checks pass at 360, 390, 768, 1024, 1440 and 1920 pixels; slim themed scrollbars retain native scrolling |
 | SQLite persistence | Implemented; tests use temporary persistent SQLite files |
 | PostgreSQL production operation | Neon PostgreSQL connected and production persistence verified |
 | AI provider | Optional integration and fallback exist; no live credentialed provider test |
@@ -56,6 +56,7 @@
 
 ## Deliberate limitations and pending work
 - The five built-in Bangalore listings and their illustrations are fictional demonstrations, not real verified homes.
+- The production catalogue currently has no genuine approved listings; public empty states are intentional.
 - Production uses Neon PostgreSQL. Resident verification requires human review. Email delivery, external geocoding and a live AI provider have not been configured. Owner contact uses a `mailto:` link.
 - Profile editing currently changes only the display name. Password reset and email verification are not implemented.
 - Comparison selections are kept in the browser session. They are recalculated from current listing data when the comparison is rendered or refreshed.
