@@ -73,3 +73,5 @@ python -m unittest -v test_nestly
 
 The suite uses an isolated temporary database and image directory. For browser checks, start the seeded app, install Playwright in your test environment and run `python browser_check.py` with Google Chrome installed. The browser check exercises real forms at desktop, tablet and phone widths. See HANDOFF.md for verification results and continuation instructions.
 
+
+The optional mobile workflow check runs its own temporary server and database. Install the test dependency with `python -m pip install playwright`, then run `python browser_workflow.py` with Chrome installed. It exercises listing creation, admin verification, student registration, residency evidence, review approval, photo reporting and manual location fallback through the rendered forms.

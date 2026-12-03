@@ -1,13 +1,39 @@
 # Nestly handoff
-## Foundation
-Empty workspace inspected. The project uses Flask, server-rendered Jinja, SQLite, Pillow and progressively enhanced HTML forms. Database setup lives in schema.sql. Demo seeding and score calculations live in model.py. Runtime files belong in instance/. See README.md for environment and execution instructions.
-## Stage tracker
-- In progress: database, demo fixtures, trust calculations.
-- Pending: public discovery, authentication, owner/student/admin workflows and end-to-end verification.
 
+## Current state
+The local MVP is runnable. Git history records the database foundation, application workflows, verification and final handoff. The source archive includes every tracked application file. Runtime data, private evidence, session secrets and the Git directory are excluded from the archive.
 
-## Public discovery, authentication and management modules
-Implemented server-rendered public discovery, geolocation, manual distance origin, comparison and role dashboards. Completed evidence-gated reviews and photo uploads, approval queues, deposit reports, owner edits and report moderation. Core workflows await automated integration and browser testing. No AI credential detected, so review summaries use recorded data.
+## Completed modules
+- [x] Flask/Jinja application, persistent SQLite database, bootstrap schema and five labelled Bangalore fixtures.
+- [x] Student and owner registration, password hashing, signed sessions, CSRF checks, per-account/IP login throttling, profile updates and role dashboards.
+- [x] Search across cities, locality recommendations, current-location search, manual distance origins, rent/facility/distance/trust filtering and sorting.
+- [x] Owner-managed properties, image upload, room availability, edit re-verification and public owner contact.
+- [x] Separate residency evidence storage, manual admin approval, per-PG review eligibility and one review per resident per listing.
+- [x] Food and safety subratings, deposit reporting, moderated reviews and labelled feedback summaries.
+- [x] Verified resident photo updates, dates, photo/information reports and admin resolution.
+- [x] Evidence-derived Trust Scores with equal weights, minimum evidence threshold, category breakdown and public scoring guide.
+- [x] Featured visibility managed independently of scoring. Three-way comparison and locality-adjusted value-for-money recommendation.
+- [x] Admin management of users, listing visibility, residency, reviews, reports and featured state.
+- [x] Desktop, tablet and mobile layouts, local fonts/images, setup guide, environment template and tracked source archive.
+- [x] Optional server-side AI request implementation, aggregate-only payload and graceful fallback.
 
-## Integration verification
-Five isolated integration tests passed. They cover public pages, search, sorting, comparison, fresh student and owner registration, sessions, profile changes, private evidence access, validation, approval and rejection, food and safety subratings, deposit disputes and delays, reporting, image validation, review and photo provenance, and score recomputation. Added aggregate-only AI support with tests for missing credentials, simulated success and simulated timeout. No live API key was available.
+## Verification and fixes
+- Five integration tests passed on the final source. These use fresh SQLite files and exercise all three roles, denied permissions, hidden evidence, invalid and valid images, review approval/revocation, food and safety values, deposit reporting, search/sort/filter, comparison, photo recency and insufficient evidence. Changing featured status preserves the score.
+- Chrome checks passed at widths of 320, 390, 768 and 1440 pixels. They cover seven public routes, role dashboards, login/logout, home tabs, working assets, search and geolocation. No page-level horizontal overflow was observed.
+- A separate 390-pixel browser test passed through real owner creation and admin publication, student signup, residency approval, review moderation, upload/report/removal, and permission-denied manual location selection. It uses its own temporary data.
+- Verified fresh non-demo admin bootstrap with no sample listings. The app refuses to open a demo database with demo mode disabled.
+- Fixed demo photo provenance by bundling distinct illustrations for owner photographs and resident-update fixtures. Fixed stale hidden listings occupying comparison slots. Fixed singular room wording.
+- The mobile test harness initially matched both an upload control and its submit button. Its permission-denial simulation also initially returned a callable. Both test harness issues were corrected and the complete scenario passed. An attempted WOFF2 font fetch returned another format, so the final build uses the bundled, licensed variable TTF.
+- No known failing application tests at handoff.
+
+## Partially verified and external work
+Live OpenAI summarization has no credentialed test in this environment. Missing credentials and provider failures return the recorded-data summary. Simulated success and timeout are tested. Browser geolocation was tested with controlled coordinates and a permission-denied simulation. Device GPS and email delivery depend on the user's browser and mail client. Demo contact addresses are illustrative.
+Production hosting, HTTPS configuration and real-world verification operations belong to deployment. This deliverable runs locally. No hosted production rollout has been performed.
+
+## Exact continuation procedure
+1. Open this directory as the project root. Read AGENTS.md and README.md. Check `git status --short` and `git log -4 --oneline`. Inspect existing routes and schemas before editing.
+2. Install requirements.txt in a virtual environment. Run `python app.py` and open http://127.0.0.1:5128. Look up the three demo logins in README.md. Local data persists under instance/ unless NESTLY_DATA_DIR is set.
+3. Run `python -m unittest -v test_nestly`. For browser verification, install Playwright and Chrome. Run `python browser_check.py` against a clean seeded server, and `python browser_workflow.py` for an isolated cross-role scenario. Tests that assert fixture counts expect the original sample state.
+4. For database changes, keep schema.sql compatible with fresh installs and provide an explicit upgrade for existing databases. Preserve users, uploads, role checks and review provenance. Never reseed a live database.
+5. Consult .env.example for environment variable names and README.md for their meanings, production bootstrap and backup details. Set variables on the server. Keep keys and runtime files out of Git.
+6. After each feature, rerun the affected workflows, document any failed or unverified behavior here and commit the working change. Continue the existing codebase.

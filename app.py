@@ -67,6 +67,12 @@ _db.close()
 def prepare():
     if request.endpoint == "static":
         return
+    if "csrf" not in session:
+        session["csrf"] = secrets.token_urlsafe(32)
+    if request.method == "POST" and not hmac.compare_digest(
+        session["csrf"].encode(), request.form.get("csrf", "").encode()
+    ):
+        abort(400, "This form expired. Reload the page and try again.")
     g.db = connect(DATA / "nestly.sqlite3")
     if request.method == "POST":
         g.db.execute("BEGIN IMMEDIATE")
@@ -74,12 +80,6 @@ def prepare():
         "select id,role,name,email,demo from users where id=? and active=1",
         (session.get("uid"),),
     ).fetchone()
-    if "csrf" not in session:
-        session["csrf"] = secrets.token_urlsafe(32)
-    if request.method == "POST" and not hmac.compare_digest(
-        session["csrf"], request.form.get("csrf", "")
-    ):
-        abort(400, "This form expired. Reload the page and try again.")
 
 
 @app.teardown_request
