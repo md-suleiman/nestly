@@ -1,0 +1,2 @@
+# Continuing Nestly
+Read HANDOFF.md and README.md first. Inspect the existing routes, schema and tests before changing behavior. Run tests in a temporary database. Keep demo records labelled. Authorize every private mutation server-side. Sponsored placement must never enter score calculations. Update HANDOFF.md and commit each working milestone. Never commit instance data, uploads, passwords for real accounts or API keys.
