@@ -79,3 +79,6 @@ The suite uses an isolated temporary database and image directory. For browser c
 
 
 The optional mobile workflow check runs its own temporary server and database. Install the test dependency with `python -m pip install playwright`, then run `python browser_workflow.py` with Chrome installed. It exercises listing creation, admin verification, student registration, residency evidence, review approval, photo reporting and manual location fallback through the rendered forms.
+
+## Source and deployment status
+The public repository is [md-suleiman/nestly](https://github.com/md-suleiman/nestly). The Vercel project tracks main and has the preferred domain assigned. See the latest dated entry in HANDOFF.md for database provisioning, deployment and live verification status.

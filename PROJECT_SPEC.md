@@ -61,3 +61,6 @@
 - Comparison selections are kept in the browser session. They are recalculated from current listing data when the comparison is rendered or refreshed.
 - Before public production use, create/connect the public GitHub repository, provision PostgreSQL, securely set Vercel production variables, deploy from `main`, and test the actual deployed URL and database workflows.
 - No rent payments, booking checkout, or complex chat are in scope.
+
+## Release status — 2026-12-04
+The public source is available on [GitHub](https://github.com/md-suleiman/nestly). The Vercel project is linked to main and its production domain is assigned. The application passed the production migration and cross-role workflow against an isolated PostgreSQL server. Production launch and live testing await the hosted database connection. See HANDOFF.md for release instructions.
