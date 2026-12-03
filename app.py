@@ -1,0 +1,369 @@
+import hmac
+import math
+import os
+import re
+import secrets
+import time
+import uuid
+import warnings
+from functools import wraps
+from pathlib import Path
+
+from flask import (Flask, abort, flash, g, redirect, render_template, request,
+                   send_from_directory, session, url_for)
+from PIL import Image, ImageOps, UnidentifiedImageError
+from werkzeug.security import check_password_hash, generate_password_hash
+from model import FACILITIES, FOOD, SAFETY, LOCALITIES, COORDS, TODAY, connect, details, init, km
+
+ROOT=Path(__file__).resolve().parent
+DATA=Path(os.getenv('NESTLY_DATA_DIR') or ROOT/'instance').resolve()
+DATA.mkdir(parents=True,exist_ok=True)
+for sub in ('media','evidence'): (DATA/sub).mkdir(exist_ok=True)
+keyfile=DATA/'session.key'
+if not os.getenv('NESTLY_SECRET_KEY') and not keyfile.exists():
+    try:
+        with keyfile.open('x') as f: f.write(secrets.token_hex(32))
+    except FileExistsError: pass
+app=Flask(__name__)
+app.config.update(SECRET_KEY=os.getenv('NESTLY_SECRET_KEY') or keyfile.read_text(),MAX_CONTENT_LENGTH=6*1024*1024,
+                  SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE='Lax',SESSION_COOKIE_SECURE=os.getenv('NESTLY_COOKIE_SECURE')=='1')
+DEMO=os.getenv('NESTLY_DEMO','1')=='1'
+_db=connect(DATA/'nestly.sqlite3')
+init(_db,DEMO)
+_db.close()
+
+@app.before_request
+def prepare():
+    if request.endpoint=='static': return
+    g.db=connect(DATA/'nestly.sqlite3')
+    g.user=g.db.execute('select id,role,name,email,demo from users where id=? and active=1',(session.get('uid'),)).fetchone()
+    if 'csrf' not in session: session['csrf']=secrets.token_urlsafe(32)
+    if request.method=='POST' and not hmac.compare_digest(session['csrf'],request.form.get('csrf','')):
+        abort(400,'This form expired. Reload the page and try again.')
+
+@app.teardown_request
+def close(error):
+    if hasattr(g,'db'): g.db.close()
+
+@app.after_request
+def headers(r):
+    r.headers['X-Content-Type-Options']='nosniff'
+    r.headers['X-Frame-Options']='DENY'
+    r.headers['Referrer-Policy']='same-origin'
+    if request.endpoint!='static': r.headers['Cache-Control']='private, no-store'
+    return r
+
+@app.context_processor
+def shared():
+    return dict(me=g.get('user'),demo=DEMO,localities=LOCALITIES,facilities=FACILITIES,food_keys=FOOD,safety_keys=SAFETY,comparison=session.get('compare',[]))
+
+def rows(sql,*args): return g.db.execute(sql,args).fetchall()
+def one(sql,*args): return g.db.execute(sql,args).fetchone()
+def run(sql,*args): return g.db.execute(sql,args)
+def view(name,**kw): return render_template(name+'.html',**kw)
+def done(endpoint,message,**kw):
+    g.db.commit()
+    flash(message)
+    return redirect(url_for(endpoint,**kw))
+
+def role(*roles):
+    def decorate(f):
+        @wraps(f)
+        def inner(*a,**kw):
+            if not g.user: return redirect(url_for('login'))
+            if roles and g.user['role'] not in roles: abort(403)
+            return f(*a,**kw)
+        return inner
+    return decorate
+
+def field(k,limit=160):
+    s=request.form.get(k,'').strip()
+    if not s or len(s)>limit: abort(400,'Enter a valid '+k.replace('_',' ')+'.')
+    return s
+
+def number(k,low,high):
+    try: n=int(request.form.get(k,''))
+    except ValueError: abort(400,'Enter a number for '+k+'.')
+    if not low<=n<=high: abort(400,'Check the range for '+k+'.')
+    return n
+
+def public_pg(pid):
+    p=one("select p.* from pgs p join users u on u.id=p.owner and u.active=1 where p.id=? and p.status='approved'",pid)
+    if not p: abort(404)
+    return p
+
+def visible():
+    return [details(g.db,p) for p in rows("select p.* from pgs p join users u on u.id=p.owner and u.active=1 where p.status='approved'")]
+
+def coordinate(s,limit):
+    if not s: return None
+    try: n=float(s)
+    except ValueError: abort(400,'Invalid coordinates.')
+    if not math.isfinite(n) or abs(n)>limit: abort(400,'Invalid coordinates.')
+    return n
+
+@app.route('/')
+def home():
+    ps=visible()
+    rec=sorted(ps,key=lambda p:p['score'] or -1,reverse=True)
+    return view('home',items=rec,featured=[p for p in ps if p['featured']])
+
+@app.route('/explore')
+def explore():
+    a=request.args
+    q=a.get('q','').strip().casefold().replace('bengaluru','bangalore')
+    area=a.get('area','')
+    origin=(coordinate(a.get('lat'),90),coordinate(a.get('lon'),180))
+    if None in origin: origin=COORDS.get(a.get('origin'))
+    def threshold(k):
+        if not a.get(k): return None
+        n=coordinate(a[k],10000000)
+        if n<0: abort(400,'Enter a positive filter value.')
+        return n
+    rent,score,dist=map(threshold,['rent','score','distance'])
+    if dist is not None and not origin:
+        flash('Choose a distance origin or use your current location.')
+    result=[]
+    for p in visible():
+        p['distance']=km(*origin,p) if origin else None
+        if not all(t in (' '.join(p[k] for k in ('name','city','locality'))).casefold() for t in q.split()): continue
+        if area and p['locality'].casefold()!=area.casefold(): continue
+        if rent is not None and p['rent']>rent: continue
+        if score is not None and (p['score'] is None or p['score']<score): continue
+        if dist is not None and origin and (p['distance'] is None or p['distance']>dist): continue
+        if not set(a.getlist('facility')).issubset(p['amenities']): continue
+        if a.get('featured') and not p['featured']: continue
+        result.append(p)
+    sorts={'price':lambda p:p['rent'],'price_desc':lambda p:-p['rent'],'distance':lambda p:p['distance'] if p['distance'] is not None else math.inf}
+    result.sort(key=sorts.get(a.get('sort'),lambda p:-(p['score'] or -1)))
+    return view('explore',items=result)
+
+@app.route('/pg/<int:pid>')
+def detail(pid):
+    p=details(g.db,public_pg(pid))
+    verification=one('select * from verifications where pg=? and student=?',pid,g.user['id']) if g.user else None
+    mine=one('select status from reviews where pg=? and student=?',pid,g.user['id']) if g.user else None
+    return view('detail',p=p,verification=verification,mine=mine)
+
+@app.route('/trust')
+def trust(): return view('trust')
+
+@app.route('/compare',methods=['GET','POST'])
+def compare():
+    ids=session.get('compare',[])
+    if request.method=='POST':
+        pid=number('pg',1,2**31)
+        if pid in ids: ids=[i for i in ids if i!=pid]
+        else:
+            public_pg(pid)
+            if len(ids)>=3: flash('Compare up to three homes. Remove one to add another.')
+            else: ids=ids+[pid]
+        session['compare']=ids
+        return redirect(url_for('compare'))
+    items=[p for p in visible() if p['id'] in ids]
+    area=request.args.get('preferred','')
+    eligible=[p for p in items if p['score'] is not None]
+    best=max(eligible,key=lambda p:p['score']/p['rent']*(1.1 if area and p['locality']==area else 1)) if len(eligible)>=2 else None
+    return view('compare',items=items,options=[p for p in visible() if p['id'] not in ids],best=best,preferred=area)
+
+@app.route('/register',methods=['GET','POST'])
+def register():
+    if request.method=='POST':
+        name,email=field('name',80),field('email',254).lower()
+        if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',email): abort(400,'Enter a valid email.')
+        password=field('password',256)
+        account=field('role')
+        if len(password)<10 or account not in ('owner','student'): abort(400,'Choose a student or owner account and a password of at least 10 characters.')
+        if one('select id from users where email=?',email): abort(409,'This email already has an account.')
+        uid=run('insert into users(name,email,password,role) values(?,?,?,?)',name,email,generate_password_hash(password),account).lastrowid
+        session.clear()
+        session['uid']=uid
+        return done('dashboard','Account created.')
+    return view('auth',signup=True)
+
+@app.route('/login',methods=['GET','POST'])
+def login():
+    if request.method=='POST':
+        email=field('email',254).lower()
+        key=(request.remote_addr or '')+'|'+email
+        now=int(time.time())
+        attempt=one('select * from login_attempts where key=?',key)
+        if attempt and now-attempt['started']<600 and attempt['attempts']>=10: abort(429,'Try again in ten minutes.')
+        u=one('select * from users where email=? and active=1',email)
+        if not u or not check_password_hash(u['password'],field('password',256)):
+            if not attempt or now-attempt['started']>=600: run('insert or replace into login_attempts values(?,?,1)',key,now)
+            else: run('update login_attempts set attempts=attempts+1 where key=?',key)
+            g.db.commit()
+            return view('auth',signup=False,error='Email or password was incorrect.')
+        run('delete from login_attempts where key=?',key)
+        session.clear()
+        session['uid']=u['id']
+        return done('dashboard','Welcome back, '+u['name'].split()[0]+'.')
+    return view('auth',signup=False)
+
+@app.post('/logout')
+def logout():
+    session.clear()
+    return redirect(url_for('home'))
+
+@app.post('/profile')
+@role()
+def profile():
+    run('update users set name=? where id=?',field('name',80),g.user['id'])
+    return done('dashboard','Profile updated.')
+
+@app.route('/dashboard')
+@role()
+def dashboard():
+    uid=g.user['id']
+    if g.user['role']=='admin':
+        return view('admin',users=rows('select id,name,email,role,active from users'),pgs=rows('select * from pgs order by id desc'),
+          verifies=rows('select v.*,p.name pgname,u.name username from verifications v join pgs p on p.id=v.pg join users u on u.id=v.student order by v.id desc'),
+          reviews=rows('select r.*,p.name pgname,u.name username from reviews r join pgs p on p.id=r.pg join users u on u.id=r.student order by r.id desc'),
+          reports=rows('select r.*,p.name pgname,ph.path from reports r join pgs p on p.id=r.pg left join photos ph on ph.id=r.photo order by r.id desc'))
+    if g.user['role']=='owner': return view('owner',items=rows('select * from pgs where owner=? order by id desc',uid))
+    return view('student',items=sorted(visible(),key=lambda p:p['score'] or -1,reverse=True)[:3],
+        activity=rows('select p.name,p.id,v.status,r.status reviewstatus from verifications v join pgs p on p.id=v.pg left join reviews r on r.pg=v.pg and r.student=v.student where v.student=?',uid))
+
+def save_image(folder,required=True):
+    f=request.files.get('image')
+    if not f or not f.filename:
+        if required: abort(400,'Choose a JPEG, PNG or WebP image.')
+        return None
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter('error',Image.DecompressionBombWarning)
+            with Image.open(f.stream) as im:
+                if im.format not in ('JPEG','PNG','WEBP') or im.width*im.height>16000000: abort(400,'Use a JPEG, PNG or WebP under 16 megapixels.')
+                im.load()
+                pic=ImageOps.exif_transpose(im).convert('RGB')
+                pic.thumbnail((1800,1800))
+                name=uuid.uuid4().hex+'.jpg'
+                pic.save(DATA/folder/name,'JPEG',quality=85)
+                return name
+    except (UnidentifiedImageError,OSError,ValueError,Image.DecompressionBombError,Image.DecompressionBombWarning): abort(400,'Invalid or oversized image.')
+
+@app.route('/media/<name>')
+def media(name):
+    if not one("""select ph.id from photos ph join pgs p on p.id=ph.pg join users u on u.id=p.owner and u.active=1 join users author on author.id=ph.uploader and author.active=1 where ph.path=? and ph.status='published' and p.status='approved' and (ph.source='owner' or exists(select 1 from verifications v where v.pg=p.id and v.student=ph.uploader and v.status='approved'))""",'/media/'+name):
+        if not g.user or g.user['role']!='admin': abort(404)
+    return send_from_directory(DATA/'media',name)
+
+@app.route('/evidence/<int:vid>')
+@role('admin')
+def evidence(vid):
+    v=one('select evidence from verifications where id=?',vid)
+    if not v or not v['evidence']: abort(404)
+    return send_from_directory(DATA/'evidence',v['evidence'])
+
+@app.route('/owner/new',methods=['GET','POST'])
+@app.route('/owner/<int:pid>/edit',methods=['GET','POST'])
+@role('owner')
+def edit(pid=None):
+    p=one('select * from pgs where id=? and owner=?',pid,g.user['id']) if pid else None
+    if pid and not p: abort(404)
+    if request.method=='POST':
+        data={k:field(k,1600 if k in ('description','food','safety') else 160) for k in ('name','city','locality','address','description','food','safety','contact')}
+        if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',data['contact']): abort(400,'Provide a contact email.')
+        for k,low in [('rent',1),('deposit',0),('rooms',0)]: data[k]=number(k,low,10000000)
+        data['lat']=coordinate(request.form.get('lat'),90)
+        data['lon']=coordinate(request.form.get('lon'),180)
+        if (data['lat'] is None)!=(data['lon'] is None): abort(400,'Provide both coordinates.')
+        data['facilities']=','.join(k for k in FACILITIES if k in request.form.getlist('facility'))
+        data['status']='pending'
+        image=save_image('media',required=not pid)
+        if pid:
+            run('update pgs set '+','.join(k+'=?' for k in data)+' where id=?',*data.values(),pid)
+        else:
+            data['owner']=g.user['id']
+            pid=run('insert into pgs('+','.join(data)+') values('+','.join('?' for k in data)+')',*data.values()).lastrowid
+        if image: run("insert into photos(pg,uploader,path,source,created) values(?,?,?,'owner',?)",pid,g.user['id'],'/media/'+image,TODAY())
+        return done('dashboard','Listing submitted for admin verification.')
+    return view('edit',p=dict(p) if p else {})
+
+def verified(pid):
+    public_pg(pid)
+    if not one("select id from verifications where pg=? and student=? and status='approved'",pid,g.user['id']): abort(403,'Approved residency at this PG is required.')
+
+@app.post('/pg/<int:pid>/verify')
+@role('student')
+def verify(pid):
+    public_pg(pid)
+    prior=one('select status from verifications where pg=? and student=?',pid,g.user['id'])
+    if prior and prior['status']!='rejected': abort(409,'A request already exists.')
+    note=field('note',800)
+    path=save_image('evidence')
+    run("""insert into verifications(pg,student,note,evidence) values(?,?,?,?) on conflict(pg,student) do update set note=excluded.note,evidence=excluded.evidence,status='pending'""",pid,g.user['id'],note,path)
+    return done('detail','Evidence submitted for private admin review.',pid=pid)
+
+@app.post('/pg/<int:pid>/review')
+@role('student')
+def review(pid):
+    verified(pid)
+    rc=one('select id,status from reviews where pg=? and student=?',pid,g.user['id'])
+    if rc and rc['status']!='rejected': abort(409,'You already submitted a review.')
+    body,experience=field('body',2000),field('experience',800)
+    rating={k:number(k,1,5) for k in ('overall','cleanliness','management',*FOOD,*SAFETY)}
+    amt=number('amount',0,10000000)
+    refund=field('refund')
+    if refund not in ('Still resident','Returned','Delayed','Denied'): abort(400)
+    if rc:
+        rid=rc['id']
+        run("update reviews set overall=?,cleanliness=?,management=?,body=?,created=?,status='pending' where id=?",rating['overall'],rating['cleanliness'],rating['management'],body,TODAY(),rid)
+    else: rid=run('insert into reviews(pg,student,overall,cleanliness,management,body,created) values(?,?,?,?,?,?,?)',pid,g.user['id'],rating['overall'],rating['cleanliness'],rating['management'],body,TODAY()).lastrowid
+    for table,keys in [('food_ratings',FOOD),('safety_ratings',SAFETY)]: run('insert or replace into '+table+' values(?,?,?,?,?)',rid,*[rating[k] for k in keys])
+    run('insert or replace into deposits values(?,?,?,?,?)',rid,amt,refund,int('dispute' in request.form),experience)
+    return done('detail','Review and deposit report submitted for moderation.',pid=pid)
+
+@app.post('/pg/<int:pid>/photo')
+@role('student')
+def photo(pid):
+    verified(pid)
+    path=save_image('media')
+    run("insert into photos(pg,uploader,path,source,created) values(?,?,?,'resident',?)",pid,g.user['id'],'/media/'+path,TODAY())
+    return done('detail','Resident photo published.',pid=pid)
+
+@app.post('/pg/<int:pid>/report')
+@role()
+def report(pid):
+    public_pg(pid)
+    photoid=request.form.get('photo') or None
+    if photoid and not one("select id from photos where id=? and pg=? and status='published'",photoid,pid): abort(400)
+    run('insert into reports(pg,photo,reporter,reason) values(?,?,?,?)',pid,photoid,g.user['id'],field('reason',600))
+    return done('detail','Report submitted to the admin team.',pid=pid)
+
+@app.post('/admin/<kind>/<int:oid>')
+@role('admin')
+def moderate(kind,oid):
+    action=field('action')
+    rules={'listing':('pgs','status',('approved','rejected','inactive')),'verification':('verifications','status',('approved','rejected')),
+        'review':('reviews','status',('approved','rejected')),'feature':('pgs','featured',('0','1')),'user':('users','active',('0','1')),
+        'report':('reports','status',('resolved','dismissed','hide photo','deactivate listing'))}
+    if kind not in rules: abort(404)
+    table,col,allowed=rules[kind]
+    if action not in allowed: abort(400)
+    row=one('select * from '+table+' where id=?',oid)
+    if not row: abort(404)
+    if kind=='user' and row['role']=='admin': abort(403)
+    if kind=='review' and action=='approved' and not one("select id from verifications where pg=? and student=? and status='approved'",row['pg'],row['student']): abort(400,'Approve residency before publishing a review.')
+    if kind=='report' and action=='hide photo':
+        if not row['photo']: abort(400)
+        run("update photos set status='hidden' where id=?",row['photo'])
+        action='resolved'
+    if kind=='report' and action=='deactivate listing':
+        run("update pgs set status='inactive' where id=?",row['pg'])
+        action='resolved'
+    run('update '+table+' set '+col+'=? where id=?',action,oid)
+    return done('dashboard','Moderation decision saved.')
+
+@app.errorhandler(400)
+@app.errorhandler(403)
+@app.errorhandler(404)
+@app.errorhandler(405)
+@app.errorhandler(409)
+@app.errorhandler(413)
+@app.errorhandler(429)
+def errors(e): return view('error',error=e),e.code
+
+if __name__=='__main__': app.run(port=int(os.getenv('PORT','5128')),debug=False)
+
