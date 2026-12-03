@@ -1,1 +1,50 @@
-{% extends 'base.html' %}{% block title %}{{'Create an account' if signup else 'Log in'}}{% endblock %}{% block content %}<div class="wrap page auth"><div class="eyebrow green">NESTLY ACCOUNTS</div><h1>{{'Create an account' if signup else 'Welcome back'}}</h1><form method="post" class="panel">{{token()}}{% if error %}<p role="alert">{{error}}</p>{% endif %}{% if signup %}<label>Name<input name="name" autocomplete="name" required maxlength="80"></label><label>Account type<select name="role"><option value="student">Student</option><option value="owner">PG owner</option></select></label>{% endif %}<label>Email<input type="email" name="email" autocomplete="email" required></label><label>Password<input type="password" name="password" autocomplete="{{'new-password' if signup else 'current-password'}}" {{'minlength=10' if signup}} required></label>{% if signup %}<small>Use at least 10 characters.</small>{% endif %}<button>{{'Create account' if signup else 'Log in'}}</button></form><p><a href="{{'/login' if signup else '/register'}}">{{'Already registered? Log in' if signup else 'New to Nestly? Create an account'}}</a></p>{% if demo and not signup %}<details class="panel"><summary>Demo accounts</summary><p>Use <b>student</b>, <b>owner</b> or <b>admin</b> followed by <b>@nestly.example</b>.</p><p>Password <code>[retired preview credential]</code></p></details>{% endif %}</div>{% endblock %}
+{% extends "base.html" %}
+{% block title %}
+  {{'Create an account' if signup else 'Log in'}}{% endblock %}
+{% block content %}
+  <div class="wrap page auth">
+    <div class="eyebrow green">NESTLY ACCOUNTS</div>
+    <h1>{{'Create an account' if signup else 'Welcome back'}}</h1>
+    <form method="post" class="panel">{{ token() }}{% if error %}
+      <p role="alert">{{ error }}</p>
+{% endif %}
+{% if signup %}
+  <label>
+    Name<input name="name" autocomplete="name" required maxlength="80">
+  </label>
+  <label>
+    Account type<select name="role">
+    <option value="student">Student</option>
+    <option value="owner">PG owner</option>
+    </select>
+  </label>
+{% endif %}
+<label>
+  Email<input type="email" name="email" autocomplete="email" required>
+</label>
+<label>
+  Password<input type="password"
+                 name="password"
+                 autocomplete="{{'new-password' if signup else 'current-password'}}"
+                 {{'minlength=10' if signup}}
+                 required>
+</label>
+{% if signup %}
+  <small>Use at least 10 characters.</small>
+{% endif %}
+<button>{{'Create account' if signup else 'Log in'}}</button>
+</form>
+<p>
+  <a href="{{'/login' if signup else '/register'}}">{{'Already registered? Log in' if signup else 'New to Nestly? Create an account'}}</a>
+</p>
+{% if demo and not signup %}
+  <details class="panel">
+    <summary>Demo accounts</summary>
+    <p>Use <b>student</b>, <b>owner</b> or <b>admin</b> followed by <b>@nestly.example</b>.</p>
+    <p>
+      Password <code>[retired preview credential]</code>
+    </p>
+  </details>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,1 +1,28 @@
-{% extends 'base.html' %}{% block title %}Student dashboard{% endblock %}{% block content %}<div class="wrap page"><div class="eyebrow green">STUDENT DASHBOARD</div><h1>Welcome, {{me.name.split()[0]}}</h1><div class="actions"><a class="button" href="/explore">Explore PGs</a><a class="outline" href="/compare">Compare homes</a></div><section class="panel"><h2>Your residency &amp; reviews</h2>{% for v in activity %}<div class="entry"><b>{{v.name}}</b><p>Residency {{v.status}} · Review {{v.reviewstatus or 'not submitted'}}</p></div>{% else %}<p>Open a PG you live at and request residency verification to share a review.</p>{% endfor %}</section>{{profile()}}<h2>Recommended by Trust Score</h2><div class="grid">{% for p in items %}{{card(p)}}{% endfor %}</div></div>{% endblock %}
+{% extends "base.html" %}
+{% block title %}Student dashboard{% endblock %}
+{% block content %}
+  <div class="wrap page">
+    <div class="eyebrow green">STUDENT DASHBOARD</div>
+    <h1>Welcome, {{ me.name.split()[0] }}</h1>
+    <div class="actions">
+      <a class="button" href="/explore">Explore PGs</a><a class="outline" href="/compare">Compare homes</a>
+    </div>
+    <section class="panel">
+      <h2>Your residency &amp; reviews</h2>
+      {% for v in activity %}
+        <div class="entry">
+          <b>{{ v.name }}</b>
+          <p>Residency {{ v.status }} · Review {{ v.reviewstatus or 'not submitted' }}</p>
+        </div>
+      {% else %}
+        <p>Open a PG you live at and request residency verification to share a review.</p>
+      {% endfor %}
+    </section>
+    {{ profile() }}
+    <h2>Recommended by Trust Score</h2>
+    <div class="grid">
+      {% for p in items %}
+        {{ card(p) }}{% endfor %}
+    </div>
+  </div>
+{% endblock %}

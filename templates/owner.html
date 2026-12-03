@@ -1,1 +1,24 @@
-{% extends 'base.html' %}{% block title %}Owner dashboard{% endblock %}{% block content %}<div class="wrap page"><div class="eyebrow green">OWNER DASHBOARD</div><div class="line"><h1>Your listings</h1><a class="button" href="/owner/new">Add PG</a></div>{% for p in items %}<div class="panel line"><div><small>{{p.status|title}}{{' · Featured' if p.featured}}{{' · Demo' if p.demo}}</small><h3>{{p.name}}</h3><p>{{p.locality}}, {{p.city}} · {{p.rooms}} rooms available</p></div><a class="outline" href="/owner/{{p.id}}/edit">Edit listing</a></div>{% else %}<p>Add your first PG to submit it for verification.</p>{% endfor %}{{profile()}}</div>{% endblock %}
+{% extends "base.html" %}
+{% block title %}Owner dashboard{% endblock %}
+{% block content %}
+  <div class="wrap page">
+    <div class="eyebrow green">OWNER DASHBOARD</div>
+    <div class="line">
+      <h1>Your listings</h1>
+      <a class="button" href="/owner/new">Add PG</a>
+    </div>
+    {% for p in items %}
+      <div class="panel line">
+        <div>
+          <small>{{ p.status|title }}{{' · Featured' if p.featured}}{{' · Demo' if p.demo}}</small>
+          <h3>{{ p.name }}</h3>
+          <p>{{ p.locality }}, {{ p.city }} · {{ p.rooms }} rooms available</p>
+        </div>
+        <a class="outline" href="/owner/{{ p.id }}/edit">Edit listing</a>
+      </div>
+    {% else %}
+      <p>Add your first PG to submit it for verification.</p>
+    {% endfor %}
+    {{ profile() }}
+  </div>
+{% endblock %}

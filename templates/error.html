@@ -1,1 +1,11 @@
-{% extends 'base.html' %}{% block title %}Request {{error.code}}{% endblock %}{% block content %}<div class="wrap page narrow"><div class="eyebrow green">{{error.code}}</div><h1>{{error.name}}</h1><p>{{error.description}}</p><p>Use your browser’s Back button to return to your form.</p><a class="button" href="/explore">Explore PGs</a></div>{% endblock %}
+{% extends "base.html" %}
+{% block title %}Request {{ error.code }}{% endblock %}
+{% block content %}
+  <div class="wrap page narrow">
+    <div class="eyebrow green">{{ error.code }}</div>
+    <h1>{{ error.name }}</h1>
+    <p>{{ error.description }}</p>
+    <p>Use your browser’s Back button to return to your form.</p>
+    <a class="button" href="/explore">Explore PGs</a>
+  </div>
+{% endblock %}

@@ -1,1 +1,53 @@
-{% from 'ui.html' import icon,token,card,profile with context %}<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#164b3d"><title>{% block title %}Find your student home{% endblock %} · Nestly</title><link rel="stylesheet" href="/static/style.css"><script defer src="/static/app.js"></script></head><body><header><div class="navwrap"><a href="/" class="brand" aria-label="Nestly home"><svg width="37" height="37" viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#165747"/><path d="m8 19 12-10 12 10M12 18v12h6v-8h5v8h5V18" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/><path d="m26 10 4 3" stroke="#ffbe77" stroke-width="3" stroke-linecap="round"/></svg>Nestly<span>.</span></a><nav aria-label="Primary navigation"><a class="{{'active' if request.endpoint in ('home','explore','detail')}}" href="/explore">{{icon('compass',17)}} Explore PGs</a><a class="{{'active' if request.endpoint=='compare'}}" href="/compare">{{icon('compare',17)}} Compare{% if comparison %} ({{comparison|length}}){% endif %}</a><a class="{{'active' if request.endpoint=='trust'}}" href="/trust">{{icon('shield',17)}} Trust Score</a></nav><div class="account">{% if me %}<a class="button" href="/dashboard">Dashboard</a><form method="post" action="/logout">{{token()}}<button class="textbtn">Log out</button></form>{% else %}<a class="loginlink" href="/login">Log in</a><a class="button" href="/register">Sign up</a>{% endif %}</div></div></header><main>{% for m in get_flashed_messages() %}<p role="status" class="notice">{{m}}</p>{% endfor %}{% block content %}{% endblock %}</main><footer><div class="wrap line"><b>Nestly.</b><span>Real Reviews, Real Residents, Real Homes.</span><a href="/trust">How trust works</a></div></footer></body></html>
+{% from 'ui.html' import icon,token,card,profile with context %}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#164b3d">
+    <title>
+      {% block title %}Find your student home{% endblock %} · Nestly</title><link rel="stylesheet" href="/static/style.css"><script defer src="/static/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="navwrap">
+        <a href="/" class="brand" aria-label="Nestly home">
+          <svg width="37"
+               height="37"
+               viewBox="0 0 40 40"
+               fill="none"
+               aria-hidden="true">
+            <rect width="40" height="40" rx="12" fill="#165747" />
+            <path d="m8 19 12-10 12 10M12 18v12h6v-8h5v8h5V18" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
+            <path d="m26 10 4 3" stroke="#ffbe77" stroke-width="3" stroke-linecap="round" />
+          </svg>Nestly<span>.</span></a>
+          <nav aria-label="Primary navigation"><a class="{{'active' if request.endpoint in ('home','explore','detail')}}"
+                                                  href="/explore">{{ icon('compass', 17) }} Explore PGs</a><a class="{{'active' if request.endpoint=='compare'}}" href="/compare">{{ icon('compare', 17) }} Compare{% if comparison %} ({{ comparison|length }}){% endif %}
+            </a><a class="{{'active' if request.endpoint=='trust'}}"
+                   href="/trust">{{ icon('shield', 17) }} Trust Score</a>
+          </nav>
+          <div class="account">
+            {% if me %}
+              <a class="button" href="/dashboard">Dashboard</a>
+              <form method="post" action="/logout">
+                {{ token() }}<button class="textbtn">Log out</button>
+              </form>
+            {% else %}
+              <a class="loginlink" href="/login">Log in</a><a class="button" href="/register">Sign up</a>
+            {% endif %}
+          </div>
+        </div>
+      </header>
+      <main>
+        {% for m in get_flashed_messages() %}
+          <p role="status" class="notice">{{ m }}</p>
+        {% endfor %}
+        {% block content %}{% endblock %}
+      </main>
+      <footer>
+        <div class="wrap line">
+          <b>Nestly.</b><span>Real Reviews, Real Residents, Real Homes.</span><a href="/trust">How trust works</a>
+        </div>
+      </footer>
+    </body>
+  </html>

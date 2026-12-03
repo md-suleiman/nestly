@@ -1,1 +1,82 @@
-{% extends 'base.html' %}{% block title %}Explore PGs{% endblock %}{% block content %}<div class="wrap page"><div class="eyebrow green">STUDENT ACCOMMODATION</div><h1>Explore PGs</h1><form action="/explore" class="panel filters"><div class="fields"><label>City, locality or PG name<input name="q" value="{{request.args.get('q','')}}" placeholder="Search anywhere"></label><label>Locality<select name="area"><option value="">All localities</option>{% for l in localities %}<option {{'selected' if request.args.area==l}}>{{l}}</option>{% endfor %}</select></label><label>Sort by<select name="sort">{% for val,name in [('trust','Highest Trust Score'),('price','Lowest rent'),('price_desc','Highest rent'),('distance','Nearest first')] %}<option value="{{val}}" {{'selected' if request.args.sort==val}}>{{name}}</option>{% endfor %}</select></label></div><details {{'open' if request.args.get('rent') or request.args.get('distance') or request.args.get('facility') or request.args.get('score')}}><summary>{{icon('filter',16)}} Rent, trust, facilities and distance</summary><div class="fields">{% for k,label,max in [('rent','Maximum rent (₹)',10000000),('score','Minimum Trust Score',100),('distance','Maximum distance (km)',20000)] %}<label>{{label}}<input type="number" min="0" max="{{max}}" name="{{k}}" value="{{request.args.get(k,'')}}"></label>{% endfor %}<label>Distance origin<select name="origin"><option value="">Choose locality</option>{% for l in localities %}<option {{'selected' if request.args.origin==l}}>{{l}}</option>{% endfor %}</select></label></div><div class="checks">{% for f in facilities %}<label><input name="facility" type="checkbox" value="{{f}}" {{'checked' if f in request.args.getlist('facility')}}>{{f}}</label>{% endfor %}</div></details><input type="hidden" name="lat" value="{{request.args.get('lat','')}}"><input type="hidden" name="lon" value="{{request.args.get('lon','')}}"><div class="actions"><button>Search PGs</button><button type="button" class="outline" data-near>{{icon('cross',16)}} Use my location</button><a href="/explore">Reset</a></div><small id="geostatus" role="status"></small></form><h2>{{items|length}} {{'home' if items|length==1 else 'homes'}} found</h2><div class="grid">{% for p in items %}{{card(p)}}{% else %}<p>Try another locality or broaden your filters.</p>{% endfor %}</div></div>{% endblock %}
+{% extends "base.html" %}
+{% block title %}Explore PGs{% endblock %}
+{% block content %}
+  <div class="wrap page">
+    <div class="eyebrow green">STUDENT ACCOMMODATION</div>
+    <h1>Explore PGs</h1>
+    <form action="/explore" class="panel filters">
+      <div class="fields">
+        <label>
+          City, locality or PG name<input name="q"
+                                          value="{{ request.args.get('q', '') }}"
+                                          placeholder="Search anywhere">
+        </label>
+        <label>
+          Locality<select name="area">
+          <option value="">All localities</option>
+          {% for l in localities %}
+            <option {{'selected' if request.args.area==l}}>{{ l }}</option>
+          {% endfor %}
+          </select>
+        </label>
+        <label>
+          Sort by<select name="sort">
+          {% for val,name in [('trust','Highest Trust Score'),('price','Lowest rent'),('price_desc','Highest rent'),('distance','Nearest first')] %}
+            <option value="{{ val }}" {{'selected' if request.args.sort==val}}>{{ name }}</option>
+          {% endfor %}
+          </select>
+        </label>
+      </div>
+      <details {{ 'open' if request.args.get("rent") or request.args.get('distance') or request.args.get('facility') or request.args.get('score')}}>
+        <summary>{{ icon('filter', 16) }} Rent, trust, facilities and distance</summary>
+        <div class="fields">
+          {% for k,label,max in [('rent','Maximum rent (₹)',10000000),('score','Minimum Trust Score',100),('distance','Maximum distance (km)',20000)] %}
+            <label>
+              {{ label }}<input type="number"
+                                min="0"
+                                max="{{ max }}"
+                                name="{{ k }}"
+                                value="{{ request.args.get(k,'') }}">
+            </label>
+          {% endfor %}
+          <label>
+            Distance origin<select name="origin">
+            <option value="">Choose locality</option>
+            {% for l in localities %}
+              <option {{'selected' if request.args.origin==l}}>{{ l }}</option>
+            {% endfor %}
+            </select>
+          </label>
+        </div>
+        <div class="checks">
+          {% for f in facilities %}
+            <label>
+              <input name="facility"
+                     type="checkbox"
+                     value="{{ f }}"
+                     {{ 'checked' if f in request.args.getlist("facility") }}>{{ f }}
+            </label>
+          {% endfor %}
+        </div>
+      </details>
+      <input type="hidden"
+             name="lat"
+             value="{{ request.args.get('lat', '') }}"><input type="hidden"
+                                                              name="lon"
+                                                              value="{{ request.args.get('lon', '') }}">
+      <div class="actions">
+        <button>Search PGs</button><button type="button"
+                                           class="outline"
+                                           data-near>{{ icon('cross', 16) }} Use my location</button><a href="/explore">Reset</a>
+      </div>
+      <small id="geostatus" role="status"></small>
+    </form>
+    <h2>{{ items|length }} {{'home' if items|length==1 else 'homes'}} found</h2>
+    <div class="grid">
+      {% for p in items %}
+        {{ card(p) }}{% else %}
+        <p>Try another locality or broaden your filters.</p>
+      {% endfor %}
+    </div>
+  </div>
+{% endblock %}
