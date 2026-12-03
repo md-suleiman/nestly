@@ -26,7 +26,7 @@ First startup applies schema.sql, creates a local session signing key and seeds 
 The password for these local demo accounts is generated on first startup and stored in the ignored `instance/preview.key` file. In PowerShell, read it with `Get-Content .\instance\preview.key`; if `NESTLY_DATA_DIR` is set, read `preview.key` from that directory instead. Do not copy this key into source control. Fixture names, contacts, reviews and residency submissions are fictional illustrations. Their residency/review records do not count as verified evidence or contribute to Trust Scores. Contact owner opens a mail composer; demo owners cannot be contacted. Demo addresses use the reserved `.example` domain.
 
 ## Try the complete workflow
-1. Explore a locality, use a distance origin or grant location permission. Compare two homes and select a preferred locality.
+1. Explore a locality, use a distance origin or grant location permission. Compare two homes.
 2. Register an owner. Add a PG, contact email, room count and photograph. Open the admin account in a separate browser profile and verify the listing.
 3. Register a fresh student. On that PG’s detail page, submit a sample residency note and image. In demo mode use an invented receipt; demo fixture reviews and residency rows are labelled illustrative and do not count as evidence.
 4. As admin, inspect private evidence and approve residency. As the student, refresh the detail page, submit ratings and a deposit report, and upload a recent photograph.
@@ -38,7 +38,7 @@ The five categories each contribute 20% of the final score. Food and safety aver
 
 Visit /trust for the user-facing explanation. Removing residency approval, moderating a review, hiding a photo or disabling its author affects the next calculation. Sample update photographs are distinct from the owner gallery. Real upload provenance is assigned by the server. Verification is a human decision based on the submitted evidence. The upload date records submission time.
 
-Value for money uses Trust Score divided by monthly rent, with a 10% bonus for the selected locality. The comparison needs at least two scored listings.
+Comparison shows current listing facts side by side, including room availability and approved review counts.
 
 ## Architecture and persistence
 - app.py contains HTTP routes, validation, authentication, role and ownership checks, moderation and image processing.

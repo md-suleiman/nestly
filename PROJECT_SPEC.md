@@ -11,7 +11,7 @@
 - Search approved PG listings by city, locality, or name; filter by rent, facilities, sharing, gender category, availability, distance, and minimum Trust Score.
 - Use a locality or browser geolocation as a distance origin.
 - View listing details, owner-listed rent/deposit, facilities, food and safety information, Trust Score evidence, approved reviews and published photographs.
-- Save listings, compare up to three, and choose a preferred locality for the Value for Money comparison.
+- Save listings, compare up to three,.
 - Submit residency evidence privately for admin review. Only an approved resident may submit a review, food/safety ratings, deposit report, or resident photo update.
 - Report a listing or photograph.
 
@@ -30,7 +30,7 @@
 - Trust Score has five equally weighted categories: food quality, safety, deposit transparency, verified reviews, and recent verified-resident photos.
 - Food and safety use the relevant four 1–5 resident rating fields. Deposit transparency is the percentage of approved resident reports matching the current listed deposit with no dispute, delay, or denial. Two distinct approved resident reviews earn full review-coverage points. A published resident photo from the last 30 days earns full recency points.
 - A score is withheld until at least two distinct active residents have an approved residency record and a complete approved review for that PG. Moderation or account/listing changes affect the next calculation.
-- Value for Money compares Trust Score per ₹1,000 monthly rent and applies a 10% preference factor to listings in the selected locality. It requires two scored listings; ties are not presented as a unique winner.
+- Comparison displays current rents, deposits, locality, facilities, availability, Trust Scores and approved review counts.
 - Fictional seed records are marked as illustrations and do not count as resident evidence. No paid promotion enters the score.
 
 ## Technology and data
@@ -47,7 +47,7 @@
 | Student, owner and admin local workflows | Implemented; integration and browser workflows pass |
 | Search, filters, discovery and Bangalore localities | Implemented; browser checks cover search, geolocation, and filter paths |
 | Listing details, owner edits, review moderation and resident proof | Implemented; tested with isolated SQLite data |
-| Trust Score and Value for Money | Implemented from moderated records; score threshold, category calculation and featured-score independence are tested |
+| Trust Score and comparison | Implemented from moderated records; score threshold, category calculation and featured-score independence are tested |
 | Responsive UI | Browser overflow checks pass at 360, 390, 768, 1024, 1440 and 1920 pixels |
 | SQLite persistence | Implemented; tests use temporary persistent SQLite files |
 | PostgreSQL production operation | Schema and backend adapter exist; not verified against a configured live PostgreSQL service |

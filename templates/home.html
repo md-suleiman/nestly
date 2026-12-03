@@ -31,13 +31,13 @@
         <h2>Explore student homes</h2>
         <p>Compare monthly costs, facilities and resident feedback.</p>
       </div>
-      <a class="outline" href="/explore?filters=open">{{ icon('filter', 17) }} All filters</a>
+      <a class="outline" href="/explore?filters=open">{{ icon('filter', 17) }} Filter PGs</a>
     </div>
     {% if not items %}
     <section class="launch-panel"><div>{{icon('home',32)}}<h3>Listings are opening in Bangalore</h3><p>Homes appear here after a listing review. PG owners can submit a property to join the directory.</p><a class="button" href="/register?role=owner">Register as an owner</a></div><div><h3>Browse localities</h3><div class="checks">{% for place in localities %}<a class="chip" href="{{url_for('explore',q=place)}}">{{place}}</a>{% endfor %}</div></div></section>
     {% else %}<div class="tabsline">
       <div class="tabs">
-        <button class="tab selected" data-tab="recommended">{{ icon('shield', 16) }} Top Trust Scores</button><button class="tab" data-tab="featured">{{ icon('spark', 16) }} Featured PGs</button>
+        <button class="tab selected" data-tab="recommended">{{ icon('compass', 16) }} Recommended PGs</button><button class="tab" data-tab="featured">{{ icon('spark', 16) }} Featured PGs</button>
       </div>
       {% if demo %}
         <span class="muted demotext">Illustrated listings are fictional</span>

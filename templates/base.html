@@ -23,18 +23,18 @@
           </svg>Nestly<span>.</span></a>
           <nav aria-label="Primary navigation"><a class="{{'active' if request.endpoint in ('home','explore','detail')}}"
                                                   href="/explore">{{ icon('compass', 17) }} Explore PGs</a><a class="{{'active' if request.endpoint=='compare'}}" href="/compare">{{ icon('compare', 17) }} Compare{% if comparison %} ({{ comparison|length }}){% endif %}
-            </a><a class="{{'active' if request.endpoint=='trust'}}"
-                   href="/trust">{{ icon('shield', 17) }} Trust Score</a>
+            </a>
           </nav>
           <div class="account">
             {% if me %}
               <a class="button" href="/dashboard">Dashboard</a>
               <details class="account-menu">
-                <summary aria-label="Profile menu">{{ me.name[:1]|upper }}</summary>
+                <summary aria-label="Profile menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.7 20a7.4 7.4 0 0 1 14.6 0" stroke-linecap="round"/></svg></summary>
                 <div class="menu-items">
                   <b>{{ me.name }}</b><small>{{ me.role|title }} account</small>
                   <a href="/profile">View profile</a>
-                  <a href="/profile?edit=1#edit-name">Edit profile &amp; name</a>
+                  <a href="/profile?edit=1">Edit profile</a>
+                  <a href="/profile?edit=name#edit-name">Edit name</a>
                   <form method="post" action="/logout">{{ token() }}<button class="textbtn">Log out</button></form>
                 </div>
               </details>

@@ -11,7 +11,7 @@
         <p>{{ icon('pin', 16) }} {{ p.address }}, {{ p.locality }}, {{ p.city }}</p>
       </div>
       {% if me and me.role=="student" %}<form method="post" action="/pg/{{p.id}}/save">{{token()}}{% if saved %}<input type="hidden" name="remove" value="1">{% endif %}<button class="outline">{{ 'Remove saved home' if saved else 'Save home' }}</button></form>{% endif %}
-      <form method="post" action="/compare">
+      <form method="post" action="/compare"><input type="hidden" name="action" value="{{'remove' if p.id in comparison else 'add'}}">
         {{ token() }}<input type="hidden" name="pg" value="{{ p.id }}"><button class="outline">{{ icon('compare', 16) }} {{'Remove from comparison' if p.id in comparison else 'Compare PG'}}</button>
       </form>
     </div>

@@ -5,7 +5,7 @@
     <div class="eyebrow green">{{ icon('compare', 17) }} SIDE BY SIDE</div>
     <h1>Compare homes</h1>
     <p class="intro">Compare up to three PGs using recorded resident feedback.</p>
-    {% for id in unavailable %}<form class="inlineform" method="post">{{token()}}<input type="hidden" name="pg" value="{{id}}"><span>A selected home is currently unavailable.</span><button class="outline">Remove selection</button></form>{% endfor %}
+    {% for id in unavailable %}<form class="inlineform" method="post">{{token()}}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{id}}"><span>A selected home is currently unavailable.</span><button class="outline">Remove selection</button></form>{% endfor %}
     {% if options and comparison|length<3 %}
       <form class="inlineform" method="post">
         {{ token() }}<label>Choose a home<select name="pg" data-autosubmit required><option value="">Choose a listing</option>
@@ -17,6 +17,7 @@
         <button class="fallback-submit">Add to comparison</button>
       </form>
     {% endif %}
+    <section id="comparison-data" aria-label="Selected homes">
     {% if items %}
       <div class="tablewrap">
         <table>
@@ -34,16 +35,14 @@
             </tr>
           </thead>
           <tbody>
-            {% for label,key in [('Locality','locality'),('Monthly rent','rent'),('Owner-listed deposit','deposit'),('Trust Score','score'),('Food / 5','food_score'),('Safety / 5','safety_score'),('Facilities','facilities'),('Resident reviews','reviews')] %}
+            {% for label,key in [('Location','locality'),('Monthly rent','rent'),('Owner-listed deposit','deposit'),('Trust Score','score'),('Food / 5','food_score'),('Safety / 5','safety_score'),('Facilities','facilities'),('Approved resident reviews','reviews'),('Available rooms','rooms')] %}
               <tr>
                 <th>{{ label }}</th>
                 {% for p in items %}
                   <td data-home="{{p.name}}">
                     {% if key in ["rent","deposit"] %}₹{{ '{:,}'.format(p[key]) }}{% elif key=="score" %}
                       {{ p.score if p.score is not none else 'Not enough verified data' }}{% elif key=="reviews" %}
-                      {{ p.reviews|length }} approved{% if p.reviews %}
-                      <p>“{{ p.reviews[0].body }}”</p>
-                    {% endif %}
+                      {{ p.reviews|length }}{% elif key=="rooms" %}{{p.rooms}}{% elif key=="locality" %}{{p.locality}}, {{p.city}}
                 {% elif key=="facilities" %}
                   {{ p.amenities|join(", ") }}{% else %}
                   {{ p[key] or '—' }}{% endif %}
@@ -56,7 +55,7 @@
       {% for p in items %}
         <td data-home="{{p.name}}">
           <form method="post">
-            {{ token() }}<input type="hidden" name="pg" value="{{ p.id }}"><button class="outline">Remove</button>
+            {{ token() }}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{ p.id }}"><button class="outline">Remove</button>
           </form>
         </td>
       {% endfor %}
@@ -64,28 +63,6 @@
   </tbody>
   </table>
   </div>
-  <div class="panel">
-    <h2>Value for money</h2>
-    <form method="get" class="inlineform">
-      <label>
-        Preferred locality<select name="preferred" data-autosubmit>
-        <option value="">No preference</option>
-        {% for l in items|map(attribute='locality')|unique %}
-          <option {{'selected' if preferred==l}}>{{ l }}</option>
-        {% endfor %}
-        </select>
-      </label>
-      <noscript><button class="outline">Apply preference</button></noscript>
-    </form>
-    {% if best %}
-      <h3>{{ best.name }}</h3>
-      <p>At ₹{{ "{:,}".format(best.rent) }} per month with a Trust Score of {{ best.score }}/100, {{best.name}} has the highest Trust Score per rupee among these homes.</p>
-    {% else %}
-      <p>{{"These homes are tied on value." if tied else "Choose two homes with sufficient verified data for a recommendation."}}</p>
-    {% endif %}
-    <p>Value is Trust Score points per ₹1,000 of monthly rent. A preferred-locality match multiplies this figure by 1.10. Deposits are shown separately.</p>
-    {% for p in items %}<div class="stat"><span>{{p.name}}</span><b>{{p.value_index if p.value_index is defined else "Insufficient evidence"}}</b></div>{% endfor %}
-  </div>
-{% else %}<p class="panel">Select a home to start comparing rent, deposits and resident evidence.</p>{% endif %}
+{% else %}<p class="panel">Select a home to start comparing rent, deposits and resident evidence.</p>{% endif %}</section>
 </div>
 {% endblock %}

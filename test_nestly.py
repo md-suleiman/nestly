@@ -76,11 +76,34 @@ class Workflows(unittest.TestCase):
         self.assertLess(html.index('aria-label="View Campus Corner"'), html.index('aria-label="View Aster House"'))
         for i in (1, 2):
             self.post(c, "/compare", pg=i)
-        self.assertIn(
-            "highest Trust Score per rupee", c.get("/compare?preferred=Whitefield").text
-        )
-        self.post(c, "/compare", pg=2)
-        self.assertNotIn("highest Trust Score per rupee", c.get("/compare").text)
+        compared=c.get("/compare").text
+        self.assertIn("Available rooms",compared)
+        self.assertIn('data-home="Aster House"',compared)
+        self.assertNotIn("Value for money",compared)
+        self.post(c,"/compare",pg=2,action="remove")
+        self.assertNotIn('data-home="The Maple Residence"',c.get("/compare").text)
+
+    def test_listing_evidence_and_personal_activity(self):
+        homes = [details(self.db, record) for record in self.db.execute("select * from pgs")]
+        seen_reviews, seen_photos = set(), set()
+        for home in homes:
+            for review in home["reviews"]:
+                self.assertEqual(review["pg"], home["id"])
+                self.assertNotIn(review["id"], seen_reviews)
+                seen_reviews.add(review["id"])
+            for photo in home["photos"]:
+                self.assertEqual(photo["pg"], home["id"])
+                self.assertNotIn(photo["id"], seen_photos)
+                seen_photos.add(photo["id"])
+        self.post(self.client, "/register", name="New Resident", role="student",
+                  email="new-resident@qa.invalid", password="local-test-only")
+        self.assertIn("haven’t submitted a review", self.client.get("/dashboard").text)
+        self.post(self.client, "/pg/2/save")
+        page=self.client.get("/dashboard").text.split("Your reviews")[0]
+        self.assertIn('aria-label="View The Maple Residence"',page)
+        self.assertNotIn('aria-label="View Aster House"',page)
+        self.post(self.client, "/pg/2/save", remove="1")
+        self.assertIn("Save a home from its listing",self.client.get("/dashboard").text)
 
     def test_roles_and_moderation(self):
         stu = self.client

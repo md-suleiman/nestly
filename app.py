@@ -284,7 +284,17 @@ def explore():
         "distance": lambda p: p["distance"] if p["distance"] is not None else math.inf,
     }
     result.sort(key=sorts.get(a.get("sort"), lambda p: -(p["score"] or -1)))
-    return view("explore", items=result, suggestions=suggestions(), active_count=sum(bool(a.get(k)) for k in ("q","area","rent","score","distance","sharing","gender","available","featured"))+len(a.getlist("facility")))
+    active = [label for label in (
+        a.get("q") or area, f"Rent up to ₹{rent:,.0f}" if rent is not None else None,
+        f"Trust Score ≥ {score:g}" if score is not None else None,
+        f"Within {dist:g} km" if dist is not None and origin else None,
+        "From "+a["origin"] if a.get("origin") and not a.get("lat") else None,
+        "Current location" if a.get("lat") and a.get("lon") else None,
+        a.get("sharing"), a.get("gender"), "Available rooms" if a.get("available") else None,
+        "Featured" if a.get("featured") else None, *a.getlist("facility")
+    ) if label]
+    return view("explore",items=result,suggestions=suggestions(),active=active)
+
 
 
 @app.route("/pg/<int:pid>")
@@ -323,40 +333,25 @@ def trust():
 
 @app.route("/compare", methods=["GET", "POST"])
 def compare():
-    valid_ids = {
-        p["id"]
-        for p in rows(
-            "select p.id from pgs p join users u on u.id=p.owner where u.active=1 and p.status='approved'"
-        )
-    }
     ids = session.get("compare", [])
     if request.method == "POST":
         pid = number("pg", 1, 2**31)
-        if pid in ids:
+        action=request.form.get("action","add")
+        if action not in ("add","remove"): abort(400)
+        if action=="remove":
             ids = [i for i in ids if i != pid]
-        else:
+        elif pid not in ids:
             public_pg(pid)
             if len(ids) >= 3:
                 flash("Compare up to three homes. Remove one to add another.")
             else:
                 ids = ids + [pid]
         session["compare"] = ids
-        return redirect(url_for("compare",preferred=request.args.get("preferred") or None))
+        return redirect(url_for("compare"))
     homes = {p["id"]:p for p in visible()}
     items = [homes[pid] for pid in ids if pid in homes]
-    area = request.args.get("preferred", "")
-    eligible = [p for p in items if p["score"] is not None]
-    for p in eligible:
-        p["value_index"] = round(1000 * p["score"] / p["rent"] * (1.1 if area and p["locality"]==area else 1),2)
-    leaders = [p for p in eligible if p["value_index"] == max(h["value_index"] for h in eligible)]
-    best = leaders[0] if len(eligible)>=2 and len(leaders)==1 else None
-    return view(
-        "compare",
-        items=items,
-        unavailable=[pid for pid in ids if pid not in valid_ids], options=[p for p in homes.values() if p["id"] not in ids], tied=len(leaders)>1,
-        best=best,
-        preferred=area,
-    )
+    return view("compare", items=items, unavailable=[pid for pid in ids if pid not in homes],
+                options=[p for p in homes.values() if p["id"] not in ids])
 
 
 @app.route("/register", methods=["GET", "POST"])

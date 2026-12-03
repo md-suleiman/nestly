@@ -20,7 +20,7 @@ document.addEventListener("click", (e) => {
       fail();
       return;
     }
-    status.textContent = "Finding your location…";
+    status.textContent = "Finding your locationâ€¦";
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         form.elements.lat.value = pos.coords.latitude;
@@ -78,15 +78,18 @@ if (document.querySelector("#comparison-view")) {
   let busy = false;
   async function synchronize() {
     const current = document.querySelector("#comparison-view");
-    if (busy || document.hidden || current.querySelector("[aria-busy=true]") ||
-        current.querySelector("select:focus")) return;
+    if (busy || document.hidden || current.querySelector("[aria-busy=true]")) return;
     busy = true;
     try {
       const response = await fetch(location.href,{cache:"no-store"});
       if (!response.ok) return;
       const doc = new DOMParser().parseFromString(await response.text(),"text/html");
       const next = doc.querySelector("#comparison-view");
-      if (next && next.innerHTML !== current.innerHTML && !current.contains(document.activeElement)) current.replaceWith(next);
+      if (!next || current.querySelector("[aria-busy=true]")) return;
+      const table = current.querySelector("#comparison-data");
+      const fresh = next.querySelector("#comparison-data");
+      if (table && fresh && table.innerHTML !== fresh.innerHTML) table.replaceWith(fresh.cloneNode(true));
+      if (!current.contains(document.activeElement) && current.innerHTML !== next.innerHTML) current.replaceWith(next);
     } catch { /* The last successfully rendered comparison remains available offline. */ }
     finally { busy = false; }
   }
@@ -94,3 +97,13 @@ if (document.querySelector("#comparison-view")) {
   document.addEventListener("visibilitychange", synchronize);
   window.addEventListener("focus", synchronize);
 }
+
+document.addEventListener("click", event => {
+  const chip = event.target.closest("[data-locality]");
+  if (chip) {
+    event.preventDefault();
+    const field = chip.closest("form").elements.q;
+    field.value = chip.dataset.locality;
+    field.focus();
+  }
+});

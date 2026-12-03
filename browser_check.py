@@ -48,14 +48,31 @@ with sync_playwright() as pw:
         with page.expect_navigation():
             page.locator("select[name=pg]").select_option("2")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),(width,"populated comparison")
+        if width==390:
+            import sqlite3
+            with sqlite3.connect(Path(sandbox.name)/"nestly.sqlite3") as db:
+                db.execute("update pgs set rent=9901 where id=1")
+            page.locator('#comparison-data').get_by_text("₹9,901",exact=True).wait_for(timeout=15000)
+            page.locator('[data-home="Aster House"] button').click()
+            assert not page.locator('#comparison-data [data-home="Aster House"]').count()
         page.goto(root)
+        assert not page.locator("nav a[href='/trust']").count()
         page.get_by_role("button", name="Featured PGs").click()
         assert page.locator("#featured .pgcard:visible").count() == 2
-        page.get_by_role("button", name="Top Trust Scores").click()
+        page.get_by_role("button", name="Recommended PGs").click()
         page.locator("form.mainsearch input[name=q]").fill("Peenya")
         page.get_by_role("button", name="Search PGs").click()
         assert page.locator(".pgcard").count() == 1
         page.goto(root + "/explore")
+        page.locator(".filter-panel summary").click()
+        page.locator("[data-locality=Peenya]").click()
+        assert page.locator("[name=q]").input_value()=="Peenya"
+        page.locator("[name=rent]").fill("7000")
+        page.get_by_role("button",name="Apply filters").click()
+        assert page.locator(".pgcard").count()==1
+        assert "Peenya" in page.locator(".applied").inner_text()
+        page.locator(".applied").get_by_role("link",name="Clear all").click()
+        assert page.locator(".pgcard").count()==5
         page.get_by_role("button", name="Use my location").click()
         page.wait_for_url("**/explore?**lat=**")
         assert page.locator(".pgcard").first.locator("h3").inner_text() == "Aster House"
@@ -83,6 +100,14 @@ with sync_playwright() as pw:
                             el.scroll > el.client + 1)
                 })"""),
             )
+            page.locator(".account-menu summary").click()
+            assert page.locator(".account-menu summary svg").is_visible()
+            assert page.get_by_role("link",name="Edit name",exact=True).is_visible()
+            page.keyboard.press("Escape")
+            assert not page.locator(".account-menu[open]").count()
+            page.locator(".account-menu summary").click()
+            page.mouse.click(4, 340)
+            assert not page.locator(".account-menu[open]").count()
             page.locator(".account-menu summary").click()
             page.get_by_role("link",name="View profile").click()
             assert page.get_by_role("heading",name="My profile").is_visible()

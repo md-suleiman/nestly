@@ -19,9 +19,9 @@
           </select>
         </label>
       </div>
-      <details class="filter-panel" {{'open' if active_count or request.args.filters}}>
-        <summary>{{ icon('filter',17) }} Filters{% if active_count %} · {{ active_count }} active{% endif %}</summary>
-        <p>Search above for a city or locality. Narrow your results below.</p>
+      <details class="filter-panel" {{'open' if request.args.filters}}>
+        <summary>{{ icon('filter',17) }} Filters<span>{{ active|length }}</span></summary>
+        <div class="filter-body"><h3>Locality</h3><div class="checks">{% for place in localities %}<a class="chip" href="{{url_for('explore',q=place)}}" data-locality="{{place}}">{{place}}</a>{% endfor %}</div>
         <div class="fields">
           {% for k,label,max in [('rent','Maximum rent (₹)',10000000),('score','Minimum Trust Score',100),('distance','Maximum distance (km)',20000)] %}
             <label>
@@ -34,7 +34,7 @@
           {% endfor %}
           {% for k,options in preferences.items() %}<label>{{ "Sharing type" if k=="sharing" else "Gender category" }}<select name="{{ k }}"><option value="">Any</option>{% for value in options %}<option {{'selected' if request.args.get(k)==value}}>{{ value }}</option>{% endfor %}</select></label>{% endfor %}
           <label>
-            Distance origin<select name="origin">
+            Calculate distance from<select name="origin">
             <option value="">Choose locality</option>
             {% for l in localities %}
               <option {{'selected' if request.args.origin==l}}>{{ l }}</option>
@@ -53,19 +53,20 @@
             </label>
           {% endfor %}
         </div>
-      </details>
+      <div class="actions"><button>Apply filters</button><a class="outline" href="/explore">Clear all</a></div></div></details>
       <input type="hidden"
              name="lat"
              value="{{ request.args.get('lat', '') }}"><input type="hidden"
                                                               name="lon"
                                                               value="{{ request.args.get('lon', '') }}">
       <div class="actions">
-        <button>Apply filters</button><button type="button"
+        <button>Search PGs</button><button type="button"
                                            class="outline"
-                                           data-near>{{ icon('cross', 16) }} Use my location</button><a href="/explore">Clear filters</a>
+                                           data-near>{{ icon('cross', 16) }} Use my location</button>
       </div>
       <small id="geostatus" role="status"></small>
     </form>
+    {% if active %}<div class="applied"><b>Active filters</b>{% for label in active %}<span class="chip">{{label}}</span>{% endfor %}<a href="/explore">Clear all</a></div>{% endif %}
     <h2>{{ items|length }} {{'home' if items|length==1 else 'homes'}} found</h2>
     <div class="grid">
       {% for p in items %}

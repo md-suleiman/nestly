@@ -6,7 +6,7 @@ Read README.md and HANDOFF.md before changing the application. Check the current
 - Keep the Flask/Jinja application server-rendered. Reuse its routes, templates, validation helpers and database access patterns.
 - Authorize every mutation on the server. Keep CSRF checks, role checks and owner-to-listing checks in place; frontend visibility is not authorization.
 - Keep demo data explicitly fictional. Never present a fixture as a real resident, listing, review, verification or photograph.
-- Trust Scores must use approved, listing-specific resident data only. Featured placement must not enter score or Value for Money calculations.
+- Trust Scores must use approved, listing-specific resident data only. Featured placement must not enter score calculations.
 - Keep resident evidence private to administrators. Validate and re-encode uploaded images; do not trust filename extensions or browser MIME types.
 - SQLite is the local/test backend; PostgreSQL is the hosted backend. Keep both schemas and their migration behavior aligned. Do not copy local runtime data to production.
 - Do not add checkout, rent payments, booking flows or complex chat.
