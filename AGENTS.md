@@ -1,2 +1,25 @@
-# Continuing Nestly
-Read HANDOFF.md and README.md first. Inspect the existing routes, schema and tests before changing behavior. Run tests in a temporary database. Keep demo records labelled. Authorize every private mutation server-side. Sponsored placement must never enter score calculations. Update HANDOFF.md and commit each working milestone. Never commit instance data, uploads, passwords for real accounts or API keys.
+# Nestly contributor instructions
+
+Read README.md and HANDOFF.md before changing the application. Check the current Git status first and preserve unrelated edits, runtime data and history.
+
+## Application conventions
+- Keep the Flask/Jinja application server-rendered. Reuse its routes, templates, validation helpers and database access patterns.
+- Authorize every mutation on the server. Keep CSRF checks, role checks and owner-to-listing checks in place; frontend visibility is not authorization.
+- Keep demo data explicitly fictional. Never present a fixture as a real resident, listing, review, verification or photograph.
+- Trust Scores must use approved, listing-specific resident data only. Featured placement must not enter score or Value for Money calculations.
+- Keep resident evidence private to administrators. Validate and re-encode uploaded images; do not trust filename extensions or browser MIME types.
+- SQLite is the local/test backend; PostgreSQL is the hosted backend. Keep both schemas and their migration behavior aligned. Do not copy local runtime data to production.
+- Do not add checkout, rent payments, booking flows or complex chat.
+
+## Verification
+Run the isolated tests from this directory:
+
+```powershell
+python -m unittest -v test_nestly
+python browser_check.py
+python browser_workflow.py
+```
+
+The browser checks use temporary databases and cover responsive layouts and cross-role workflows. They require Playwright and Chrome. Do not claim PostgreSQL or production behavior is verified unless it was tested against the actual configured service.
+
+Update README.md, PROJECT_SPEC.md and HANDOFF.md when implementation status or setup changes. Record unverified external integrations and deployment blockers explicitly. Commit each completed working milestone without including instance data, credentials, uploads or other secrets.

@@ -19,16 +19,16 @@ First startup applies schema.sql, creates a local session signing key and seeds 
 ## Demo logins
 | Role | Email | Password |
 | --- | --- | --- |
-| Student | student@nestly.example | [retired preview credential] |
-| PG owner | owner@nestly.example | [retired preview credential] |
-| Admin | admin@nestly.example | [retired preview credential] |
+| Student | student@nestly.example | Local preview key |
+| PG owner | owner@nestly.example | Local preview key |
+| Admin | admin@nestly.example | Local preview key |
 
-Fixtures have fictional names, contacts, reviews and residency approvals. Labels identify the demo listings. Contact owner opens a mail composer. The sample addresses use a reserved example domain.
+The password for these local demo accounts is generated on first startup and stored in the ignored `instance/preview.key` file. In PowerShell, read it with `Get-Content .\instance\preview.key`; if `NESTLY_DATA_DIR` is set, read `preview.key` from that directory instead. Do not copy this key into source control. Fixture names, contacts, reviews and residency submissions are fictional illustrations. Their residency/review records do not count as verified evidence or contribute to Trust Scores. Contact owner opens a mail composer; demo owners cannot be contacted. Demo addresses use the reserved `.example` domain.
 
 ## Try the complete workflow
 1. Explore a locality, use a distance origin or grant location permission. Compare two homes and select a preferred locality.
 2. Register an owner. Add a PG, contact email, room count and photograph. Open the admin account in a separate browser profile and verify the listing.
-3. Register a fresh student. On that PG’s detail page, submit a sample residency note and image. In demo mode use an invented receipt. The preseeded student already has reviews on the five seeded properties.
+3. Register a fresh student. On that PG’s detail page, submit a sample residency note and image. In demo mode use an invented receipt; demo fixture reviews and residency rows are labelled illustrative and do not count as evidence.
 4. As admin, inspect private evidence and approve residency. As the student, refresh the detail page, submit ratings and a deposit report, and upload a recent photograph.
 5. Approve the review as admin. Repeat with a second verified student to meet the Trust Score threshold. Report a photo or listing error and resolve it in the admin dashboard.
 6. Toggle featured status and confirm the calculated score is unchanged. Owner edits return the listing to the verification queue.
@@ -58,6 +58,7 @@ Value for money uses Trust Score divided by monthly rent, with a 10% bonus for t
 | NESTLY_DEMO | Defaults to 1. Use 0 with a separate empty data directory for real accounts. Production startup rejects databases containing sample users. |
 | NESTLY_ADMIN_EMAIL | Initial administrator address for a fresh non-demo database. |
 | NESTLY_ADMIN_PASSWORD | Initial administrator password, at least 12 characters, supplied at first non-demo startup. |
+| DATABASE_URL | PostgreSQL connection string for hosted operation. Local development uses SQLite when unset. |
 | NESTLY_COOKIE_SECURE | Set to 1 when serving over HTTPS. Local HTTP defaults to 0. |
 | OPENAI_API_KEY | Optional server-only key for AI feedback summaries. |
 | OPENAI_MODEL | Chat Completions-compatible model, default gpt-4o-mini. |
@@ -65,6 +66,9 @@ Value for money uses Trust Score divided by monthly rent, with a 10% bonus for t
 
 ## Production setup
 Run a WSGI server targeting app:app behind HTTPS, supply a stable signing key and persistent private storage, bootstrap a fresh non-demo database, and configure secure cookies. Set up reviewer operations for residency evidence and data retention. SQLite is intended for a single host with modest write volume. A multi-instance deployment needs shared transactional storage and private object storage. HTTPS or localhost is necessary for browser geolocation. An email client is required for the mail contact link.
+
+### Vercel
+The project includes `vercel.json` and a build step that copies static assets and applies the PostgreSQL schema during production builds. Set `DATABASE_URL`, `NESTLY_SECRET_KEY`, `NESTLY_ADMIN_EMAIL`, and `NESTLY_ADMIN_PASSWORD` in the Vercel project's **Production** environment before deploying. Use a fresh PostgreSQL database with no demo data. Do not commit values or copy `.env` files into Git. Connect the public GitHub repository and configure automatic production deployments from `main` in Vercel. See HANDOFF.md for the current deployment status; a project link alone does not mean that production is deployed.
 
 ## Tests
 ```powershell

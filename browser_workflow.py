@@ -119,7 +119,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert student.get_by_text("Location unavailable.", exact=False).is_visible()
         student.locator("[name=origin]").select_option("Peenya")
         student.locator("[name=distance]").fill("1")
-        student.get_by_role("button", name="Search PGs").click()
+        student.get_by_role("button", name="Apply filters").click()
         assert student.locator(".pgcard").count() == 1
         print(
             "Mobile owner, admin, resident, upload, report and manual-distance flows passed."

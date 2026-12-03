@@ -1,0 +1,10 @@
+instance
+.env
+.env.*
+.venv
+__pycache__
+*.key
+*.sqlite*
+.git
+browser_*.py
+test_*.py

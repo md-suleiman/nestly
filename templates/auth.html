@@ -15,7 +15,7 @@
   <label>
     Account type<select name="role">
     <option value="student">Student</option>
-    <option value="owner">PG owner</option>
+    <option value="owner" {{ "selected" if request.args.role=="owner" }}>PG owner</option>
     </select>
   </label>
 {% endif %}
