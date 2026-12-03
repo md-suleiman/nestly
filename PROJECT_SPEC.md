@@ -65,3 +65,5 @@
 
 ## Release status — 2026-12-04
 The public source is available on [GitHub](https://github.com/md-suleiman/nestly). The Vercel project is linked to main and its production domain is assigned. The application passed the production migration and cross-role workflow against an isolated PostgreSQL server. Production is live on https://nestlypg.vercel.app with the primary workflows verified. The public catalogue awaits genuine owner submissions. See HANDOFF.md for release instructions.
+
+The final scrollbar/filter polish was pushed as `929f008` and its Vercel Production deployment reported Ready. Live Chromium verification confirmed the homepage, Explore filter apply/clear behavior, Trust Score guide, working vertical scrolling, and no horizontal overflow; production currently returns an honest empty-listing state.
