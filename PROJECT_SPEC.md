@@ -50,17 +50,17 @@
 | Trust Score and comparison | Implemented from moderated records; score threshold, category calculation and featured-score independence are tested |
 | Responsive UI | Browser overflow checks pass at 360, 390, 768, 1024, 1440 and 1920 pixels |
 | SQLite persistence | Implemented; tests use temporary persistent SQLite files |
-| PostgreSQL production operation | Schema and backend adapter exist; not verified against a configured live PostgreSQL service |
+| PostgreSQL production operation | Neon PostgreSQL connected and production persistence verified |
 | AI provider | Optional integration and fallback exist; no live credentialed provider test |
-| GitHub/Vercel production deployment | Not complete: local repository has no Git remote; Vercel has no deployment or production environment variables |
+| GitHub/Vercel production deployment | Public main connected to the existing Vercel project; production is live |
 
 ## Deliberate limitations and pending work
 - The five built-in Bangalore listings and their illustrations are fictional demonstrations, not real verified homes.
-- No production database, real-world resident verification operation, email delivery, geocoding service, or live AI provider is provisioned. Owner contact uses a `mailto:` link.
+- Production uses Neon PostgreSQL. Resident verification requires human review. Email delivery, external geocoding and a live AI provider have not been configured. Owner contact uses a `mailto:` link.
 - Profile editing currently changes only the display name. Password reset and email verification are not implemented.
 - Comparison selections are kept in the browser session. They are recalculated from current listing data when the comparison is rendered or refreshed.
-- Before public production use, create/connect the public GitHub repository, provision PostgreSQL, securely set Vercel production variables, deploy from `main`, and test the actual deployed URL and database workflows.
+- Push tested work to main for automatic production deployment and verify the alias after each release.
 - No rent payments, booking checkout, or complex chat are in scope.
 
 ## Release status — 2026-12-04
-The public source is available on [GitHub](https://github.com/md-suleiman/nestly). The Vercel project is linked to main and its production domain is assigned. The application passed the production migration and cross-role workflow against an isolated PostgreSQL server. Production launch and live testing await the hosted database connection. See HANDOFF.md for release instructions.
+The public source is available on [GitHub](https://github.com/md-suleiman/nestly). The Vercel project is linked to main and its production domain is assigned. The application passed the production migration and cross-role workflow against an isolated PostgreSQL server. Production is live on https://nestlypg.vercel.app with the primary workflows verified. The public catalogue awaits genuine owner submissions. See HANDOFF.md for release instructions.

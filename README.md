@@ -1,4 +1,6 @@
 # Nestly
+
+[Open Nestly](https://nestlypg.vercel.app) · [Source repository](https://github.com/md-suleiman/nestly)
 Real Reviews, Real Residents, Real Homes.
 
 Nestly is a locally runnable student accommodation directory with persistent authentication, owner-managed listings, residency evidence, moderated reviews and evidence-based Trust Scores.
@@ -81,4 +83,4 @@ The suite uses an isolated temporary database and image directory. For browser c
 The optional mobile workflow check runs its own temporary server and database. Install the test dependency with `python -m pip install playwright`, then run `python browser_workflow.py` with Chrome installed. It exercises listing creation, admin verification, student registration, residency evidence, review approval, photo reporting and manual location fallback through the rendered forms.
 
 ## Source and deployment status
-The public repository is [md-suleiman/nestly](https://github.com/md-suleiman/nestly). The Vercel project tracks main and has the preferred domain assigned. See the latest dated entry in HANDOFF.md for database provisioning, deployment and live verification status.
+The public repository is [md-suleiman/nestly](https://github.com/md-suleiman/nestly). Vercel deploys main to https://nestlypg.vercel.app with Neon PostgreSQL in Singapore. Production starts with an empty catalogue until an owner submits a genuine PG and an administrator approves it. The latest dated HANDOFF.md entry records release verification.
