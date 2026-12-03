@@ -9,11 +9,17 @@ from unittest.mock import patch
 from PIL import Image
 
 sandbox = tempfile.TemporaryDirectory()
+os.environ.pop("DATABASE_URL",None)
 os.environ.update(NESTLY_DATA_DIR=sandbox.name, NESTLY_DEMO="1", OPENAI_API_KEY="")
 from app import app, DATA
 from model import connect, details, FOOD, SAFETY
 from summaries import summary, generate
 
+
+from test_fixtures import add_evidence
+with connect(DATA/"nestly.sqlite3") as setup_db:
+    add_evidence(setup_db)
+setup_db.close()
 
 def picture():
     f = io.BytesIO()
@@ -39,7 +45,7 @@ class Workflows(unittest.TestCase):
 
     def login(self, role):
         c = app.test_client()
-        self.post(c, "/login", email=role + "@nestly.example", password="[retired preview credential]")
+        self.post(c, "/login", email=role + "@nestly.example", password=(Path(os.environ.get("NESTLY_DATA_DIR") or Path(__file__).parent/"instance")/"preview.key").read_text().strip())
         self.assertEqual(c.get("/dashboard").status_code, 200)
         return c
 
@@ -67,7 +73,7 @@ class Workflows(unittest.TestCase):
         ]:
             self.assertIn(text, c.get("/explore?" + query).get_data(as_text=True))
         html = c.get("/explore?sort=price").text
-        self.assertLess(html.index("Campus Corner"), html.index("Aster House"))
+        self.assertLess(html.index('aria-label="View Campus Corner"'), html.index('aria-label="View Aster House"'))
         for i in (1, 2):
             self.post(c, "/compare", pg=i)
         self.assertIn(

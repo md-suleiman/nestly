@@ -43,6 +43,7 @@
           </label>
         {% endfor %}
       </div>
+      <div class="fields">{% for k,options in preferences.items() %}<label>{{"Sharing type" if k=="sharing" else "Gender category"}}<select name="{{k}}"><option>Unspecified</option>{% for opt in options %}<option {{'selected' if p.get(k)==opt}}>{{opt}}</option>{% endfor %}</select></label>{% endfor %}</div>
       <h3>Facilities</h3>
       <div class="checks">
         {% for f in facilities %}

@@ -41,10 +41,14 @@ def connect(path):
     return db
 
 
-def init(db, demo):
+def init(db, demo, preview_password=None):
     db.executescript(Path(__file__).with_name("schema.sql").read_text())
     with db:
         db.execute("BEGIN IMMEDIATE")
+        columns = {row["name"] for row in db.execute("pragma table_info(pgs)")}
+        for field in ("sharing", "gender"):
+            if field not in columns:
+                db.execute("alter table pgs add column " + field + " text not null default 'Unspecified'")
         if db.execute("select 1 from users limit 1").fetchone():
             if (
                 not demo
@@ -53,6 +57,16 @@ def init(db, demo):
                 raise RuntimeError(
                     "Production mode needs a separate data directory without demo accounts."
                 )
+            if demo and not db.execute("select 1 from schema_updates where version=2").fetchone():
+                # Only retire provenance unique to the original, bundled fixtures.
+                db.execute("""update reviews set status='illustrative' where exists
+                    (select 1 from verifications v join users u on u.id=v.student join pgs p on p.id=v.pg
+                     where v.pg=reviews.pg and v.student=reviews.student and v.evidence='' and
+                     v.note='Illustrative residency fixture' and p.demo=1 and u.demo=1)""")
+                db.execute("update verifications set status='illustrative' where evidence='' and note='Illustrative residency fixture' and pg in (select id from pgs where demo=1) and student in (select id from users where demo=1)")
+                db.execute("update photos set status='illustrative' where source='resident' and path like '/static/images/update%.jpg' and pg in (select id from pgs where demo=1) and uploader in (select id from users where demo=1)")
+                db.execute("update users set password=? where demo=1",(generate_password_hash(preview_password),))
+                db.execute("insert into schema_updates values(2)")
             return
         if not demo:
             email, password = os.getenv("NESTLY_ADMIN_EMAIL"), os.getenv(
@@ -67,11 +81,12 @@ def init(db, demo):
                 ("Administrator", email, generate_password_hash(password)),
             )
             return
-        pw = generate_password_hash(__import__("secrets").token_urlsafe(32))
+        db.execute("insert into schema_updates values(2)")
+        pw = generate_password_hash(preview_password)
         for name, role, alias in [
             ("Ananya Rao", "student", "student"),
             ("Arun Shah", "owner", "owner"),
-            ("Demo Admin", "admin", "admin"),
+            ("Workspace administrator", "admin", "admin"),
             ("Riya Nair", "student", "riya"),
         ]:
             db.execute(
@@ -113,58 +128,6 @@ def init(db, demo):
             db.execute(
                 "insert into photos(pg,uploader,path,source,created) values(?,2,?,'owner',?)",
                 (i, path, TODAY()),
-            )
-            for student in [1, 4]:
-                db.execute(
-                    "insert into verifications(pg,student,evidence,note,status) values(?,?, '', 'Illustrative residency fixture','approved')",
-                    (i, student),
-                )
-                rating = ([5, 4, 4, 4, 5] if student == 1 else [4, 5, 5, 3, 4])[i - 1]
-                body = [
-                    "The shared spaces are kept clean and the evening meals have a good variety.",
-                    "The entrance is staffed in the evening. Management explained the deposit terms when I moved in.",
-                ][student == 4]
-                if i == 4 and student == 4:
-                    body = "The rent suited my budget. My deposit arrived later than promised, and I had to follow up twice."
-                rid = db.execute(
-                    "insert into reviews(pg,student,overall,cleanliness,management,body,status,created) values(?,?,?,?,?,?,'approved',?)",
-                    (i, student, rating, rating, 4, body, TODAY()),
-                ).lastrowid
-                db.execute(
-                    "insert into food_ratings values(?,?,?,?,?)",
-                    (rid, rating, 5 if i != 4 else 4, 3 if i == 2 else 4, rating),
-                )
-                db.execute(
-                    "insert into safety_ratings values(?,?,?,?,?)",
-                    (rid, 5, rating, 4, 4 if i in (3, 4) else 5),
-                )
-                db.execute(
-                    "insert into deposits values(?,?,?,?,?)",
-                    (
-                        rid,
-                        rent * 2,
-                        (
-                            "Delayed"
-                            if i == 4 and student == 4
-                            else ("Returned" if student == 4 else "Still resident")
-                        ),
-                        int(i == 4 and student == 4),
-                        (
-                            "Refund arrived two weeks late."
-                            if i == 4 and student == 4
-                            else "Written deposit terms provided."
-                        ),
-                    ),
-                )
-            db.execute(
-                "insert into photos(pg,uploader,path,source,created) values(?,1,?,'resident',?)",
-                (
-                    i,
-                    "/static/images/update" + str(i) + ".jpg",
-                    (
-                        date.today() - timedelta(days=36 if i == 5 else i * 2)
-                    ).isoformat(),
-                ),
             )
 
 
@@ -227,6 +190,8 @@ def details(db, row):
         "Recent resident photos": 100 if recent else 0,
     }
     p["score"] = round(mean(p["parts"].values())) if len(rs) >= 2 else None
+    p["last_review"] = max((r["created"] for r in rs), default=None)
+    p["last_photo"] = max((ph["created"] for ph in p["photos"] if ph["source"]=="resident"), default=None)
     return p
 
 

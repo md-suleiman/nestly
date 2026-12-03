@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}My profile{% endblock %}{% block content %}
+<div class="wrap page"><div class="eyebrow green">ACCOUNT</div><h1>My profile</h1>
+<div class="profile-grid"><section class="panel"><h2>{{ me.name }}</h2><p>{{ me.email }}</p><span class="chip">{{ me.role|title }}</span></section>
+<form id="edit-name" class="panel" method="post">{{ token() }}<h2>Edit name</h2><label>Display name<input required maxlength="80" name="name" value="{{ me.name }}" {{'autofocus' if request.args.edit}}></label><button>Save changes</button></form></div></div>{% endblock %}

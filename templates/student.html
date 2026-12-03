@@ -7,18 +7,20 @@
     <div class="actions">
       <a class="button" href="/explore">Explore PGs</a><a class="outline" href="/compare">Compare homes</a>
     </div>
+    <h2>Saved homes</h2><div class="grid">{% for p in saved %}{{card(p)}}{% else %}<p>Save a home from its listing to keep it here.</p>{% endfor %}</div>
+    <div class="profile-grid"><section class="panel"><h2>Your reviews</h2>{% for r in own_reviews %}<article class="entry"><b>{{r.name}}</b><p>{{r.body}}</p><small>{{r.overall}}/5 · {{r.status}} · {{r.created}}</small></article>{% else %}<p>You haven’t submitted a review.</p>{% endfor %}</section>
     <section class="panel">
-      <h2>Your residency &amp; reviews</h2>
+      <h2>Your residency requests</h2>
       {% for v in activity %}
         <div class="entry">
           <b>{{ v.name }}</b>
-          <p>Residency {{ v.status }} · Review {{ v.reviewstatus or 'not submitted' }}</p>
+          <p>Residency {{ v.status }}</p>
         </div>
       {% else %}
         <p>Open a PG you live at and request residency verification to share a review.</p>
       {% endfor %}
     </section>
-    {{ profile() }}
+    </div>
     <h2>Recommended by Trust Score</h2>
     <div class="grid">
       {% for p in items %}

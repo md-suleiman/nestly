@@ -10,15 +10,16 @@
     {% for p in items %}
       <div class="panel line">
         <div>
-          <small>{{ p.status|title }}{{' · Featured' if p.featured}}{{' · Demo' if p.demo}}</small>
+          <small>{{ p.status|title }}{{' · Featured' if p.featured}}{{' · Illustration' if p.demo}}</small>
           <h3>{{ p.name }}</h3>
           <p>{{ p.locality }}, {{ p.city }} · {{ p.rooms }} rooms available</p>
         </div>
+        <details><summary>Ratings and reviews ({{p.reviews|length}})</summary><p>Food {{p.food_score or "—"}}/5 · Safety {{p.safety_score or "—"}}/5</p>{% for r in p.reviews %}<p>{{r.created}} · {{r.overall}}/5 · {{r.body}}</p>{% else %}<p>No approved resident reviews.</p>{% endfor %}</details>
         <a class="outline" href="/owner/{{ p.id }}/edit">Edit listing</a>
       </div>
     {% else %}
       <p>Add your first PG to submit it for verification.</p>
     {% endfor %}
-    {{ profile() }}
+    
   </div>
 {% endblock %}

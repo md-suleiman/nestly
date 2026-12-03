@@ -1,19 +1,20 @@
 {% extends "base.html" %}
 {% block title %}Compare PGs{% endblock %}
 {% block content %}
-  <div class="wrap page">
+  <div class="wrap page" id="comparison-view">
     <div class="eyebrow green">{{ icon('compare', 17) }} SIDE BY SIDE</div>
     <h1>Compare homes</h1>
     <p class="intro">Compare up to three PGs using recorded resident feedback.</p>
-    {% if options and items|length<3 %}
+    {% for id in unavailable %}<form class="inlineform" method="post">{{token()}}<input type="hidden" name="pg" value="{{id}}"><span>A selected home is currently unavailable.</span><button class="outline">Remove selection</button></form>{% endfor %}
+    {% if options and comparison|length<3 %}
       <form class="inlineform" method="post">
-        {{ token() }}<label>Choose a home<select name="pg">
+        {{ token() }}<label>Choose a home<select name="pg" data-autosubmit required><option value="">Choose a listing</option>
         {% for p in options %}
           <option value="{{ p.id }}">{{ p.name }} · {{ p.locality }}</option>
         {% endfor %}
         </select>
         </label>
-        <button>Add to comparison</button>
+        <button class="fallback-submit">Add to comparison</button>
       </form>
     {% endif %}
     {% if items %}
@@ -26,7 +27,7 @@
                 <th>
                   <a href="/pg/{{ p.id }}">{{ p.name }}</a>
                   {% if p.demo %}
-                    <small class="block">Demo listing</small>
+                    <small class="block">Illustrated listing</small>
                   {% endif %}
                 </th>
               {% endfor %}
@@ -37,7 +38,7 @@
               <tr>
                 <th>{{ label }}</th>
                 {% for p in items %}
-                  <td>
+                  <td data-home="{{p.name}}">
                     {% if key in ["rent","deposit"] %}₹{{ '{:,}'.format(p[key]) }}{% elif key=="score" %}
                       {{ p.score if p.score is not none else 'Not enough verified data' }}{% elif key=="reviews" %}
                       {{ p.reviews|length }} approved{% if p.reviews %}
@@ -53,7 +54,7 @@
     <tr>
       <th>Selection</th>
       {% for p in items %}
-        <td>
+        <td data-home="{{p.name}}">
           <form method="post">
             {{ token() }}<input type="hidden" name="pg" value="{{ p.id }}"><button class="outline">Remove</button>
           </form>
@@ -67,22 +68,24 @@
     <h2>Value for money</h2>
     <form method="get" class="inlineform">
       <label>
-        Preferred locality<select name="preferred">
+        Preferred locality<select name="preferred" data-autosubmit>
         <option value="">No preference</option>
         {% for l in items|map(attribute='locality')|unique %}
           <option {{'selected' if preferred==l}}>{{ l }}</option>
         {% endfor %}
         </select>
       </label>
-      <button class="outline">Update</button>
+      <noscript><button class="outline">Apply preference</button></noscript>
     </form>
     {% if best %}
       <h3>{{ best.name }}</h3>
-      <p>This home has the highest Trust Score per rupee of monthly rent in your comparison, including a 10% preference bonus for an exact locality match.</p>
+      <p>At ₹{{ "{:,}".format(best.rent) }} per month with a Trust Score of {{ best.score }}/100, {{best.name}} has the highest Trust Score per rupee among these homes.</p>
     {% else %}
-      <p>Choose two homes with sufficient verified data for a recommendation.</p>
+      <p>{{"These homes are tied on value." if tied else "Choose two homes with sufficient verified data for a recommendation."}}</p>
     {% endif %}
+    <p>Value is Trust Score points per ₹1,000 of monthly rent. A preferred-locality match multiplies this figure by 1.10. Deposits are shown separately.</p>
+    {% for p in items %}<div class="stat"><span>{{p.name}}</span><b>{{p.value_index if p.value_index is defined else "Insufficient evidence"}}</b></div>{% endfor %}
   </div>
-{% endif %}
+{% else %}<p class="panel">Select a home to start comparing rent, deposits and resident evidence.</p>{% endif %}
 </div>
 {% endblock %}

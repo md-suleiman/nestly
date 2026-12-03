@@ -5,19 +5,11 @@
     <div class="eyebrow green">STUDENT ACCOMMODATION</div>
     <h1>Explore PGs</h1>
     <form action="/explore" class="panel filters">
-      <div class="fields">
+      {% include "places.html" %}<div class="fields">
         <label>
-          City, locality or PG name<input name="q"
-                                          value="{{ request.args.get('q', '') }}"
+          City, locality or PG name<input name="q" list="places" autocomplete="off"
+                                          value="{{ request.args.get('q') or request.args.get('area','') }}"
                                           placeholder="Search anywhere">
-        </label>
-        <label>
-          Locality<select name="area">
-          <option value="">All localities</option>
-          {% for l in localities %}
-            <option {{'selected' if request.args.area==l}}>{{ l }}</option>
-          {% endfor %}
-          </select>
         </label>
         <label>
           Sort by<select name="sort">
@@ -27,8 +19,9 @@
           </select>
         </label>
       </div>
-      <details {{ 'open' if request.args.get("rent") or request.args.get('distance') or request.args.get('facility') or request.args.get('score')}}>
-        <summary>{{ icon('filter', 16) }} Rent, trust, facilities and distance</summary>
+      <details class="filter-panel" {{'open' if active_count or request.args.filters}}>
+        <summary>{{ icon('filter',17) }} Filters{% if active_count %} · {{ active_count }} active{% endif %}</summary>
+        <p>Search above for a city or locality. Narrow your results below.</p>
         <div class="fields">
           {% for k,label,max in [('rent','Maximum rent (₹)',10000000),('score','Minimum Trust Score',100),('distance','Maximum distance (km)',20000)] %}
             <label>
@@ -39,6 +32,7 @@
                                 value="{{ request.args.get(k,'') }}">
             </label>
           {% endfor %}
+          {% for k,options in preferences.items() %}<label>{{ "Sharing type" if k=="sharing" else "Gender category" }}<select name="{{ k }}"><option value="">Any</option>{% for value in options %}<option {{'selected' if request.args.get(k)==value}}>{{ value }}</option>{% endfor %}</select></label>{% endfor %}
           <label>
             Distance origin<select name="origin">
             <option value="">Choose locality</option>
@@ -49,6 +43,7 @@
           </label>
         </div>
         <div class="checks">
+          <label><input type="checkbox" name="available" value="1" {{ "checked" if request.args.available }}>Rooms available</label>
           {% for f in facilities %}
             <label>
               <input name="facility"
@@ -65,9 +60,9 @@
                                                               name="lon"
                                                               value="{{ request.args.get('lon', '') }}">
       <div class="actions">
-        <button>Search PGs</button><button type="button"
+        <button>Apply filters</button><button type="button"
                                            class="outline"
-                                           data-near>{{ icon('cross', 16) }} Use my location</button><a href="/explore">Reset</a>
+                                           data-near>{{ icon('cross', 16) }} Use my location</button><a href="/explore">Clear filters</a>
       </div>
       <small id="geostatus" role="status"></small>
     </form>

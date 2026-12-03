@@ -1,3 +1,4 @@
+from pathlib import Path
 import os
 from playwright.sync_api import sync_playwright
 
@@ -46,7 +47,7 @@ with sync_playwright() as pw:
         for role in ["owner", "student", "admin"]:
             page.goto(root + "/login")
             page.get_by_label("Email", exact=True).fill(role + "@nestly.example")
-            page.get_by_label("Password", exact=True).fill("[retired preview credential]")
+            page.get_by_label("Password", exact=True).fill((Path(os.environ.get("NESTLY_DATA_DIR") or Path(__file__).parent/"instance")/"preview.key").read_text().strip())
             page.get_by_role("button", name="Log in", exact=True).click()
             assert page.url.endswith("/dashboard"), (width, role, page.url)
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), (

@@ -11,25 +11,25 @@
       </h1>
       <p>Real Reviews, Real Residents, Real Homes.</p>
       <form class="mainsearch" action="/explore">
-        {{ icon('search', 21) }}<input name="q"
+        {{ icon('search', 21) }}<input name="q" list="places" autocomplete="off"
                                        aria-label="City, locality or PG name"
                                        placeholder="Search city, locality or PG name"><button>Search PGs</button>
       </form>
-      <div class="popular">
+      {% include "places.html" %}<div class="popular">
         <b>Popular</b>
         {% for l in ['Koramangala','Whitefield','Peenya'] %}
-          <a href="{{ url_for('explore',area=l) }}">{{ l }}</a>
+          <a href="{{ url_for('explore',q=l) }}">{{ l }}</a>
         {% endfor %}
       </div>
     </div>
     <span class="herocaption">{{ icon('pin', 14) }} Vidhana Soudha, Bengaluru</span>
   </section>
   <div class="wrap discover">
-    <div class="eyebrow green"><span class="rule"></span> THE NESTLY COLLECTION</div>
+    <div class="eyebrow green"><span class="rule"></span> ACCOMMODATION DIRECTORY</div>
     <div class="line sectiontitle">
       <div>
         <h2>Explore student homes</h2>
-        <p>Discover Bangalore PGs through the eyes of their residents.</p>
+        <p>Compare monthly costs, facilities and resident feedback.</p>
       </div>
       <a class="outline" href="/explore?filters=open">{{ icon('filter', 17) }} All filters</a>
     </div>
@@ -38,11 +38,11 @@
         <button class="tab selected" data-tab="recommended">{{ icon('shield', 16) }} Top Trust Scores</button><button class="tab" data-tab="featured">{{ icon('spark', 16) }} Featured PGs</button>
       </div>
       {% if demo %}
-        <span class="muted demotext">Illustrative demo listings</span>
+        <span class="muted demotext">Illustrated listings are fictional</span>
       {% endif %}
     </div>
     <div id="recommended" class="grid">
-      {% for p in items[:3] %}
+      {% for p in items[:4] %}
         {{ card(p) }}{% else %}
         <p>No verified listings yet.</p>
       {% endfor %}

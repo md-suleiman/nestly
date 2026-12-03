@@ -28,7 +28,7 @@
       <b class="feature">{{ icon('spark', 13) }} Featured</b>
     {% endif %}
     {% if p.demo %}
-      <span class="sample">Demo</span>
+      <span class="sample">Illustration</span>
     {% endif %}
     </a>
     <div class="cardbody">
@@ -44,9 +44,9 @@
       <div class="cardfoot">
         <div>
           <b class="price">₹{{ '{:,}'.format(p.rent) }}</b><small> / month</small><small class="block">Deposit ₹{{ '{:,}'.format(p.deposit) }}</small>
-        </div><span class="trustpill">{{ icon('shield', 16) }} {% if p.score is not none %}
-          {{ p.score }} Trust{% else %}Not enough verified data{% endif %}
-      </span>
+        </div><a href="/pg/{{p.id}}#trust-score" class="trustpill">{{ icon('shield', 16) }} {% if p.score is not none %}
+          {{ p.score }}/100 Trust{% else %}Not enough verified data{% endif %}
+      </a>
     </div>
     {% if p.distance is defined and p.distance is not none %}
       <small>{{ '%.1f'|format(p.distance) }} km from selected origin</small>

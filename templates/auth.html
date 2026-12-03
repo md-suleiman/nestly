@@ -37,14 +37,6 @@
 <p>
   <a href="{{'/login' if signup else '/register'}}">{{'Already registered? Log in' if signup else 'New to Nestly? Create an account'}}</a>
 </p>
-{% if demo and not signup %}
-  <details class="panel">
-    <summary>Demo accounts</summary>
-    <p>Use <b>student</b>, <b>owner</b> or <b>admin</b> followed by <b>@nestly.example</b>.</p>
-    <p>
-      Password <code>[retired preview credential]</code>
-    </p>
-  </details>
-{% endif %}
+
 </div>
 {% endblock %}

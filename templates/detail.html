@@ -6,10 +6,11 @@
     <a class="back" href="/explore">Explore PGs / {{ p.locality }}</a>
     <div class="line sectiontitle">
       <div>
-        <div class="eyebrow green">{{'DEMO LISTING · ' if p.demo}}VERIFIED LISTING</div>
+        <div class="eyebrow green">{{'ILLUSTRATED LISTING' if p.demo else 'VERIFIED LISTING'}}</div>
         <h1>{{ p.name }}</h1>
         <p>{{ icon('pin', 16) }} {{ p.address }}, {{ p.locality }}, {{ p.city }}</p>
       </div>
+      {% if me and me.role=="student" %}<form method="post" action="/pg/{{p.id}}/save">{{token()}}{% if saved %}<input type="hidden" name="remove" value="1">{% endif %}<button class="outline">{{ 'Remove saved home' if saved else 'Save home' }}</button></form>{% endif %}
       <form method="post" action="/compare">
         {{ token() }}<input type="hidden" name="pg" value="{{ p.id }}"><button class="outline">{{ icon('compare', 16) }} {{'Remove from comparison' if p.id in comparison else 'Compare PG'}}</button>
       </form>
@@ -19,10 +20,10 @@
         {% if p.cover %}
           <img class="cover"
                src="{{ p.cover }}"
-               alt="Owner-provided photograph of {{ p.name }}">
+               alt="Interior photograph for {{ p.name }}">
         {% endif %}
         <div class="panel">
-          <h2>About this home</h2>
+          <h2>About this home</h2><p>{{p.sharing}} sharing · {{p.gender}} accommodation</p>
           <p>{{ p.description }}</p>
           <div class="checks">
             {% for f in p.amenities %}
@@ -50,13 +51,9 @@
             Owner-listed deposit <b>₹{{ '{:,}'.format(p.deposit) }}</b>
           </p>
           <p>{{ p.rooms }} {{'room' if p.rooms==1 else 'rooms'}} available</p>
-          <a class="button"
-             href="mailto:{{ p.contact }}">{{ icon('mail', 16) }} Contact owner</a><small class="block">{{ p.contact }}</small>
-          {% if p.demo %}
-            <small class="block">Demo contact address for illustration.</small>
-          {% endif %}
+          {% if p.demo %}<p class="muted">This fictional home illustrates the directory. Owner enquiries are unavailable.</p>{% else %}<a class="button" href="mailto:{{p.contact}}">{{icon('mail',16)}} Contact owner</a><small class="block">{{p.contact}}</small>{% endif %}
         </div>
-        <div class="panel trustbox">
+        <div class="panel trustbox" id="trust-score">
           <h3>{{ icon("shield") }} Nestly Trust Score</h3><strong class="score">{{ p.score if p.score is not none else '—' }}</strong> / 100{% if p.score is none %}
           <p>Not enough verified data</p>
 {% endif %}
@@ -66,7 +63,9 @@
   </div>
   <progress value="{{ v or 0 }}" max="100"></progress>
 {% endfor %}
-<a href="/trust">Scoring method</a>
+<p>Each category contributes 20% of the final score.</p><details><summary>Evidence behind this score</summary>
+<p>{{p.reviews|length}} approved reviews. Latest review: {{p.last_review or "none recorded"}}. Latest resident photograph: {{p.last_photo or "none recorded"}}.</p>
+<p>Food {{p.food_score or "—"}}/5 · Safety {{p.safety_score or "—"}}/5. Deposit transparency counts matching, undisputed reports without a delayed or denied refund.</p></details><a href="/trust">Full scoring method</a>
 </div>
 </aside>
 </div>
@@ -115,7 +114,7 @@
 <section class="panel">
   <h2>Photo updates</h2>
   {% if p.demo %}
-    <p>Seeded demo photographs illustrate the experience.</p>
+    <p>Stock photographs illustrate this fictional home.</p>
   {% endif %}
   <div class="photogrid">
     {% for ph in p.photos %}

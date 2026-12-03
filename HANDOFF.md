@@ -37,3 +37,6 @@ Production hosting, HTTPS configuration and real-world verification operations b
 4. For database changes, keep schema.sql compatible with fresh installs and provide an explicit upgrade for existing databases. Preserve users, uploads, role checks and review provenance. Never reseed a live database.
 5. Consult .env.example for environment variable names and README.md for their meanings, production bootstrap and backup details. Set variables on the server. Keep keys and runtime files out of Git.
 6. After each feature, rerun the affected workflows, document any failed or unverified behavior here and commit the working change. Continue the existing codebase.
+
+## Directory and account improvements
+Added saved homes, owner-specific feedback, separate residency and review activity, evidence links, unified search, room preferences, current filter counts, mobile comparison rows and profile navigation. Local migration retires only old known fictional evidence and rotates starter account passwords. Integration fixtures now live in the test suite. Production persistence and release verification are in progress.

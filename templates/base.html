@@ -29,9 +29,15 @@
           <div class="account">
             {% if me %}
               <a class="button" href="/dashboard">Dashboard</a>
-              <form method="post" action="/logout">
-                {{ token() }}<button class="textbtn">Log out</button>
-              </form>
+              <details class="account-menu">
+                <summary aria-label="Profile menu">{{ me.name[:1]|upper }}</summary>
+                <div class="menu-items">
+                  <b>{{ me.name }}</b><small>{{ me.role|title }} account</small>
+                  <a href="/profile">View profile</a>
+                  <a href="/profile?edit=1#edit-name">Edit profile &amp; name</a>
+                  <form method="post" action="/logout">{{ token() }}<button class="textbtn">Log out</button></form>
+                </div>
+              </details>
             {% else %}
               <a class="loginlink" href="/login">Log in</a><a class="button" href="/register">Sign up</a>
             {% endif %}

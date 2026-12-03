@@ -1,3 +1,4 @@
+import io
 import hmac
 import math
 import os
@@ -18,6 +19,7 @@ from flask import (
     render_template,
     request,
     send_from_directory,
+    send_file,
     session,
     url_for,
 )
@@ -39,29 +41,41 @@ from model import (
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.getenv("NESTLY_DATA_DIR") or ROOT / "instance").resolve()
-DATA.mkdir(parents=True, exist_ok=True)
-for sub in ("media", "evidence"):
-    (DATA / sub).mkdir(exist_ok=True)
-keyfile = DATA / "session.key"
-if not os.getenv("NESTLY_SECRET_KEY") and not keyfile.exists():
-    try:
-        with keyfile.open("x") as f:
-            f.write(secrets.token_hex(32))
-    except FileExistsError:
-        pass
-app = Flask(__name__)
-app.config.update(
-    SECRET_KEY=os.getenv("NESTLY_SECRET_KEY") or keyfile.read_text(),
-    MAX_CONTENT_LENGTH=6 * 1024 * 1024,
-    SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=os.getenv("NESTLY_COOKIE_SECURE") == "1",
-)
-DEMO = os.getenv("NESTLY_DEMO", "1") == "1"
-_db = connect(DATA / "nestly.sqlite3")
-init(_db, DEMO)
-_db.close()
+HOSTED = bool(os.getenv("VERCEL"))
+REMOTE = bool(os.getenv("DATABASE_URL"))
+DEMO = not HOSTED and not REMOTE and os.getenv("NESTLY_DEMO", "1") == "1"
+if HOSTED and not REMOTE:
+    raise RuntimeError("Set DATABASE_URL to a persistent PostgreSQL database before deployment.")
 
+def private_key(filename):
+    DATA.mkdir(parents=True, exist_ok=True)
+    path = DATA / filename
+    if not path.exists():
+        try:
+            with path.open("x") as output:
+                output.write(secrets.token_urlsafe(36))
+        except FileExistsError:
+            pass
+    return path.read_text().strip()
+
+secret = os.getenv("NESTLY_SECRET_KEY")
+if (REMOTE or HOSTED) and not secret:
+    raise RuntimeError("Set NESTLY_SECRET_KEY before deployment.")
+app = Flask(__name__)
+app.config.update(SECRET_KEY=secret or private_key("session.key"),
+                  MAX_CONTENT_LENGTH=4*1024*1024, SESSION_COOKIE_HTTPONLY=True,
+                  SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=HOSTED or os.getenv("NESTLY_COOKIE_SECURE")=="1")
+
+def database():
+    if REMOTE:
+        from postgres import open_database
+        return open_database()
+    return connect(DATA / "nestly.sqlite3")
+
+if not REMOTE:
+    _db=database()
+    init(_db,DEMO,private_key("preview.key") if DEMO else None)
+    _db.close()
 
 @app.before_request
 def prepare():
@@ -73,9 +87,9 @@ def prepare():
         session["csrf"].encode(), request.form.get("csrf", "").encode()
     ):
         abort(400, "This form expired. Reload the page and try again.")
-    g.db = connect(DATA / "nestly.sqlite3")
+    g.db = database()
     if request.method == "POST":
-        g.db.execute("BEGIN IMMEDIATE")
+        g.db.execute("select pg_advisory_xact_lock(615272)" if REMOTE else "BEGIN IMMEDIATE")
     g.user = g.db.execute(
         "select id,role,name,email,demo from users where id=? and active=1",
         (session.get("uid"),),
@@ -105,6 +119,7 @@ def shared():
         demo=DEMO,
         localities=LOCALITIES,
         facilities=FACILITIES,
+        preferences={"sharing":("Single","Double","Triple","Four or more"),"gender":("Women","Men","All genders")},
         food_keys=FOOD,
         safety_keys=SAFETY,
         comparison=session.get("compare", []),
@@ -121,6 +136,10 @@ def one(sql, *args):
 
 def run(sql, *args):
     return g.db.execute(sql, args)
+
+
+def insert_id(sql,*args):
+    return run(sql+" returning id",*args).fetchone()["id"]
 
 
 def view(name, **kw):
@@ -200,11 +219,17 @@ def coordinate(s, limit):
 def home():
     ps = visible()
     rec = sorted(ps, key=lambda p: p["score"] or -1, reverse=True)
-    bangalore = [p for p in rec if p["city"].casefold() in ("bangalore", "bengaluru")]
+    bangalore = rec
     return view(
-        "home", items=bangalore, featured=[p for p in bangalore if p["featured"]]
+        "home", items=bangalore, suggestions=suggestions(), featured=[p for p in bangalore if p["featured"]]
     )
 
+
+def suggestions():
+    places={*LOCALITIES, "Bangalore"}
+    for p in rows("select p.name,p.city,p.locality from pgs p join users u on u.id=p.owner where u.active=1 and p.status='approved'"):
+        places.update((p["city"],p["locality"],p["name"]))
+    return sorted(places)
 
 @app.route("/explore")
 def explore():
@@ -250,6 +275,8 @@ def explore():
             continue
         if a.get("featured") and not p["featured"]:
             continue
+        if any(a.get(k) and p[k] != a[k] for k in ("sharing","gender")): continue
+        if a.get("available") and not p["rooms"]: continue
         result.append(p)
     sorts = {
         "price": lambda p: p["rent"],
@@ -257,7 +284,7 @@ def explore():
         "distance": lambda p: p["distance"] if p["distance"] is not None else math.inf,
     }
     result.sort(key=sorts.get(a.get("sort"), lambda p: -(p["score"] or -1)))
-    return view("explore", items=result)
+    return view("explore", items=result, suggestions=suggestions(), active_count=sum(bool(a.get(k)) for k in ("q","area","rent","score","distance","sharing","gender","available","featured"))+len(a.getlist("facility")))
 
 
 @app.route("/pg/<int:pid>")
@@ -269,14 +296,25 @@ def detail(pid):
         else None
     )
     mine = (
-        one("select status from reviews where pg=? and student=?", pid, g.user["id"])
+        one("select status from reviews where pg=? and student=? and status<>'illustrative'", pid, g.user["id"])
         if g.user
         else None
     )
     return view(
-        "detail", p=p, verification=verification, mine=mine, ai_summary=summary(p)
+        "detail", p=p, saved=bool(g.user and one("select 1 from favourites where student=? and pg=?",g.user["id"],pid)), verification=verification, mine=mine, ai_summary=summary(p)
     )
 
+
+@app.post("/pg/<int:pid>/save")
+@role("student")
+def favourite(pid):
+    public_pg(pid)
+    uid=g.user["id"]
+    if request.form.get("remove"):
+        run("delete from favourites where student=? and pg=?",uid,pid)
+        return done("detail","Home removed from your saved list.",pid=pid)
+    run("insert into favourites(student,pg) values(?,?) on conflict(student,pg) do nothing",uid,pid)
+    return done("detail","Home saved to your dashboard.",pid=pid)
 
 @app.route("/trust")
 def trust():
@@ -291,8 +329,7 @@ def compare():
             "select p.id from pgs p join users u on u.id=p.owner where u.active=1 and p.status='approved'"
         )
     }
-    ids = [pid for pid in session.get("compare", []) if pid in valid_ids]
-    session["compare"] = ids
+    ids = session.get("compare", [])
     if request.method == "POST":
         pid = number("pg", 1, 2**31)
         if pid in ids:
@@ -304,24 +341,19 @@ def compare():
             else:
                 ids = ids + [pid]
         session["compare"] = ids
-        return redirect(url_for("compare"))
-    items = [p for p in visible() if p["id"] in ids]
+        return redirect(url_for("compare",preferred=request.args.get("preferred") or None))
+    homes = {p["id"]:p for p in visible()}
+    items = [homes[pid] for pid in ids if pid in homes]
     area = request.args.get("preferred", "")
     eligible = [p for p in items if p["score"] is not None]
-    best = (
-        max(
-            eligible,
-            key=lambda p: p["score"]
-            / p["rent"]
-            * (1.1 if area and p["locality"] == area else 1),
-        )
-        if len(eligible) >= 2
-        else None
-    )
+    for p in eligible:
+        p["value_index"] = round(1000 * p["score"] / p["rent"] * (1.1 if area and p["locality"]==area else 1),2)
+    leaders = [p for p in eligible if p["value_index"] == max(h["value_index"] for h in eligible)]
+    best = leaders[0] if len(eligible)>=2 and len(leaders)==1 else None
     return view(
         "compare",
         items=items,
-        options=[p for p in visible() if p["id"] not in ids],
+        unavailable=[pid for pid in ids if pid not in valid_ids], options=[p for p in homes.values() if p["id"] not in ids], tied=len(leaders)>1,
         best=best,
         preferred=area,
     )
@@ -342,13 +374,13 @@ def register():
             )
         if one("select id from users where email=?", email):
             abort(409, "This email already has an account.")
-        uid = run(
+        uid = insert_id(
             "insert into users(name,email,password,role) values(?,?,?,?)",
             name,
             email,
             generate_password_hash(password),
             account,
-        ).lastrowid
+        )
         session.clear()
         session["uid"] = uid
         return done("dashboard", "Account created.")
@@ -367,7 +399,7 @@ def login():
         u = one("select * from users where email=? and active=1", email)
         if not u or not check_password_hash(u["password"], field("password", 256)):
             if not attempt or now - attempt["started"] >= 600:
-                run("insert or replace into login_attempts values(?,?,1)", key, now)
+                run("insert into login_attempts values(?,?,1) on conflict(key) do update set started=excluded.started,attempts=1", key, now)
             else:
                 run("update login_attempts set attempts=attempts+1 where key=?", key)
             g.db.commit()
@@ -385,11 +417,12 @@ def logout():
     return redirect(url_for("home"))
 
 
-@app.post("/profile")
+@app.route("/profile", methods=["GET","POST"])
 @role()
 def profile():
+    if request.method=="GET": return view("profile")
     run("update users set name=? where id=?", field("name", 80), g.user["id"])
-    return done("dashboard", "Profile updated.")
+    return done("profile", "Profile updated.")
 
 
 @app.route("/dashboard")
@@ -402,10 +435,10 @@ def dashboard():
             users=rows("select id,name,email,role,active from users"),
             pgs=rows("select * from pgs order by id desc"),
             verifies=rows(
-                "select v.*,p.name pgname,u.name username from verifications v join pgs p on p.id=v.pg join users u on u.id=v.student order by v.id desc"
+                "select v.*,p.name pgname,u.name username from verifications v join pgs p on p.id=v.pg join users u on u.id=v.student where v.status<>'illustrative' order by v.id desc"
             ),
             reviews=rows(
-                "select r.*,d.amount,d.refund,d.experience,d.dispute,p.name pgname,u.name username,f.*,s.* from reviews r join deposits d on d.review=r.id join food_ratings f on f.review=r.id join safety_ratings s on s.review=r.id join pgs p on p.id=r.pg join users u on u.id=r.student order by r.id desc"
+                "select r.*,d.amount,d.refund,d.experience,d.dispute,p.name pgname,u.name username,f.*,s.* from reviews r join deposits d on d.review=r.id join food_ratings f on f.review=r.id join safety_ratings s on s.review=r.id join pgs p on p.id=r.pg join users u on u.id=r.student where r.status<>'illustrative' order by r.id desc"
             ),
             reports=rows(
                 "select r.*,p.name pgname,ph.path from reports r join pgs p on p.id=r.pg left join photos ph on ph.id=r.photo order by r.id desc"
@@ -413,13 +446,15 @@ def dashboard():
         )
     if g.user["role"] == "owner":
         return view(
-            "owner", items=rows("select * from pgs where owner=? order by id desc", uid)
+            "owner", items=[details(g.db,p) for p in rows("select * from pgs where owner=? order by id desc", uid)]
         )
     return view(
         "student",
         items=sorted(visible(), key=lambda p: p["score"] or -1, reverse=True)[:3],
+        saved=[details(g.db,p) for p in rows("select p.* from favourites f join pgs p on p.id=f.pg join users u on u.id=p.owner where f.student=? and p.status='approved' and u.active=1 order by p.name",uid)],
+        own_reviews=rows("select r.body,r.status,r.overall,r.created,p.name from reviews r join pgs p on p.id=r.pg where r.student=? and r.status<>'illustrative' order by r.id desc",uid),
         activity=rows(
-            "select p.name,p.id,v.status,r.status reviewstatus from verifications v join pgs p on p.id=v.pg left join reviews r on r.pg=v.pg and r.student=v.student where v.student=?",
+            "select p.name,p.id,v.status,r.status reviewstatus from verifications v join pgs p on p.id=v.pg left join reviews r on r.pg=v.pg and r.student=v.student where v.student=? and v.status<>'illustrative'",
             uid,
         ),
     )
@@ -444,7 +479,9 @@ def save_image(folder, required=True):
                 pic = ImageOps.exif_transpose(im).convert("RGB")
                 pic.thumbnail((1800, 1800))
                 name = uuid.uuid4().hex + ".jpg"
-                pic.save(DATA / folder / name, "JPEG", quality=85)
+                payload=io.BytesIO()
+                pic.save(payload,"JPEG",quality=85)
+                run("insert into uploads(name,category,content) values(?,?,?)",name,folder,payload.getvalue())
                 return name
     except (
         UnidentifiedImageError,
@@ -456,6 +493,12 @@ def save_image(folder, required=True):
         abort(400, "Invalid or oversized image.")
 
 
+def stored_image(folder,name):
+    item=one("select content from uploads where name=? and category=?",name,folder)
+    if item: return send_file(io.BytesIO(bytes(item["content"])),mimetype="image/jpeg",download_name=name)
+    if REMOTE: abort(404)
+    return send_from_directory(DATA/folder,name)
+
 @app.route("/media/<name>")
 def media(name):
     if not one(
@@ -464,7 +507,7 @@ def media(name):
     ):
         if not g.user or g.user["role"] != "admin":
             abort(404)
-    return send_from_directory(DATA / "media", name)
+    return stored_image("media", name)
 
 
 @app.route("/evidence/<int:vid>")
@@ -473,7 +516,7 @@ def evidence(vid):
     v = one("select evidence from verifications where id=?", vid)
     if not v or not v["evidence"]:
         abort(404)
-    return send_from_directory(DATA / "evidence", v["evidence"])
+    return stored_image("evidence", v["evidence"])
 
 
 @app.route("/owner/new", methods=["GET", "POST"])
@@ -512,6 +555,10 @@ def edit(pid=None):
         data["facilities"] = ",".join(
             k for k in FACILITIES if k in request.form.getlist("facility")
         )
+        for key,options in shared()["preferences"].items():
+            val=request.form.get(key,"Unspecified")
+            if val not in (*options,"Unspecified"): abort(400,"Choose a listed preference.")
+            data[key]=val
         data["status"] = "pending"
         image = save_image("media", required=not pid)
         if pid:
@@ -522,14 +569,14 @@ def edit(pid=None):
             )
         else:
             data["owner"] = g.user["id"]
-            pid = run(
+            pid = insert_id(
                 "insert into pgs("
                 + ",".join(data)
                 + ") values("
                 + ",".join("?" for k in data)
                 + ")",
                 *data.values()
-            ).lastrowid
+            )
         if image:
             run(
                 "insert into photos(pg,uploader,path,source,created) values(?,?,?,'owner',?)",
@@ -559,7 +606,7 @@ def verify(pid):
     prior = one(
         "select status from verifications where pg=? and student=?", pid, g.user["id"]
     )
-    if prior and prior["status"] != "rejected":
+    if prior and prior["status"] not in ("rejected","illustrative"):
         abort(409, "A request already exists.")
     note = field("note", 800)
     path = save_image("evidence")
@@ -580,7 +627,7 @@ def review(pid):
     rc = one(
         "select id,status from reviews where pg=? and student=?", pid, g.user["id"]
     )
-    if rc and rc["status"] != "rejected":
+    if rc and rc["status"] not in ("rejected","illustrative"):
         abort(409, "You already submitted a review.")
     body, experience = field("body", 2000), field("experience", 800)
     rating = {
@@ -603,7 +650,7 @@ def review(pid):
             rid,
         )
     else:
-        rid = run(
+        rid = insert_id(
             "insert into reviews(pg,student,overall,cleanliness,management,body,created) values(?,?,?,?,?,?,?)",
             pid,
             g.user["id"],
@@ -612,15 +659,15 @@ def review(pid):
             rating["management"],
             body,
             TODAY(),
-        ).lastrowid
+        )
     for table, keys in [("food_ratings", FOOD), ("safety_ratings", SAFETY)]:
         run(
-            "insert or replace into " + table + " values(?,?,?,?,?)",
+            "insert into " + table + " values(?,?,?,?,?) on conflict(review) do update set "+",".join(k+"=excluded."+k for k in keys),
             rid,
             *[rating[k] for k in keys]
         )
     run(
-        "insert or replace into deposits values(?,?,?,?,?)",
+        "insert into deposits values(?,?,?,?,?) on conflict(review) do update set amount=excluded.amount,refund=excluded.refund,dispute=excluded.dispute,experience=excluded.experience",
         rid,
         amt,
         refund,

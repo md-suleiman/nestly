@@ -6,6 +6,7 @@ from werkzeug.serving import make_server
 root = Path(__file__).resolve().parent
 sys.path.insert(0, str(root))
 with tempfile.TemporaryDirectory() as tmp:
+    os.environ.pop("DATABASE_URL",None)
     os.environ.update(NESTLY_DATA_DIR=tmp, NESTLY_DEMO="1", OPENAI_API_KEY="")
     from app import app
     from model import FOOD, SAFETY
@@ -26,7 +27,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
         def login(page, role):
             page.goto(base + "/login")
-            fill(page, {"email": role + "@nestly.example", "password": "[retired preview credential]"})
+            fill(page, {"email": role + "@nestly.example", "password": (Path(os.environ.get("NESTLY_DATA_DIR") or Path(__file__).parent/"instance")/"preview.key").read_text().strip()})
             page.get_by_role("button", name="Log in", exact=True).click()
 
         owner, admin, student = new(), new(), new()
