@@ -56,12 +56,38 @@
         {% endfor %}
       </div>
       <label>
-        {{'Additional owner photograph' if p else 'Listing photograph'}}<input type="file"
-                                                                               name="image"
-                                                                               accept="image/png,image/jpeg,image/webp"
-                                                                               {{'required' if not p}}>
+        {{'Add owner photographs' if p else 'Listing photographs'}}<input type="file"
+                                                                           name="images"
+                                                                           accept="image/png,image/jpeg,image/webp"
+                                                                           multiple
+                                                                           {{'required' if not p}}>
       </label>
+      <label>Photo caption<input name="photo_caption" maxlength="160" placeholder="Bedroom, study area, dining room"></label>
       <button>{{ "Save practice listing" if practice_account else "Submit for verification" }}</button>
     </form>
+    {% if p %}
+      <section class="panel" id="gallery">
+        <h2>Manage listing photographs</h2>
+        <p>Owner images only. Keep at least one owner photograph. Resident updates are not editable here.</p>
+        <form method="post" action="/owner/{{p.id}}/photos" enctype="multipart/form-data" class="gallery-add">
+          {{ token() }}<input type="hidden" name="action" value="add">
+          <label>Add photographs<input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple required></label>
+          <label>Caption for these photographs<input name="photo_caption" maxlength="160" placeholder="Bedroom, study space, or shared facility"></label>
+          <button>Add to gallery</button>
+        </form>
+        <div class="photogrid owner-gallery">
+          {% for ph in owner_photos %}
+            <figure>
+              <img src="{{ph.path}}" alt="{{ph.caption or 'Owner photograph'}} for {{p.name}}">
+              <figcaption>{% if ph.is_cover %}<b>Current cover</b>{% else %}Owner photograph{% endif %}<br>{{ph.caption}} · {{ph.created}}</figcaption>
+              <div class="actions">
+                {% if not ph.is_cover %}<form method="post" action="/owner/{{p.id}}/photos">{{token()}}<input type="hidden" name="action" value="cover"><input type="hidden" name="photo" value="{{ph.id}}"><button class="outline">Set as cover</button></form>{% endif %}
+                {% if owner_photos|length > 1 %}<form method="post" action="/owner/{{p.id}}/photos" onsubmit="return confirm('Remove this owner photograph?')">{{token()}}<input type="hidden" name="action" value="remove"><input type="hidden" name="photo" value="{{ph.id}}"><button class="outline">Remove</button></form>{% endif %}
+              </div>
+            </figure>
+          {% else %}<p>No owner photographs yet.</p>{% endfor %}
+        </div>
+      </section>
+    {% endif %}
   </div>
 {% endblock %}

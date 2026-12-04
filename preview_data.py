@@ -22,7 +22,7 @@ EXTRA = (
         3,
         12.924,
         77.638,
-        "update1.jpg",
+        "room6.jpg",
     ),
     (
         "Brook Lane Studios",
@@ -36,7 +36,7 @@ EXTRA = (
         2,
         12.981,
         77.738,
-        "update2.jpg",
+        "room7.jpg",
     ),
     (
         "Metro Study House",
@@ -50,7 +50,7 @@ EXTRA = (
         4,
         13.035,
         77.545,
-        "update3.jpg",
+        "room8.jpg",
     ),
     (
         "Fern Terrace",
@@ -64,9 +64,63 @@ EXTRA = (
         0,
         12.849,
         77.673,
-        "update4.jpg",
+        "room9.jpg",
     ),
 )
+EXTRA_GALLERIES = (
+    ("Juniper Courtyard", "update1.jpg", "Study area"),
+    ("Brook Lane Studios", "update2.jpg", "Shared common area"),
+    ("Metro Study House", "update5.jpg", "Dining area"),
+    ("Fern Terrace", "update1.jpg", "Study area"),
+)
+
+FEEDBACK = {
+    "Aster House": (
+        ("The shared room stays quiet after dinner, and there is enough wardrobe space for a semester's things.", "Double-sharing resident; stayed through a term", (5, 4, 4, 4, 5, 4, 4, 5, 4, 5, 4), "Returned", 0, "The listed deposit was returned after the room check; the timeline was explained up front."),
+        ("Dinner is comforting and the caretaker sorts small repairs quickly. The bathroom could use a more regular deep clean.", "Student in a shared room, returning home on weekends", (4, 3, 4, 4, 4, 4, 4, 4, 4, 4, 3), "Returned", 0, "Refund arrived in two weeks, as the manager had said."),
+        ("Good desks and reliable entry checks, though the weekday menu repeats more than I would like.", "Resident preparing for campus placements", (4, 4, 3, 3, 5, 3, 4, 5, 4, 4, 4), "Delayed", 1, "I had to follow up twice about the deposit deduction and did not get a clear itemised note."),
+    ),
+    "The Maple Residence": (
+        ("The kitchenette is useful when my lab runs late. The room is bright and the building feels calm at night.", "Single-room resident with late campus hours", (5, 5, 4, 4, 5, 3, 4, 4, 3, 5, 4), "Still resident", 0, "I am still staying here; the deposit terms were written clearly."),
+        ("Friendly manager and good laundry access. Wi-Fi slowed down during evening calls, but meals were fresh.", "Resident sharing a floor with postgraduate students", (4, 4, 4, 4, 4, 4, 4, 4, 3, 5, 4), "Returned", 0, "The refund matched the receipt and came a little after checkout."),
+        ("The security desk is attentive and the room was clean on arrival. I wanted more variety at breakfast.", "Student who stayed for an internship", (4, 5, 3, 3, 5, 3, 3, 5, 4, 5, 3), "Returned", 0, "No dispute; the manager confirmed the amount before I moved out."),
+    ),
+    "Olive Grove PG": (
+        ("The dinner menu changes through the week and the shared study corner is handy before exams.", "Triple-sharing resident; stayed for two semesters", (5, 4, 4, 5, 4, 5, 5, 4, 3, 4, 4), "Returned", 0, "The full deposit came back after I handed over the keys."),
+        ("Staff at the entrance are reassuring. A leaking tap took several reminders to fix.", "Resident in a room near the common washroom", (3, 3, 2, 4, 4, 4, 3, 4, 4, 4, 3), "Delayed", 1, "A repair deduction was unclear and the final refund took longer than expected."),
+        ("Meals are simple and filling; the room gets warm in the afternoon and needs better ventilation.", "Student who commuted to an Electronic City campus", (4, 3, 4, 4, 4, 3, 4, 5, 4, 4, 4), "Still resident", 0, "I have not moved out yet, but the terms and amount were clear."),
+    ),
+    "Campus Corner": (
+        ("The short walk to the bus stop saves time, and the shared room has a useful desk for each bed.", "Budget-conscious student in a triple room", (4, 4, 4, 3, 4, 4, 4, 4, 3, 4, 4), "Returned", 0, "The manager shared a checkout list and returned the deposit promptly."),
+        ("Good value for the rent and a quiet floor. The food is hygienic, though the menu is quite basic.", "Resident attending morning classes", (4, 4, 3, 3, 5, 3, 3, 4, 3, 4, 4), "Returned", 0, "No deduction was made and the final amount matched the receipt."),
+        ("Common areas are checked regularly, but I had to chase a cupboard repair and a deposit question.", "Student who stayed during a summer course", (3, 3, 2, 3, 4, 3, 3, 4, 4, 4, 3), "Delayed", 1, "The refund was eventually paid; communication about the delay could have been better."),
+    ),
+    "Cedar House": (
+        ("The room has good natural light and the manager shared clear visitor and quiet-hour rules.", "Double-sharing resident; stayed for a project term", (5, 5, 4, 4, 5, 4, 4, 5, 4, 5, 4), "Returned", 0, "The deposit was settled in the week after checkout."),
+        ("The washrooms were kept tidy and the gate staff knew residents by name. Dinner portions varied by day.", "Student living near the Yeshwanthpur transit links", (4, 4, 4, 3, 4, 4, 4, 5, 3, 5, 4), "Still resident", 0, "I am still here; I have had no deposit issue so far."),
+        ("Management responded quickly to a power issue. The refund note could have explained one small deduction better.", "Resident in a shared room for one semester", (4, 4, 3, 4, 5, 3, 4, 4, 4, 4, 3), "Returned", 1, "The refund was received, but the reason for the deduction was not itemised."),
+    ),
+    "Juniper Courtyard": (
+        ("Breakfast is fresh, the courtyard gives everyone space to study, and the caretaker notices maintenance issues.", "Single-room resident; lived here for a semester", (5, 5, 5, 5, 5, 4, 5, 4, 3, 5, 4), "Returned", 0, "Checkout was straightforward and the deposit reached my account on time."),
+        ("The common area is welcoming and entry feels controlled. Dinner can be late on busy weekdays.", "Resident who often studies in the shared courtyard", (4, 4, 4, 4, 5, 4, 4, 5, 4, 5, 4), "Still resident", 0, "I am staying currently; the written deposit terms were easy to understand."),
+        ("Meals are homely, but a bathroom fixture stayed loose for several days after I reported it.", "Student in a single room near the courtyard", (3, 3, 2, 5, 4, 4, 4, 4, 3, 4, 4), "Delayed", 1, "The final refund came after follow-up and the repair deduction was not fully explained."),
+    ),
+    "Brook Lane Studios": (
+        ("The kitchenette and power backup are practical for project deadlines, and my room had good storage.", "Single-room resident who cooks some weekday meals", (5, 4, 4, 4, 5, 3, 4, 4, 3, 5, 4), "Still resident", 0, "I am still staying; the deposit amount was confirmed in writing."),
+        ("A quiet building with helpful laundry access. The first maintenance request took a few days.", "Resident working from home two days a week", (4, 3, 3, 4, 4, 4, 4, 4, 3, 5, 4), "Returned", 0, "The refund was complete after the room inspection."),
+        ("I like having a small cooking area, but the evening Wi-Fi is not always steady.", "Student with an irregular class and lab schedule", (4, 4, 3, 3, 5, 3, 4, 5, 3, 4, 4), "Delayed", 0, "The manager explained the delay and sent the deposit a few days later."),
+    ),
+    "Metro Study House": (
+        ("The meal timings suit early lectures, and the desk space is enough for books and a laptop.", "Triple-sharing resident commuting to morning classes", (4, 4, 4, 4, 4, 3, 4, 5, 4, 4, 4), "Returned", 0, "The amount was returned after checkout with no disagreement."),
+        ("CCTV near the entry and a staffed reception are reassuring. The room is busy at exam time.", "Resident in a shared hostel-style room", (4, 3, 3, 3, 4, 3, 3, 5, 5, 4, 3), "Still resident", 0, "I am currently staying; no refund is due yet."),
+        ("Vegetarian meals are consistent and the manager responds to messages. Washroom cleaning could be more frequent.", "Student sharing with two classmates", (3, 2, 3, 4, 4, 3, 3, 4, 4, 4, 3), "Delayed", 1, "I needed an extra follow-up to understand a cleaning-related deduction."),
+    ),
+    "Fern Terrace": (
+        ("The rotating dinner menu is a nice change and the laundry area is easy to use.", "Double-sharing resident who stayed for a semester", (5, 4, 4, 5, 4, 5, 5, 4, 3, 4, 4), "Returned", 0, "The deposit was returned in full after the room inspection."),
+        ("Packed lunches help on long workdays. Management is polite, though a window latch needed repeated attention.", "Resident with a long weekday commute", (4, 3, 3, 4, 4, 4, 4, 4, 3, 4, 3), "Delayed", 0, "I received the refund after a short delay and a reminder."),
+        ("The room is comfortable and the common spaces are bright. I would like clearer updates about deposit deductions.", "Student in a double room near the dining area", (4, 4, 2, 4, 5, 4, 4, 4, 3, 4, 4), "Returned", 1, "The final amount arrived, but the deduction explanation was not specific."),
+    ),
+}
 
 
 def shared_account(user):
@@ -114,8 +168,9 @@ def listing(db, owner, row, private=False):
         ),
     ).fetchone()["id"]
     db.execute(
-        "insert into photos(pg,uploader,path,source,created) values(?,?,?,'owner',?)",
-        (pid, owner, "/static/images/" + image, date.today().isoformat()),
+        """insert into photos(pg,uploader,path,source,created,caption,is_cover)
+           values(?,?,?,'owner',?,?,1)""",
+        (pid, owner, "/static/images/" + image, date.today().isoformat(), "Shared room and sleeping area"),
     )
     return pid
 
@@ -148,33 +203,122 @@ def seed(db, catalogue_owner, hosted=False):
                 "Reserved preview account conflicts with an existing user."
             )
         users[role] = user["id"]
-    if db.execute("select 1 from schema_updates where version=4").fetchone():
-        return
-    for index, row in enumerate(EXTRA):
-        pid = listing(db, catalogue_owner, row)
-        if index < 3:
-            db.execute(
-                "insert into practice_reviews(student,pg,body,stars,created) values(?,?,?,?,?)",
-                (
-                    users["student"],
-                    pid,
+    if not db.execute("select 1 from schema_updates where version=4").fetchone():
+        for index, row in enumerate(EXTRA):
+            pid = listing(db, catalogue_owner, row)
+            if index < 3:
+                db.execute(
+                    "insert into practice_reviews(student,pg,body,stars,created) values(?,?,?,?,?)",
                     (
-                        "My desk had room for both books and a monitor.",
-                        "The kitchenette worked well for late classes.",
-                        "The short trip to the metro made early lectures easier.",
-                    )[index],
-                    (4, 5, 4)[index],
-                    (date.today() - timedelta(days=12 + index * 18)).isoformat(),
+                        users["student"],
+                        pid,
+                        (
+                            "My desk had room for both books and a monitor.",
+                            "The kitchenette worked well for late classes.",
+                            "The short trip to the metro made early lectures easier.",
+                        )[index],
+                        (4, 5, 4)[index],
+                        (date.today() - timedelta(days=12 + index * 18)).isoformat(),
+                    ),
+                )
+            if index < 2:
+                db.execute("insert into favourites values(?,?)", (users["student"], pid))
+        private = list(EXTRA[0])
+        private[0] = "Courtyard Study Residence"
+        pid = listing(db, users["owner"], private, True)
+        for event, count in (("view", 37), ("enquiry", 6), ("save", 9)):
+            db.execute(
+                "insert into pg_activity(pg,event,quantity,practice) values(?,?,?,1)",
+                (pid, event, count),
+            )
+        db.execute("insert into schema_updates values(4)")
+
+    if not db.execute("select 1 from schema_updates where version=5").fetchone():
+        listings = db.execute(
+            "select id,name,deposit from pgs where demo=1 and status='approved'"
+        ).fetchall()
+        for pg in listings:
+            for index, feedback in enumerate(FEEDBACK[pg["name"]]):
+                body, context, ratings, refund, dispute, experience = feedback
+                db.execute(
+                    """insert into preview_feedback(
+                        pg,source,body,overall,cleanliness,management,taste,hygiene,variety,
+                        meal_quality,security,cctv,neighborhood,curfew,amount,refund,dispute,
+                        experience,resident_context,created
+                    ) values(?,'sample',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (
+                        pg["id"], body, *ratings, pg["deposit"], refund, dispute, experience,
+                        context, (date.today() - timedelta(days=8 + index * 19)).isoformat(),
+                    ),
+                )
+        db.execute("insert into schema_updates values(5)")
+
+    if not db.execute("select 1 from schema_updates where version=6").fetchone():
+        student = users["student"]
+        previous_pg = db.execute(
+            "select id,deposit from pgs where demo=1 and name='Juniper Courtyard'"
+        ).fetchone()
+        current_pg = db.execute(
+            "select id from pgs where demo=1 and name='Brook Lane Studios'"
+        ).fetchone()
+        start = date.today() - timedelta(days=86)
+        end = date.today() - timedelta(days=21)
+        db.execute(
+            """insert into practice_stays(student,pg,start_date,end_date,status)
+               values(?,?,?,?, 'completed')""",
+            (student, previous_pg["id"], start.isoformat(), end.isoformat()),
+        )
+        previous = db.execute(
+            "select id from practice_stays where student=? and pg=?",
+            (student, previous_pg["id"]),
+        ).fetchone()["id"]
+        db.execute(
+            """insert into preview_feedback(
+                pg,practice_stay,source,body,overall,cleanliness,management,taste,hygiene,
+                variety,meal_quality,security,cctv,neighborhood,curfew,amount,refund,dispute,
+                experience,resident_context,created
+            ) values(?,?,'practice',?,4,4,4,5,4,4,4,4,3,5,4,?,'Returned',0,?,?,?)""",
+            (
+                previous_pg["id"], previous,
+                "The courtyard was a comfortable place to revise, and dinner was usually fresh. One bathroom fixture took a few days to repair.",
+                previous_pg["deposit"],
+                "The deposit was returned after checkout, with a clear handover.",
+                "Practice resident · previous Bangalore stay",
+                end.isoformat(),
+            ),
+        )
+        db.execute(
+            """insert into practice_photos(stay,path,caption,created)
+               values(?,?,?,?)""",
+            (previous, "/static/images/update1.jpg", "Sample update: the quiet study corner I used after class.", (end - timedelta(days=8)).isoformat()),
+        )
+        db.execute(
+            """insert into practice_stays(student,pg,start_date,end_date,status)
+               values(?,?,?,?,'current')""",
+            (
+                student, current_pg["id"],
+                (date.today() - timedelta(days=17)).isoformat(),
+                (date.today() + timedelta(days=73)).isoformat(),
+            ),
+        )
+        db.execute("insert into schema_updates values(6)")
+
+    if not db.execute("select 1 from schema_updates where version=7").fetchone():
+        for name, image, caption in EXTRA_GALLERIES:
+            pg = db.execute(
+                "select id,owner from pgs where name=? and city='Bangalore' and demo=1",
+                (name,),
+            ).fetchone()
+            if not pg or pg["owner"] != catalogue_owner:
+                raise RuntimeError("The Preview photo gallery does not match its listing owner.")
+            path = "/static/images/" + image
+            db.execute(
+                """insert into photos(pg,uploader,path,source,created,status,caption,is_cover)
+                   select ?,?,?,'owner',?,'published',?,0
+                   where not exists(select 1 from photos where pg=? and path=? and source='owner')""",
+                (
+                    pg["id"], catalogue_owner, path, date.today().isoformat(), caption,
+                    pg["id"], path,
                 ),
             )
-        if index < 2:
-            db.execute("insert into favourites values(?,?)", (users["student"], pid))
-    private = list(EXTRA[0])
-    private[0] = "Courtyard Study Residence"
-    pid = listing(db, users["owner"], private, True)
-    for event, count in (("view", 37), ("enquiry", 6), ("save", 9)):
-        db.execute(
-            "insert into pg_activity(pg,event,quantity,practice) values(?,?,?,1)",
-            (pid, event, count),
-        )
-    db.execute("insert into schema_updates values(4)")
+        db.execute("insert into schema_updates values(7)")

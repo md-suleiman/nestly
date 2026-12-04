@@ -59,6 +59,28 @@ def init(db, demo, preview_password=None):
         for field in ("sharing", "gender"):
             if field not in columns:
                 db.execute("alter table pgs add column " + field + " text not null default 'Unspecified'")
+        photo_columns = {row["name"] for row in db.execute("pragma table_info(photos)")}
+        for field, declaration in (
+            ("caption", "text not null default ''"),
+            ("is_cover", "integer not null default 0 check(is_cover in (0,1))"),
+        ):
+            if field not in photo_columns:
+                db.execute("alter table photos add column " + field + " " + declaration)
+        review_columns = {row["name"] for row in db.execute("pragma table_info(reviews)")}
+        if "residency_status" not in review_columns:
+            db.execute(
+                """alter table reviews add column residency_status text not null
+                   default 'previously' check(residency_status in ('currently','previously'))"""
+            )
+        db.execute(
+            """update photos set is_cover=1 where source='owner'
+               and id in (select min(id) from photos where source='owner' group by pg)
+               and not exists(select 1 from photos cover where cover.pg=photos.pg
+                              and cover.source='owner' and cover.is_cover=1)"""
+        )
+        db.execute(
+            "create unique index if not exists owner_cover_per_pg on photos(pg) where source='owner' and is_cover=1"
+        )
         if db.execute("select 1 from users limit 1").fetchone():
             if demo and not db.execute("select 1 from schema_updates where version=2").fetchone():
                 # Only retire provenance unique to the original, bundled fixtures.
@@ -111,6 +133,24 @@ def init(db, demo, preview_password=None):
 
 
 def seed_sample_listings(db, owner_id):
+    cover_images = {
+        "Aster House": "room3.jpg",
+        "The Maple Residence": "room2.jpg",
+        "Olive Grove PG": "room4.jpg",
+        "Campus Corner": "room5.jpg",
+        "Cedar House": "update3.jpg",
+    }
+    gallery_images = {
+        "Aster House": ("update1.jpg", "Study area"),
+        "The Maple Residence": ("update2.jpg", "Shared common area"),
+        "Olive Grove PG": ("update5.jpg", "Dining area"),
+        "Campus Corner": ("update1.jpg", "Study area"),
+        "Cedar House": ("update2.jpg", "Shared common area"),
+        "Juniper Courtyard": ("update1.jpg", "Sample study-area photograph"),
+        "Brook Lane Studios": ("update2.jpg", "Sample shared-area photograph"),
+        "Metro Study House": ("update5.jpg", "Sample dining-area photograph"),
+        "Fern Terrace": ("update5.jpg", "Sample dining-area photograph"),
+    }
     for i, (name, locality, rent) in enumerate(SAMPLE_LISTINGS, 1):
         coords = COORDS[locality]
         db.execute(
@@ -143,12 +183,38 @@ def seed_sample_listings(db, owner_id):
         ).fetchone()
         if not listing or listing["owner"] != owner_id:
             raise RuntimeError("An illustrative PG is already associated with a different owner.")
-        path = "/static/images/room" + str(i) + ".jpg"
+        path = "/static/images/" + cover_images[name]
+        cover = db.execute(
+            """select id from photos where pg=? and source='owner'
+               order by is_cover desc,id limit 1""",
+            (listing["id"],),
+        ).fetchone()
+        if cover:
+            db.execute(
+                "update photos set is_cover=0 where pg=? and source='owner'",
+                (listing["id"],),
+            )
+            db.execute(
+                """update photos set path=?,caption='Shared student accommodation room',
+                   is_cover=1 where id=?""",
+                (path, cover["id"]),
+            )
+        else:
+            db.execute(
+                """insert into photos(pg,uploader,path,source,created,status,caption,is_cover)
+                   values(?,?,?,'owner',?,'published','Shared student accommodation room',1)""",
+                (listing["id"], owner_id, path, TODAY()),
+            )
+        gallery_image, caption = gallery_images[name]
+        gallery_path = "/static/images/" + gallery_image
         db.execute(
-            """insert into photos(pg,uploader,path,source,created,status)
-            select ?,?,?,'owner',?,'published'
-            where not exists(select 1 from photos where pg=? and path=? and source='owner')""",
-            (listing["id"], owner_id, path, TODAY(), listing["id"], path),
+            """insert into photos(pg,uploader,path,source,created,status,caption,is_cover)
+               select ?,?,?,'owner',?,'published',?,0
+               where not exists(select 1 from photos where pg=? and path=? and source='owner')""",
+            (
+                listing["id"], owner_id, gallery_path, TODAY(), caption,
+                listing["id"], gallery_path,
+            ),
         )
 
 
@@ -260,15 +326,65 @@ def details(db, row):
         )
     ]
     p["cover"] = next(
-        (ph["path"] for ph in p["photos"] if ph["source"] == "owner"), None
+        (
+            ph["path"]
+            for ph in p["photos"]
+            if ph["source"] == "owner" and ph["is_cover"]
+        ),
+        next((ph["path"] for ph in p["photos"] if ph["source"] == "owner"), None),
     )
     p["amenities"] = p["facilities"].split(",") if p["facilities"] else []
     p["stats"] = {
         k: round(mean(r[k] for r in rs), 2) if rs else None
         for k in (*FOOD, *SAFETY, "overall", "cleanliness", "management")
     }
+    p["sample_reviews"] = (
+        [
+            dict(review)
+            for review in db.execute(
+                """select * from preview_feedback where pg=?
+                   order by created desc,id desc""",
+                (p["id"],),
+            )
+        ]
+        if p["demo"]
+        else []
+    )
+    p["sample_count"] = len(p["sample_reviews"])
+    p["sample_stats"] = {
+        key: round(mean(review[key] for review in p["sample_reviews"]), 1)
+        if p["sample_reviews"]
+        else None
+        for key in ("overall", "cleanliness", "management", *FOOD, *SAFETY)
+    }
+    p["sample_food_score"] = (
+        round(mean(p["sample_stats"][key] for key in FOOD), 1)
+        if p["sample_reviews"]
+        else None
+    )
+    p["sample_safety_score"] = (
+        round(mean(p["sample_stats"][key] for key in SAFETY), 1)
+        if p["sample_reviews"]
+        else None
+    )
+    p["display_stats"] = p["sample_stats"] if p["demo"] else p["stats"]
+    p["sample_photos"] = (
+        [
+            dict(photo)
+            for photo in db.execute(
+                """select ph.* from practice_photos ph
+                   join practice_stays s on s.id=ph.stay
+                   where s.pg=? order by ph.id desc""",
+                (p["id"],),
+            )
+        ]
+        if p["demo"]
+        else []
+    )
     p["food_score"] = round(mean(p["stats"][k] for k in FOOD), 1) if rs else None
     p["safety_score"] = round(mean(p["stats"][k] for k in SAFETY), 1) if rs else None
+    p["display_food_score"] = p["sample_food_score"] if p["demo"] else p["food_score"]
+    p["display_safety_score"] = p["sample_safety_score"] if p["demo"] else p["safety_score"]
     recent = any(
         ph["source"] == "resident"
         and ph["created"] >= (date.today() - timedelta(days=30)).isoformat()

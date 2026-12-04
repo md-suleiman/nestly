@@ -125,6 +125,50 @@ class Workflows(unittest.TestCase):
         self.assertNotIn("Illustrative photograph", preview_detail)
         self.assertNotIn("<progress", preview_detail)
         self.assertNotIn("Log in to verify residency", preview_detail)
+        previews = self.db.execute(
+            "select * from pgs where demo=1 and status='approved' order by id"
+        ).fetchall()
+        self.assertEqual(len(previews), 9)
+        covers = set()
+        feedback_count = 0
+        for preview in previews:
+            home = details(self.db, preview)
+            self.assertIsNone(home["score"])
+            self.assertGreaterEqual(home["sample_count"], 3)
+            self.assertTrue(home["cover"])
+            covers.add(home["cover"])
+            for feedback in home["sample_reviews"]:
+                self.assertEqual(feedback["pg"], home["id"])
+                self.assertIn(feedback["source"], ("sample", "practice"))
+            feedback_count += home["sample_count"]
+            detail_html = c.get(f"/pg/{home['id']}").text
+            self.assertIn("Sample reviews", detail_html)
+            self.assertNotIn("Verified resident", detail_html)
+        self.assertEqual(len(covers), 9)
+        self.assertEqual(feedback_count, 28)
+        self.assertEqual(
+            self.db.execute(
+                "select count(*) from reviews r join pgs p on p.id=r.pg where p.demo=1"
+            ).fetchone()[0],
+            0,
+        )
+        from preview_data import seed
+
+        catalogue_owner = self.db.execute(
+            "select id from users where email='owner@nestly.example'"
+        ).fetchone()["id"]
+        counts = tuple(
+            self.db.execute("select count(*) from " + table).fetchone()[0]
+            for table in ("pgs", "preview_feedback", "practice_stays", "practice_photos")
+        )
+        seed(self.db, catalogue_owner)
+        self.assertEqual(
+            counts,
+            tuple(
+                self.db.execute("select count(*) from " + table).fetchone()[0]
+                for table in ("pgs", "preview_feedback", "practice_stays", "practice_photos")
+            ),
+        )
         for query, text in [
             ("area=Peenya", "Campus Corner"),
             ("q=Electronic+City", "Olive Grove"),
@@ -374,7 +418,8 @@ class Workflows(unittest.TestCase):
             amount=17000,
             experience="Two weeks late",
             refund="Delayed",
-            dispute="on"
+            dispute="on",
+            residency_status="previously",
         )
         self.assertNotIn("Two weeks late", stu.get("/pg/" + str(TEST_PG_ID)).text)
         rid = self.db.execute("select max(id) from reviews").fetchone()[0]
@@ -393,6 +438,13 @@ class Workflows(unittest.TestCase):
         self.assertEqual(p["reviews"][0]["hygiene"], 3)
         self.post(adm, "/admin/feature/" + str(TEST_PG_ID), action="0")
         self.assertEqual(p["score"], pg()["score"])
+        self.post(
+            stu,
+            "/pg/" + str(TEST_PG_ID) + "/photo",
+            400,
+            image=picture(),
+            caption="x" * 161,
+        )
         self.post(stu, "/pg/" + str(TEST_PG_ID) + "/photo", image=picture())
         ph = pg()["photos"][0]
         self.assertEqual(ph["source"], "resident")
@@ -415,6 +467,160 @@ class Workflows(unittest.TestCase):
         self.assertEqual(
             adm.post("/admin/listing/" + str(TEST_PG_ID), data={"action": "inactive"}).status_code, 400
         )
+
+    def test_practice_residency_review_and_photo_flow(self):
+        student = self.client
+        self.post(student, "/login", email="student", password="student")
+        current = self.db.execute(
+            """select s.*,p.name from practice_stays s join pgs p on p.id=s.pg
+               where s.student=(select id from users where email='student@practice.nestly.invalid')
+                 and s.status='current'"""
+        ).fetchone()
+        previous = self.db.execute(
+            "select * from practice_stays where student=? and status='completed'",
+            (current["student"],),
+        ).fetchone()
+        self.assertIsNotNone(previous)
+        dashboard = student.get("/dashboard").text
+        self.assertIn("Previous stays", dashboard)
+        self.assertIn("Current stay", dashboard)
+        self.assertIn(current["name"], dashboard)
+        self.assertIn("Rate your stay", dashboard)
+        detail = student.get(f"/pg/{current['pg']}").text
+        self.assertIn("Rate your stay and write a review", detail)
+        self.assertIn('type="radio" name="overall"', detail)
+        before_reviews = self.db.execute(
+            "select count(*) from reviews where pg=?", (current["pg"],)
+        ).fetchone()[0]
+        ratings = {
+            key: 4 for key in ("overall", "cleanliness", "management", *FOOD, *SAFETY)
+        }
+        self.post(
+            student,
+            f"/pg/{current['pg']}/practice-review",
+            body="The kitchenette was useful during a busy project week.",
+            **ratings,
+            amount=24000,
+            refund="Still resident",
+            experience="The deposit conditions were explained when I arrived.",
+            residency_status="currently",
+            image=picture(),
+            caption="Sample practice room update",
+        )
+        feedback = self.db.execute(
+            "select * from preview_feedback where practice_stay=?",
+            (current["id"],),
+        ).fetchone()
+        self.assertEqual(feedback["source"], "practice")
+        self.assertEqual(feedback["pg"], current["pg"])
+        self.assertEqual(
+            self.db.execute(
+                "select count(*) from reviews where pg=?", (current["pg"],)
+            ).fetchone()[0],
+            before_reviews,
+        )
+        page = student.get(f"/pg/{current['pg']}").text
+        self.assertIn("The kitchenette was useful", page)
+        self.assertIn("Sample practice photo", page)
+        self.assertIn("Sample feedback", page)
+        self.assertNotIn("Verified resident", page)
+        self.assertIn("Your sample review has been submitted", student.get("/dashboard").text)
+        self.assertIsNone(
+            details(
+                self.db,
+                self.db.execute("select * from pgs where id=?", (current["pg"],)).fetchone(),
+            )["score"]
+        )
+        self.post(
+            student,
+            f"/pg/{current['pg']}/practice-photo",
+            caption="A later common-area update",
+            image=picture(),
+        )
+        self.assertIn("A later common-area update", student.get(f"/pg/{current['pg']}").text)
+        self.post(
+            student,
+            f"/pg/{previous['pg']}/practice-review",
+            403,
+            body="No editing a completed stay",
+            **ratings,
+            amount=19000,
+            refund="Returned",
+            experience="Closed stay",
+            residency_status="previously",
+        )
+        self.post(student, f"/owner/{current['pg']}/edit", 403)
+        workspace = self.db.execute(
+            "select id from pgs where name='Courtyard Study Residence'"
+        ).fetchone()
+        self.assertEqual(student.get(f"/owner/{workspace['id']}/edit").status_code, 403)
+
+    def test_owner_gallery_permissions_and_cover_selection(self):
+        owner = self.login("owner")
+        pid = TEST_PG_ID
+        self.assertEqual(owner.get(f"/owner/{pid}/edit").status_code, 200)
+        self.post(
+            owner,
+            f"/owner/{pid}/photos",
+            action="add",
+            images=[picture(), picture()],
+            photo_caption="Owner bedroom photograph",
+        )
+        photos = self.db.execute(
+            "select * from photos where pg=? and source='owner' order by id",
+            (pid,),
+        ).fetchall()
+        self.assertEqual(len(photos), 2)
+        self.assertEqual(sum(photo["is_cover"] for photo in photos), 1)
+        selected = photos[-1]
+        self.post(owner, f"/owner/{pid}/photos", action="cover", photo=selected["id"])
+        self.assertEqual(
+            self.db.execute(
+                "select id from photos where pg=? and source='owner' and is_cover=1",
+                (pid,),
+            ).fetchone()["id"],
+            selected["id"],
+        )
+        resident = self.db.execute(
+            "select id from photos where pg=? and source='resident' limit 1", (pid,)
+        ).fetchone()
+        self.assertIsNotNone(resident)
+        self.post(owner, f"/owner/{pid}/photos", 404, action="remove", photo=resident["id"])
+        self.post(owner, f"/owner/{pid}/photos", action="remove", photo=photos[0]["id"])
+        self.assertIsNotNone(
+            self.db.execute(
+                "select id from photos where id=? and source='resident'", (resident["id"],)
+            ).fetchone()
+        )
+        self.assertEqual(owner.get("/owner/1/edit").status_code, 404)
+        before = self.db.execute("select count(*) from photos where pg=?", (pid,)).fetchone()[0]
+        listing = self.db.execute("select * from pgs where id=?", (pid,)).fetchone()
+        self.post(
+            owner,
+            f"/owner/{pid}/edit",
+            name=listing["name"],
+            city=listing["city"],
+            locality=listing["locality"],
+            address=listing["address"],
+            description=listing["description"] + " Owner update.",
+            food=listing["food"],
+            safety=listing["safety"],
+            contact=listing["contact"],
+            rent=listing["rent"],
+            deposit=listing["deposit"],
+            rooms=listing["rooms"],
+            sharing=listing["sharing"],
+            gender=listing["gender"],
+            lat=listing["lat"],
+            lon=listing["lon"],
+            facility=listing["facilities"].split(","),
+        )
+        self.assertEqual(
+            self.db.execute("select count(*) from photos where pg=?", (pid,)).fetchone()[0],
+            before,
+        )
+        self.db.execute("update pgs set status='approved' where id=?", (pid,))
+        self.db.commit()
 
     def test_owner_lifecycle(self):
         c = self.client

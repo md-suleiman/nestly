@@ -29,7 +29,7 @@
     <div class="line sectiontitle">
       <div>
         <h2>Explore student homes</h2>
-        <p>Compare monthly costs, facilities and resident feedback.</p>
+        <p>{{ available_count }} homes available in the directory. Compare monthly costs, facilities and resident feedback.</p>
       </div>
       <a class="outline" href="/explore?filters=open">{{ icon('filter', 17) }} Filter PGs</a>
     </div>
@@ -53,7 +53,7 @@
       {% endfor %}
     </div>
     <div class="center">
-      <a class="outline" href="/explore">Explore all PGs</a>
+      <a class="outline" href="/explore">View all {{ available_count }} PGs</a>
     </div>
   {% endif %}</div>
 {% endblock %}

@@ -1,5 +1,14 @@
 # Nestly handoff
 
+## Current working change — not released
+
+- Added nine listing-specific Preview feedback sets (27 seeded sample reviews) and isolated practice feedback/photo records. The seeded student has one completed and one current stay; the current stay begins without a review. All sample feedback is labelled and excluded from genuine review tables, resident counts, owner analytics and Trust Scores.
+- Added SQLite and PostgreSQL schema support for practice stays, Preview feedback/photos, review residency status, photo captions and cover selection. An isolated migration from the current `main` SQLite schema preserved a pre-existing genuine listing/photo and seeded the separate Preview data. The PostgreSQL migration has not yet been run against the configured production service during this change.
+- Added a server-authorized practice review/photo workflow and owner gallery add/set-cover/remove actions. Expanded unit and browser tests cover practice submission, genuine verification/moderation, gallery ownership, sample-to-listing associations and photo mapping.
+- Local verification passed: `python -m unittest -v test_nestly` (17 tests), `python browser_check.py` (seven responsive widths), `python browser_workflow.py` (genuine and practice flows), and `python build.py`. The build ran locally without `VERCEL_ENV=production`, so this does not verify the production PostgreSQL migration.
+- Current base is `53ab917` on `main`; this working change has not been committed, pushed or deployed. Do not claim production behavior or live-site verification for these changes until a Ready deployment SHA is matched to GitHub `main` and the public alias is retested.
+- Image assets are locally bundled and credited in `static/images/CREDITS.md`. No database, private evidence, credentials, or uploads are included in the working changes.
+
 ## Current release, December 4
 
 - Implemented in-place comparison updates and session-persisted Budget, Location and Trust preferences. The browser suite measures scroll position across selection changes.

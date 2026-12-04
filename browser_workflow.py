@@ -83,9 +83,10 @@ with tempfile.TemporaryDirectory() as tmp:
         f = student.locator('form[action$="/review"]')
         f.locator("[name=body]").fill("Shared kitchen is clean.")
         for k in ("overall", "cleanliness", "management", *FOOD, *SAFETY):
-            f.locator("[name=" + k + "]").select_option("4")
+            f.locator('[name="' + k + '"][value="4"]').locator("xpath=..").click()
         f.locator("[name=amount]").fill("9000")
         f.locator("[name=experience]").fill("Deposit receipt issued.")
+        f.locator("[name=residency_status]").select_option("currently")
         f.locator("button").click()
         admin.reload()
         admin.locator("#reviews .entry").filter(has_text="UI Resident").get_by_role(
@@ -111,6 +112,73 @@ with tempfile.TemporaryDirectory() as tmp:
         ).click()
         student.reload()
         assert student.locator(".photogrid figure").count() == 1
+
+        practice = new()
+        practice.goto(base + "/login")
+        fill(practice, {"email": "student", "password": "student"})
+        practice.get_by_role("button", name="Log in", exact=True).click()
+        assert practice.get_by_role("heading", name="Previous stays").is_visible()
+        assert practice.get_by_role("heading", name="Current stay").is_visible()
+        assert practice.get_by_role("heading", name="Review history").is_visible()
+        practice.locator('a[href*="#practice-review-form"]').click()
+        practice_detail = practice.url.split("#")[0]
+        practice.get_by_text("Rate your stay and write a review", exact=True).click()
+        f = practice.locator('form[action$="/practice-review"]')
+        f.locator("[name=body]").fill(
+            "The desk space worked well during a busy project week."
+        )
+        for k in ("overall", "cleanliness", "management", *FOOD, *SAFETY):
+            f.locator('[name="' + k + '"][value="4"]').locator("xpath=..").click()
+        f.locator("[name=amount]").fill("24000")
+        f.locator("[name=experience]").fill("The deposit terms were explained.")
+        f.locator("[name=caption]").fill("Practice room update")
+        f.locator("[name=image]").set_input_files(root / "static/images/room3.jpg")
+        f.get_by_role("button", name="Submit sample review").click()
+        assert practice.get_by_text(
+            "Your sample review is submitted and appears in this listing's Sample feedback.",
+            exact=True,
+        ).is_visible()
+        assert practice.locator(".sample-review").get_by_text(
+            "The desk space worked well during a busy project week.", exact=True
+        ).count() == 1
+        assert practice.get_by_text("Sample practice photo", exact=True).count() == 1
+        assert "Your sample review has been submitted." in practice.goto(
+            base + "/dashboard"
+        ).text()
+        practice.goto(practice_detail)
+        practice.get_by_text("Upload a practice photo update", exact=True).click()
+        f = practice.locator('form[action$="/practice-photo"]')
+        f.locator("[name=image]").set_input_files(root / "static/images/update2.jpg")
+        f.locator("[name=caption]").fill("Practice common-area update")
+        f.get_by_role("button", name="Upload sample photo").click()
+        assert "Practice common-area update" in practice.locator(
+            ".photogrid"
+        ).inner_text()
+
+        practice_owner = new()
+        practice_owner.goto(base + "/login")
+        fill(practice_owner, {"email": "pgowner", "password": "pgowner"})
+        practice_owner.get_by_role("button", name="Log in", exact=True).click()
+        practice_owner.get_by_role("link", name="Manage photographs").first.click()
+        gallery = practice_owner.locator(".owner-gallery")
+        existing = gallery.locator("figure").count()
+        add = practice_owner.locator("form.gallery-add")
+        add.locator("[name=images]").set_input_files(
+            [
+                root / "static/images/room1.jpg",
+                root / "static/images/update2.jpg",
+            ]
+        )
+        add.locator("[name=photo_caption]").fill("Browser-tested gallery image")
+        add.get_by_role("button", name="Add to gallery").click()
+        assert gallery.locator("figure").count() == existing + 2
+        practice_owner.get_by_role("button", name="Set as cover").first.click()
+        assert practice_owner.get_by_text("Current cover", exact=True).count() == 1
+        practice_owner.on("dialog", lambda dialog: dialog.accept())
+        before_remove = gallery.locator("figure").count()
+        practice_owner.get_by_role("button", name="Remove").first.click()
+        assert gallery.locator("figure").count() == before_remove - 1
+
         student.goto(base + "/explore")
         student.evaluate(
             "() => {navigator.geolocation.getCurrentPosition=(success,fail)=>fail({code:1});}"
@@ -122,7 +190,7 @@ with tempfile.TemporaryDirectory() as tmp:
         student.get_by_role("button", name="Apply filters").click()
         assert student.locator(".pgcard").count() == 1
         print(
-            "Mobile owner, admin, resident, upload, report and manual-distance flows passed."
+            "Mobile genuine and practice review/photo, owner gallery, moderation, report and discovery flows passed."
         )
         b.close()
     server.shutdown()

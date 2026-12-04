@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from 'ui.html' import score_status with context %}
+{% from 'ui.html' import rating_input with context %}
 {% block title %}
   {{ p.name }}{% endblock %}
 {% block content %}
@@ -10,6 +11,7 @@
         <div class="eyebrow green">{% if p.demo %}<span class="preview-badge">Preview</span>{% else %}APPROVED LISTING{% endif %}</div>
         <h1>{{ p.name }}</h1>
         <p>{{ icon('pin', 16) }} {{ p.address }}, {{ p.locality }}, {{ p.city }}</p>
+        {% if p.demo %}<p class="sample-rating">{{ icon('star',15) }} <b>{{ '%.1f'|format(p.sample_stats.overall) }}/5</b> · {{ p.sample_count }} sample reviews <span class="sample-label">Sample feedback</span></p>{% endif %}
       </div>
       {% if me and me.role=="student" and (not practice_account or p.demo) %}<form method="post" action="/pg/{{p.id}}/save">{{token()}}{% if saved %}<input type="hidden" name="remove" value="1">{% endif %}<button class="outline">{{ 'Remove saved home' if saved else 'Save home' }}</button></form>{% endif %}
       <form method="post" action="/compare"><input type="hidden" name="action" value="{{'remove' if p.id in comparison else 'add'}}">
@@ -42,6 +44,7 @@
             <br>
             {{ p.safety }}
           </p>
+          {% if p.demo %}<p><b>Sample resident ratings</b><br>Food {{ p.sample_food_score }}/5 · Safety {{ p.sample_safety_score }}/5</p>{% endif %}
         </div>
       </div>
       <aside>
@@ -78,7 +81,10 @@
 </div>
 <div class="panel">
   <h2>Resident feedback</h2>
-  {% if ai_summary %}
+  {% if p.demo %}
+    <span class="sample-label">Sample feedback</span>
+    <p>{{ p.sample_count }} sample reviews average {{ '%.1f'|format(p.sample_stats.overall) }}/5 overall. Food averages {{ p.sample_food_score }}/5 and safety averages {{ p.sample_safety_score }}/5.</p>
+  {% elif ai_summary %}
     <p class="tag">AI summary of recorded ratings</p>
     <p>{{ ai_summary }}</p>
   {% else %}
@@ -95,7 +101,7 @@
         <h3>{{ heading }}</h3>
         {% for k in keys %}
           <div class="stat">
-            <span>{{ k|replace('_', ' ')|title }}</span><b>{{ p.stats[k] if p.stats[k] is not none else 'Not rated' }} / 5</b>
+            <span>{{ k|replace('_', ' ')|title }}</span>                        <b>{{ p.display_stats[k] if p.display_stats[k] is not none else 'Not rated' }} / 5</b>
           </div>
         {% endfor %}
       </section>
@@ -103,7 +109,20 @@
   </div>
 </div>
 <section class="panel">
-  <h2>Resident reviews &amp; deposit reports</h2>
+  <h2>{{ 'Sample reviews' if p.demo else 'Resident reviews &amp; deposit reports' }}</h2>
+  {% if p.demo %}
+    {% for r in p.sample_reviews %}
+      <article class="entry sample-review">
+        <div class="line"><b>{{ r.resident_context }}</b><span class="sample-label">Sample · Preview</span></div>
+        <small>{{ r.created }} · {{ r.overall }}/5 overall · Cleanliness {{ r.cleanliness }}/5 · Management {{ r.management }}/5</small>
+        <p>{{ r.body }}</p>
+        <p><b>Food</b> · Taste {{ r.taste }}/5 · Hygiene {{ r.hygiene }}/5 · Variety {{ r.variety }}/5 · Meal quality {{ r.meal_quality }}/5</p>
+        <p><b>Safety</b> · Security {{ r.security }}/5 · CCTV {{ r.cctv }}/5 · Neighbourhood {{ r.neighborhood }}/5 · Curfew {{ r.curfew }}/5</p>
+        <b>Sample deposit feedback · ₹{{ '{:,}'.format(r.amount) }}</b>
+        <p>{{ r.refund }} · {{ 'Dispute reported' if r.dispute else 'No dispute reported' }}. {{ r.experience }}</p>
+      </article>
+    {% else %}<p>No sample feedback yet.</p>{% endfor %}
+  {% else %}
   {% for r in p.reviews %}
     <article class="entry">
       <div class="line">
@@ -117,9 +136,10 @@
   {% else %}
     <p>No approved reviews yet.</p>
   {% endfor %}
+  {% endif %}
 </section>
 <section class="panel">
-  <h2>Photo updates</h2>
+  <h2>{{ 'Preview photo gallery' if p.demo else 'Photo updates' }}</h2>
   <div class="photogrid">
     {% for ph in p.photos %}
       <figure>
@@ -127,16 +147,65 @@
              loading="lazy"
              alt="{{ 'Preview photo' if p.demo else ph.source|title ~ ' photo' }} of {{ p.name }}">
         <figcaption>
-              {{'Preview photo' if p.demo else ('Verified resident update' if ph.source=='resident' else 'Owner photograph')}}
+              {{'Sample listing photograph' if p.demo else ('Verified resident update' if ph.source=='resident' else 'Owner photograph')}}
+          {% if ph.caption %}<br>{{ ph.caption }}{% endif %}
           <br>
           {{ ph.created }} · Photo #{{ ph.id }}
         </figcaption>
       </figure>
     {% else %}
-      <p>No photographs yet.</p>
+      {% if not p.sample_photos %}<p>No photographs yet.</p>{% endif %}
+    {% endfor %}
+    {% for ph in p.sample_photos %}
+      <figure>
+        <img src="{{ ph.path }}" loading="lazy" alt="Sample practice photo update for {{ p.name }}">
+        <figcaption><span class="sample-label">Sample practice photo</span><br>{{ ph.caption }}<br>{{ ph.created }}</figcaption>
+      </figure>
     {% endfor %}
   </div>
 </section>
+{% if me and me.role=="student" and practice_account and p.demo and practice_stay %}
+  {% if practice_stay.status=="current" %}
+    <section class="panel" id="practice-review">
+      <h2>Your current Preview stay</h2>
+      <p>Practice residency · Approved for this demonstration · {{ practice_stay.start_date }} to {{ practice_stay.end_date }}</p>
+      {% if practice_stay.feedback_id %}<p class="notice">Your sample review is submitted and appears in this listing's Sample feedback.</p>{% else %}<p>Share your experience to add a clearly labelled sample review.</p>{% endif %}
+      <details class="panel" id="practice-review-form">
+        <summary>{{ 'Edit your practice review' if practice_stay.feedback_id else 'Rate your stay and write a review' }}</summary>
+        <form method="post" action="/pg/{{ p.id }}/practice-review" enctype="multipart/form-data">
+          {{ token() }}
+          <label>Overall experience<textarea name="body" required maxlength="2000">{{ practice_stay.body or '' }}</textarea></label>
+          <div class="rating-grid">
+            {% for key,label in [('overall','Overall rating'),('cleanliness','Cleanliness'),('management','Management'),('taste','Food taste'),('hygiene','Food hygiene'),('variety','Food variety'),('meal_quality','Meal quality'),('security','Security'),('cctv','CCTV'),('neighborhood','Neighbourhood safety'),('curfew','Curfew policies')] %}
+              {{ rating_input(key,label,practice_stay[key] if practice_stay.feedback_id else none) }}
+            {% endfor %}
+          </div>
+          <h3>Residency and deposit</h3>
+          <div class="fields">
+            <label>Stay status<select name="residency_status" required><option value="currently" {{ 'selected' if practice_stay.residency_status=='currently' or not practice_stay.feedback_id }}>Currently staying</option><option value="previously" {{ 'selected' if practice_stay.residency_status=='previously' }}>Stayed previously</option></select></label>
+            <label>Deposit paid (₹)<input type="number" name="amount" required min="0" max="10000000" value="{{ practice_stay.amount if practice_stay.feedback_id else '' }}"></label>
+            <label>Refund status<select name="refund" required>{% for value in ['Still resident','Returned','Delayed','Denied'] %}<option {{ 'selected' if practice_stay.refund==value or (not practice_stay.feedback_id and value=='Still resident') }}>{{ value }}</option>{% endfor %}</select></label>
+          </div>
+          <label class="check"><input type="checkbox" name="dispute" {{ 'checked' if practice_stay.dispute }}>I experienced a deposit dispute</label>
+          <label>Deposit and refund experience<textarea name="experience" required maxlength="800">{{ practice_stay.experience or '' }}</textarea></label>
+          <label>Optional room/common-area photo<input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
+          <label>Photo caption<input name="caption" maxlength="160" placeholder="Room, dining area, or shared facility"></label>
+          <button>{{ 'Update practice review' if practice_stay.feedback_id else 'Submit sample review' }}</button>
+        </form>
+      </details>
+      <details class="panel" id="practice-photo-form">
+        <summary>Upload a practice photo update</summary>
+        <form method="post" action="/pg/{{ p.id }}/practice-photo" enctype="multipart/form-data">
+          {{ token() }}<label>Room or shared-area photograph<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label>
+          <label>Photo caption<input name="caption" maxlength="160" required placeholder="What does this photo show?"></label>
+          <button>Upload sample photo</button>
+        </form>
+      </details>
+    </section>
+  {% elif practice_stay.feedback_id %}
+    <p class="notice">Your previous practice stay has a submitted Sample review.</p>
+  {% endif %}
+{% endif %}
 {% if me and me.role=="student" and not p.demo and not practice_account %}
   {% if verification and verification.status=="approved" %}
     <details class="panel">
@@ -148,7 +217,7 @@
                                                     name="image"
                                                     accept="image/jpeg,image/png,image/webp"
                                                     required>
-        </label>
+      </label><label>Photo caption<input name="caption" maxlength="160" placeholder="Room, dining area, or shared facility"></label>
         <button>Upload photo</button>
       </form>
     </details>
@@ -160,19 +229,13 @@
           </label>
           {% for title,keys in [('Your experience',['overall','cleanliness','management']),('Food',food_keys),('Safety',safety_keys)] %}
             <h3>{{ title }}</h3>
-            <div class="fields">
+            <div class="rating-grid">
               {% for k in keys %}
-                <label>
-                  {{ k|replace('_', ' ')|title }}<select name="{{ k }}" required>
-                  <option value="">Rate 1–5</option>
-                  {% for n in range(1,6) %}
-                    <option>{{ n }}</option>
-                  {% endfor %}
-                  </select>
-                </label>
+                {{ rating_input(k,k|replace('_', ' ')|title) }}
               {% endfor %}
             </div>
           {% endfor %}
+          <label>Residency status<select name="residency_status" required><option value="currently">Currently staying</option><option value="previously" selected>Stayed previously</option></select></label>
           <h3>Deposit report</h3>
           <div class="fields">
             <label>

@@ -958,6 +958,31 @@ img {
 .js .locality-choice {display:none}
 .match-panel { margin-block:1.5rem; }
 .match-panel .inlineform { flex-wrap:wrap; }
+.sample-label{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;background:#f2f4eb;color:#66714f;font-size:.72rem;font-weight:650;white-space:nowrap}
+.sample-rating{display:flex;align-items:center;gap:7px;color:#684f25}
+.rating-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px 18px;margin:12px 0}
+.rating-field{border:0;padding:0;margin:0;min-width:0}
+.rating-field legend{font-size:.9rem;font-weight:650;margin-bottom:6px}
+.star-picker{display:flex;align-items:center;gap:5px}
+.star-choice{display:flex;align-items:center;gap:3px;margin:0;color:#68756b;cursor:pointer}
+.star-choice input[type=radio]{position:absolute;width:1px;height:1px;opacity:0}
+.star-choice span{font-size:1.5rem;line-height:1;color:#89948a}
+.star-choice small{font-size:.7rem}
+.star-choice input:checked+span{color:#bd8125}
+.star-choice input:focus-visible+span{outline:2px solid #28634d;outline-offset:3px;border-radius:3px}
+.sample-review{background:#fcfdf9;padding:14px;border:1px solid #e4e9dc;border-radius:9px;margin:12px 0}
+.owner-listing{display:grid;gap:16px}
+.owner-listing-head{display:grid;grid-template-columns:minmax(150px,260px) minmax(0,1fr);gap:20px;align-items:start}
+.owner-thumb{width:100%;height:170px;object-fit:cover;border-radius:9px}
+.owner-dashboard-gallery{grid-template-columns:repeat(auto-fit,minmax(140px,220px))}
+.owner-dashboard-gallery img{height:125px}
+.owner-analytics{display:flex;flex-wrap:wrap;gap:20px;padding:13px;background:#f2f6ef;border-radius:9px}
+.owner-gallery figure{padding:10px;border:1px solid var(--line);border-radius:9px}
+.owner-gallery .actions{gap:7px}
+.owner-gallery .actions form{margin:0}
+.gallery-add{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end;gap:12px}
+.gallery-add button{margin-bottom:12px}
+@media(max-width:680px){.owner-listing-head{grid-template-columns:1fr}.owner-thumb{height:210px}.rating-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .match-panel h3 { margin-bottom:.35rem; }
 .auth-error { color:#842823; background:#fff2ef; border:1px solid #cc8177; border-radius:8px; padding:.8rem 1rem; }
 .auth form button.password-toggle { width:auto; justify-self:start; background:transparent; color:var(--green); padding:.4rem 0; border:0; margin:0; }

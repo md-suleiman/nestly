@@ -238,6 +238,7 @@ def home():
         items=bangalore,
         suggestions=suggestions(),
         featured=[p for p in bangalore if p["featured"]],
+        available_count=len(bangalore),
     )
 
 
@@ -335,8 +336,23 @@ def detail(pid):
         if g.user
         else None
     )
+    practice_stay = (
+        one(
+            """select s.*,s.id stay_id,f.id feedback_id,f.body,f.overall,
+                      f.cleanliness,f.management,f.taste,f.hygiene,f.variety,
+                      f.meal_quality,f.security,f.cctv,f.neighborhood,f.curfew,
+                      f.amount,f.refund,f.dispute,f.experience,f.residency_status
+               from practice_stays s
+               left join preview_feedback f on f.practice_stay=s.id
+               where s.pg=? and s.student=?""",
+            pid,
+            g.user["id"],
+        )
+        if g.user and shared_account(g.user) and p["demo"]
+        else None
+    )
     return view(
-        "detail", p=p, saved=bool(g.user and one("select 1 from favourites where student=? and pg=?",g.user["id"],pid)), verification=verification, mine=mine, ai_summary=summary(p)
+        "detail", p=p, saved=bool(g.user and one("select 1 from favourites where student=? and pg=?",g.user["id"],pid)), verification=verification, mine=mine, practice_stay=practice_stay, ai_summary=summary(p)
     )
 
 
@@ -546,11 +562,23 @@ def dashboard():
         return view("owner",items=items)
     return view(
         "student",
-        items=sorted(visible(), key=lambda p: p["score"] or -1, reverse=True)[:3],
+        items=sorted(
+            (p for p in visible() if p["score"] is not None),
+            key=lambda p: p["score"],
+            reverse=True,
+        )[:3],
         saved=[details(g.db,p) for p in rows("""select p.* from favourites f join pgs p on p.id=f.pg join users u on u.id=p.owner
                     where f.student=? and p.status='approved' and
                     (u.active=1 or (p.demo=1 and u.demo=1 and u.role='owner')) order by p.name""",uid)],
         practice_reviews=rows("select p.name,r.* from practice_reviews r join pgs p on p.id=r.pg where r.student=? order by r.created desc",uid) if shared_account(g.user) else [],
+        practice_stays=rows(
+            """select s.*,p.name,p.locality,p.city,f.id feedback_id,f.body,f.overall,
+                      f.created feedback_created
+               from practice_stays s join pgs p on p.id=s.pg
+               left join preview_feedback f on f.practice_stay=s.id
+               where s.student=? order by s.start_date desc""",
+            uid,
+        ) if shared_account(g.user) else [],
         own_reviews=rows("select r.body,r.status,r.overall,r.created,p.name from reviews r join pgs p on p.id=r.pg where r.student=? and r.status<>'illustrative' order by r.id desc",uid),
         activity=rows(
             "select p.name,p.id,v.status,r.status reviewstatus from verifications v join pgs p on p.id=v.pg left join reviews r on r.pg=v.pg and r.student=v.student where v.student=? and v.status<>'illustrative'",
@@ -559,8 +587,8 @@ def dashboard():
     )
 
 
-def save_image(folder, required=True):
-    f = request.files.get("image")
+def save_image(folder, required=True, upload=None):
+    f = upload if upload is not None else request.files.get("image")
     if not f or not f.filename:
         if required:
             abort(400, "Choose a JPEG, PNG or WebP image.")
@@ -600,7 +628,7 @@ def stored_image(folder,name):
 
 @app.route("/media/<name>")
 def media(name):
-    if not one(
+    public_photo = one(
         """select ph.id from photos ph join pgs p on p.id=ph.pg
         join users u on u.id=p.owner join users author on author.id=ph.uploader
         where ph.path=? and ph.status='published' and p.status='approved'
@@ -608,7 +636,19 @@ def media(name):
         and (p.demo=1 or (u.active=1 and author.active=1))
         and (ph.source='owner' or exists(select 1 from verifications v where v.pg=p.id and v.student=ph.uploader and v.status='approved'))""",
         "/media/" + name,
-    ):
+    )
+    owner_photo = (
+        one(
+            """select ph.id from photos ph join pgs p on p.id=ph.pg
+               where ph.path=? and ph.source='owner' and p.owner=? and ph.uploader=?""",
+            "/media/" + name,
+            g.user["id"],
+            g.user["id"],
+        )
+        if g.user and g.user["role"] == "owner"
+        else None
+    )
+    if not public_photo and not owner_photo:
         if not g.user or g.user["role"] != "admin":
             abort(404)
     return stored_image("media", name)
@@ -671,7 +711,16 @@ def edit(pid=None):
         if data["demo"] and one("select id from pgs where demo=1 and name=? and city=? and locality=? and id<>?",
                                 data["name"],data["city"],data["locality"],pid or 0):
             abort(409,"Choose a different listing name for this locality.")
-        image = save_image("media", required=not pid)
+        images = [image for image in request.files.getlist("images") if image.filename]
+        if not images and request.files.get("image") and request.files["image"].filename:
+            images = [request.files["image"]]
+        if len(images) > 8:
+            abort(400, "Upload no more than eight photographs at a time.")
+        if not pid and not images:
+            abort(400, "Choose at least one JPEG, PNG or WebP photograph.")
+        caption = request.form.get("photo_caption", "").strip()
+        if len(caption) > 160:
+            abort(400, "Photo captions must be 160 characters or fewer.")
         if pid:
             run(
                 "update pgs set " + ",".join(k + "=?" for k in data) + " where id=?",
@@ -688,16 +737,116 @@ def edit(pid=None):
                 + ")",
                 *data.values()
             )
-        if image:
+        for image in images:
+            name = save_image("media", upload=image)
+            is_cover = not one(
+                "select id from photos where pg=? and source='owner' and is_cover=1",
+                pid,
+            )
             run(
-                "insert into photos(pg,uploader,path,source,created) values(?,?,?,'owner',?)",
+                """insert into photos(pg,uploader,path,source,created,caption,is_cover)
+                   values(?,?,?,'owner',?,?,?)""",
                 pid,
                 g.user["id"],
-                "/media/" + image,
+                "/media/" + name,
                 TODAY(),
+                caption or "Owner accommodation photograph",
+                int(is_cover),
             )
         return done("dashboard", "Practice listing saved." if data["demo"] else "Listing submitted for admin verification.")
-    return view("edit", p=dict(p) if p else {})
+    owner_photos = (
+        rows(
+            """select * from photos where pg=? and source='owner' and uploader=?
+               order by is_cover desc,id""",
+            pid,
+            g.user["id"],
+        )
+        if p
+        else []
+    )
+    return view("edit", p=dict(p) if p else {}, owner_photos=owner_photos)
+
+
+@app.post("/owner/<int:pid>/photos")
+@role("owner")
+def manage_owner_photos(pid):
+    p = one(
+        "select id from pgs where id=? and owner=? and demo=?",
+        pid,
+        g.user["id"],
+        int(shared_account(g.user)),
+    )
+    if not p:
+        abort(404)
+    action = field("action")
+    if action == "add":
+        images = [image for image in request.files.getlist("images") if image.filename]
+        if not images:
+            abort(400, "Choose at least one photograph.")
+        if len(images) > 8:
+            abort(400, "Upload no more than eight photographs at a time.")
+        caption = request.form.get("photo_caption", "").strip()
+        if len(caption) > 160:
+            abort(400, "Photo captions must be 160 characters or fewer.")
+        for image in images:
+            name = save_image("media", upload=image)
+            has_cover = one(
+                "select id from photos where pg=? and source='owner' and is_cover=1",
+                pid,
+            )
+            run(
+                """insert into photos(pg,uploader,path,source,created,caption,is_cover)
+                   values(?,?,?,'owner',?,?,?)""",
+                pid,
+                g.user["id"],
+                "/media/" + name,
+                TODAY(),
+                caption or "Owner accommodation photograph",
+                int(not has_cover),
+            )
+        return done("edit", "Photographs added to your gallery.", pid=pid)
+    photo_id = number("photo", 1, 2**31)
+    photo = one(
+        """select id,path,is_cover from photos
+           where id=? and pg=? and uploader=? and source='owner'""",
+        photo_id,
+        pid,
+        g.user["id"],
+    )
+    if not photo:
+        abort(404)
+    if action == "cover":
+        run("update photos set is_cover=0 where pg=? and source='owner'", pid)
+        run("update photos set is_cover=1 where id=?", photo_id)
+        return done("edit", "Cover photograph updated.", pid=pid)
+    if action != "remove":
+        abort(400, "Choose a valid gallery action.")
+    owner_photo_count = one(
+        "select count(*) as count from photos where pg=? and source='owner' and uploader=?",
+        pid,
+        g.user["id"],
+    )["count"]
+    if owner_photo_count < 2:
+        abort(400, "Keep at least one owner photograph in the listing gallery.")
+    run("delete from photos where id=? and source='owner' and uploader=?", photo_id, g.user["id"])
+    if photo["is_cover"]:
+        next_photo = one(
+            """select id from photos where pg=? and source='owner' and uploader=?
+               order by id limit 1""",
+            pid,
+            g.user["id"],
+        )
+        run("update photos set is_cover=1 where id=?", next_photo["id"])
+    if photo["path"].startswith("/media/"):
+        name = photo["path"][len("/media/"):]
+        if re.fullmatch(r"[a-f0-9]{32}\.jpg", name):
+            run("delete from uploads where name=? and category='media'", name)
+            if not REMOTE:
+                try:
+                    (DATA / "media" / name).unlink(missing_ok=True)
+                except FileNotFoundError:
+                    pass
+    return done("edit", "Owner photograph removed.", pid=pid)
 
 
 def verified(pid):
@@ -741,6 +890,9 @@ def review(pid):
     if rc and rc["status"] not in ("rejected","illustrative"):
         abort(409, "You already submitted a review.")
     body, experience = field("body", 2000), field("experience", 800)
+    residency_status = request.form.get("residency_status", "")
+    if residency_status not in ("currently", "previously"):
+        abort(400, "Choose whether you currently stay or stayed previously.")
     rating = {
         k: number(k, 1, 5)
         for k in ("overall", "cleanliness", "management", *FOOD, *SAFETY)
@@ -752,17 +904,18 @@ def review(pid):
     if rc:
         rid = rc["id"]
         run(
-            "update reviews set overall=?,cleanliness=?,management=?,body=?,created=?,status='pending' where id=?",
+            "update reviews set overall=?,cleanliness=?,management=?,body=?,created=?,status='pending',residency_status=? where id=?",
             rating["overall"],
             rating["cleanliness"],
             rating["management"],
             body,
             TODAY(),
+            residency_status,
             rid,
         )
     else:
         rid = insert_id(
-            "insert into reviews(pg,student,overall,cleanliness,management,body,created) values(?,?,?,?,?,?,?)",
+            "insert into reviews(pg,student,overall,cleanliness,management,body,created,residency_status) values(?,?,?,?,?,?,?,?)",
             pid,
             g.user["id"],
             rating["overall"],
@@ -770,6 +923,7 @@ def review(pid):
             rating["management"],
             body,
             TODAY(),
+            residency_status,
         )
     for table, keys in [("food_ratings", FOOD), ("safety_ratings", SAFETY)]:
         run(
@@ -790,19 +944,159 @@ def review(pid):
     )
 
 
+@app.post("/pg/<int:pid>/practice-review")
+@role("student")
+def practice_review(pid):
+    p = public_pg(pid)
+    if not p["demo"] or not shared_account(g.user):
+        abort(403, "The practice review flow is limited to the shared Preview student account.")
+    stay = one(
+        """select s.id,s.status,f.id feedback_id from practice_stays s
+           left join preview_feedback f on f.practice_stay=s.id
+           where s.pg=? and s.student=? and s.practice_verified=1""",
+        pid,
+        g.user["id"],
+    )
+    if not stay:
+        abort(403, "An approved practice stay at this Preview PG is required.")
+    if stay["status"] != "current":
+        abort(403, "Practice reviews can only be submitted during a current stay.")
+    body, experience = field("body", 2000), field("experience", 800)
+    residency_status = request.form.get("residency_status", "")
+    if residency_status not in ("currently", "previously"):
+        abort(400, "Choose whether you currently stay or stayed previously.")
+    rating = {
+        key: number(key, 1, 5)
+        for key in ("overall", "cleanliness", "management", *FOOD, *SAFETY)
+    }
+    amount = number("amount", 0, 10000000)
+    refund = request.form.get("refund", "")
+    if refund not in ("Still resident", "Returned", "Delayed", "Denied"):
+        abort(400, "Choose a valid deposit refund status.")
+    resident_context = (
+        "Practice resident · current Bangalore stay"
+        if residency_status == "currently"
+        else "Practice resident · previous Bangalore stay"
+    )
+    values = (
+        pid,
+        stay["id"],
+        body,
+        *(rating[key] for key in (
+            "overall", "cleanliness", "management", *FOOD, *SAFETY
+        )),
+        amount,
+        refund,
+        int("dispute" in request.form),
+        experience,
+        resident_context,
+        TODAY(),
+        residency_status,
+    )
+    if stay["feedback_id"]:
+        run(
+            """update preview_feedback set body=?,overall=?,cleanliness=?,management=?,
+               taste=?,hygiene=?,variety=?,meal_quality=?,security=?,cctv=?,neighborhood=?,
+               curfew=?,amount=?,refund=?,dispute=?,experience=?,resident_context=?,created=?,
+               residency_status=? where id=? and practice_stay=? and source='practice'""",
+            body,
+            *(rating[key] for key in (
+                "overall", "cleanliness", "management", *FOOD, *SAFETY
+            )),
+            amount,
+            refund,
+            int("dispute" in request.form),
+            experience,
+            resident_context,
+            TODAY(),
+            residency_status,
+            stay["feedback_id"],
+            stay["id"],
+        )
+    else:
+        run(
+            """insert into preview_feedback(
+                pg,practice_stay,source,body,overall,cleanliness,management,taste,hygiene,
+                variety,meal_quality,security,cctv,neighborhood,curfew,amount,refund,dispute,
+                experience,resident_context,created,residency_status
+            ) values(?,?,'practice',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            *values,
+        )
+    image = request.files.get("image")
+    if image and image.filename:
+        caption = request.form.get("caption", "").strip()
+        if len(caption) > 160:
+            abort(400, "Photo captions must be 160 characters or fewer.")
+        name = save_image("media", upload=image)
+        run(
+            """insert into practice_photos(stay,path,caption,created)
+               values(?,?,?,?)""",
+            stay["id"],
+            "/practice-media/" + name,
+            caption or "Sample practice resident photo",
+            TODAY(),
+        )
+    return done(
+        "detail",
+        "Practice review saved and labelled as Sample feedback.",
+        pid=pid,
+    )
+
+
+@app.post("/pg/<int:pid>/practice-photo")
+@role("student")
+def practice_photo(pid):
+    p = public_pg(pid)
+    if not p["demo"] or not shared_account(g.user):
+        abort(403)
+    stay = one(
+        """select id from practice_stays where pg=? and student=?
+           and status='current' and practice_verified=1""",
+        pid,
+        g.user["id"],
+    )
+    if not stay:
+        abort(403, "An approved current practice stay is required.")
+    caption = field("caption", 160)
+    name = save_image("media")
+    run(
+        """insert into practice_photos(stay,path,caption,created)
+           values(?,?,?,?)""",
+        stay["id"],
+        "/practice-media/" + name,
+        caption,
+        TODAY(),
+    )
+    return done("detail", "Practice photo update added to the Preview gallery.", pid=pid)
+
+
 @app.post("/pg/<int:pid>/photo")
 @role("student")
 def photo(pid):
     verified(pid)
+    caption = request.form.get("caption", "").strip()
+    if len(caption) > 160:
+        abort(400, "Photo captions must be 160 characters or fewer.")
     path = save_image("media")
     run(
-        "insert into photos(pg,uploader,path,source,created) values(?,?,?,'resident',?)",
+        "insert into photos(pg,uploader,path,source,created,caption) values(?,?,?,'resident',?,?)",
         pid,
         g.user["id"],
         "/media/" + path,
         TODAY(),
+        caption,
     )
     return done("detail", "Resident photo published.", pid=pid)
+
+
+@app.route("/practice-media/<name>")
+def practice_media(name):
+    if not re.fullmatch(r"[a-f0-9]{32}\.jpg", name) or not one(
+        "select id from practice_photos where path=?",
+        "/practice-media/" + name,
+    ):
+        abort(404)
+    return stored_image("media", name)
 
 
 @app.post("/pg/<int:pid>/report")

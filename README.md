@@ -16,7 +16,7 @@ python -m venv .venv
 
 Open http://127.0.0.1:5128. On Linux/macOS use `.venv/bin/python` in place of the Windows interpreter path. If the dependencies are already installed, `python app.py` is sufficient.
 
-First startup applies schema.sql, creates a local session signing key and seeds nine Bangalore Preview listings. Subsequent runs reuse the same database. These fictional properties and photos are not accommodation offers; Preview listings are read-only, have no resident evidence or Trust Scores, and are visibly marked Preview. Images, fonts and CSS are bundled for offline browsing. The server must remain running while you use the application.
+First startup applies schema.sql, creates a local session signing key and seeds nine Bangalore Preview listings. Subsequent runs reuse the same database. These fictional properties, sample feedback and photos are not accommodation offers or genuine resident evidence. All nine listings have clearly labelled Sample feedback, but no genuine resident reviews, resident evidence or Trust Scores. Real users cannot submit to Preview listings; the shared practice student has a separate, isolated practice stay/review/photo workflow. Images, fonts and CSS are bundled for offline browsing. The server must remain running while you use the application.
 
 ## Demo logins
 | Role | Email | Password |
@@ -25,7 +25,7 @@ First startup applies schema.sql, creates a local session signing key and seeds 
 | PG owner | owner@nestly.example | Local preview key |
 | Admin | admin@nestly.example | Local preview key |
 
-The password for these local demo accounts is generated on first startup and stored in the ignored `instance/preview.key` file. In PowerShell, read it with `Get-Content .\instance\preview.key`; if `NESTLY_DATA_DIR` is set, read `preview.key` from that directory instead. Do not copy this key into source control. The nine fictional Preview homes and their photos are not real accommodation offers. They accept no residency evidence, reviews, deposit reports or resident photos and never receive a Trust Score. Owner contact is unavailable. Demo accounts use the reserved `.example` domain; the production catalogue owner is a disabled system account, not a login.
+The password for these local demo accounts is generated on first startup and stored in the ignored `instance/preview.key` file. In PowerShell, read it with `Get-Content .\instance\preview.key`; if `NESTLY_DATA_DIR` is set, read `preview.key` from that directory instead. Do not copy this key into source control. Preview listings are clearly marked fictional. Their sample ratings, category feedback, deposit experiences and practice photos are stored separately from genuine reviews, residency evidence, owner analytics and Trust Scores. The shared practice accounts are `student` and `pgowner` locally (their local default passwords match those aliases); hosted passwords are configured through the secret store. The student account has a completed and a current Preview stay. Only the current stay enables the practice review/photo form. The practice owner manages a private workspace listing and gallery. Owner contact for the public Preview catalogue is unavailable. Demo accounts use the reserved `.example` domain; the production catalogue owner is a disabled system account, not a login.
 
 ## Try the complete workflow
 1. Explore a locality, use a distance origin or grant location permission. Compare two homes.
@@ -34,6 +34,8 @@ The password for these local demo accounts is generated on first startup and sto
 4. As admin, inspect private evidence and approve residency. As the student, refresh the detail page, submit ratings and a deposit report, and upload a recent photograph.
 5. Approve the review as admin. Repeat with a second verified student to meet the Trust Score threshold. Report a photo or listing error and resolve it in the admin dashboard.
 6. Toggle featured status and confirm the calculated score is unchanged. Owner edits return the listing to the verification queue.
+7. Log in as the shared `student` practice account to view Previous stays, Current stay and Review history. Submit a clearly labelled practice review and photo for the current Preview stay; these never enter genuine resident records or Trust Scores.
+8. Log in as the shared `pgowner` practice account to edit its private listing and add, choose the cover, or remove owner photographs. Resident photographs are not manageable by listing owners.
 
 ## Trust and verification
 The five categories each contribute 20% of the final score. Food and safety average their four numeric subratings. Deposit transparency measures the percentage of verified deposit reports matching the listed amount without a dispute, delay or denial. Two distinct approved resident reviews earn full review-coverage points. A verified resident photo uploaded in the last 30 days earns full recency points. The score appears only after two distinct active, approved residents have complete published reviews. Homes without published scores are labelled “Not rated yet” or “Awaiting verified resident feedback”; Preview homes show “Preview · no resident score”.
@@ -49,7 +51,7 @@ The shared student and owner accounts have separate private practice records. Th
 - model.py manages SQLite connections, initial records, public evidence aggregation and straight-line distances.
 - summaries.py provides an optional server-side OpenAI summarizer of aggregate ratings. It omits names, free text, evidence files and contact details. Missing credentials, service errors and timeouts use the labelled recorded-data summary.
 - templates/ contains server-rendered Jinja pages and reusable components. static/ contains responsive CSS, browser location handling, images, icons and bundled typography. Attribution lives in static/images/CREDITS.md and static/fonts/OFL.txt.
-- schema.sql defines users, pgs, verifications, reviews, food_ratings, safety_ratings, deposits, photos, reports and login_attempts. Listings reference owners. Residency and reviews are unique per student and PG. Food, safety and deposit rows reference their parent review. Photo provenance distinguishes owner images from resident updates. Featured placement is a listing field.
+- schema.sql defines users, pgs, verifications, reviews, food_ratings, safety_ratings, deposits, photos, reports and login_attempts. Listings reference owners. Residency and genuine reviews are unique per student and PG. Food, safety and deposit rows reference their parent review. Photo provenance distinguishes owner images from resident updates. Isolated `practice_stays`, `preview_feedback` and `practice_photos` hold fictional sample and shared-account practice data; this data is excluded from genuine review, analytics and Trust Score calculations. Featured placement is a listing field.
 - The default instance/ directory stores nestly.sqlite3, media/, private evidence/ and session.key. Keep these together on durable storage with restricted filesystem access. Back up this directory consistently, for example while the server is stopped.
 
 ## Environment
@@ -80,10 +82,10 @@ The project includes `vercel.json` and a build step that copies static assets an
 python -m unittest -v test_nestly
 ```
 
-The suite uses an isolated temporary database and image directory. For browser checks, start the seeded app, install Playwright in your test environment and run `python browser_check.py` with Google Chrome installed. The browser check exercises real forms at desktop, tablet and phone widths. See HANDOFF.md for verification results and continuation instructions.
+The suite uses an isolated temporary database and image directory. Run `python browser_check.py` with Playwright and Google Chrome installed to exercise responsive layouts and interactions at 320, 360, 390, 768, 1024, 1440 and 1920 pixels. See HANDOFF.md for verification results and continuation instructions.
 
 
-The optional mobile workflow check runs its own temporary server and database. Install the test dependency with `python -m pip install playwright`, then run `python browser_workflow.py` with Chrome installed. It exercises listing creation, admin verification, student registration, residency evidence, review approval, photo reporting and manual location fallback through the rendered forms.
+The mobile workflow check runs its own temporary server and database. Install the test dependency with `python -m pip install playwright`, then run `python browser_workflow.py` with Chrome installed. It exercises genuine listing creation, residency approval, star-rating review moderation, reports and manual location fallback, plus the isolated student practice review/photo workflow and owner gallery management through rendered forms.
 
 ## Source and deployment status
 The public repository is [md-suleiman/nestly](https://github.com/md-suleiman/nestly). The existing Production project serves https://nestlypg.vercel.app. See HANDOFF.md for release checks.

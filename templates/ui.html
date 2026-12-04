@@ -21,6 +21,19 @@
   {%- else -%}Not rated yet
   {%- endif -%}
 {%- endmacro %}
+{% macro rating_input(name,label,selected=None) %}
+  <fieldset class="rating-field">
+    <legend>{{ label }}</legend>
+    <div class="star-picker">
+      {% for n in range(1,6) %}
+        <label class="star-choice">
+          <input type="radio" name="{{ name }}" id="{{ name }}-{{ n }}" value="{{ n }}" required {{ 'checked' if selected==n }}>
+          <span aria-hidden="true">★</span><small>{{ n }}</small>
+        </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+{% endmacro %}
 {% macro card(p) %}
   <article class="pgcard"><a class="cardphoto"
                              href="/pg/{{ p.id }}"
@@ -37,14 +50,20 @@
     </a>
     <div class="cardbody">
       <div class="line">
-        <span class="location">{{ icon('pin', 15) }} {{ p.locality }}, {{ p.city }}</span><span class="rating">{{ icon('star', 14) }} {{ '%.1f'|format(p.stats.overall) if p.stats.overall is not none else 'Not rated'}}</span>
+        <span class="location">{{ icon('pin', 15) }} {{ p.locality }}, {{ p.city }}</span>
+        {% if p.demo %}
+          <span class="rating">{{ icon('star', 14) }} {{ '%.1f'|format(p.sample_stats.overall) if p.sample_stats.overall is not none else 'Not rated' }} <small>({{ p.sample_count }})</small></span>
+        {% else %}
+          <span class="rating">{{ icon('star', 14) }} {{ '%.1f'|format(p.stats.overall) if p.stats.overall is not none else 'Not rated' }}</span>
+        {% endif %}
       </div>
       <h3>
         <a href="/pg/{{ p.id }}">{{ p.name }}</a>
       </h3>
       <div class="metrics">
-        <span>{{ icon('food', 15) }} Food <b>{{ p.food_score if p.food_score is not none else 'Not rated' }}</b></span><span>{{ icon('shield', 15) }} Safety <b>{{ p.safety_score if p.safety_score is not none else 'Not rated' }}</b></span>
+        <span>{{ icon('food', 15) }} Food <b>{{ p.display_food_score if p.display_food_score is not none else 'Not rated' }}</b></span><span>{{ icon('shield', 15) }} Safety <b>{{ p.display_safety_score if p.display_safety_score is not none else 'Not rated' }}</b></span>
       </div>
+      {% if p.demo %}<small class="sample-label">Sample feedback · {{ p.sample_count }} reviews</small>{% endif %}
       <div class="cardfoot">
         <div>
           <b class="price">₹{{ '{:,}'.format(p.rent) }}</b><small> / month</small><small class="block">Deposit ₹{{ '{:,}'.format(p.deposit) }}</small>

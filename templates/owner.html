@@ -8,16 +8,26 @@
       <a class="button" href="/owner/new">Add PG</a>
     </div>
     {% for p in items %}
-      <div class="panel line">
-        <div>
-          <small>{{ p.status|title }}{{' · Featured' if p.featured}}{{' · Preview' if p.demo}}</small>
-          <h3>{{ p.name }}</h3>
-          <p>{{ p.locality }}, {{ p.city }} · {{ p.rooms }} rooms available</p>
+      <article class="panel owner-listing">
+        <div class="owner-listing-head">
+          {% if p.cover %}<img class="owner-thumb" src="{{p.cover}}" alt="Cover photograph for {{p.name}}">{% endif %}
+          <div>
+            <small>{{ p.status|title }}{{' · Featured' if p.featured}}{{' · Preview practice listing' if p.demo}}</small>
+            <h3>{{ p.name }}</h3>
+            <p>{{ p.address }}, {{ p.locality }}, {{ p.city }}</p>
+            <p><b>₹{{ '{:,}'.format(p.rent) }}</b> / month · ₹{{ '{:,}'.format(p.deposit) }} deposit · {{p.sharing}} sharing · {{p.gender}}</p>
+            <p>{{ p.rooms }} rooms available</p>
+            <div class="checks">{% for facility in p.amenities %}<span class="chip">{{facility}}</span>{% endfor %}</div>
+          </div>
         </div>
-        <div class="metrics" aria-label="Listing analytics"><span><b>{{p.views}}</b> views</span><span><b>{{p.enquiries}}</b> contact clicks</span><span><b>{{p.saves}}</b> saves</span></div>
-        <details><summary>Ratings and reviews ({{p.reviews|length}})</summary><p>Food {{p.food_score or "—"}}/5 · Safety {{p.safety_score or "—"}}/5</p>{% for r in p.reviews %}<p>{{r.created}} · {{r.overall}}/5 · {{r.body}}</p>{% else %}<p>No approved resident reviews.</p>{% endfor %}</details>
-        <a class="outline" href="/owner/{{ p.id }}/edit">Edit listing</a>
-      </div>
+        <div class="photogrid owner-dashboard-gallery">
+          {% for ph in p.photos %}<figure><img src="{{ph.path}}" alt="{{ph.caption or 'Owner photograph'}} for {{p.name}}"><figcaption>{% if ph.is_cover %}<b>Cover</b> · {% endif %}{{ph.caption}}</figcaption></figure>{% endfor %}
+        </div>
+        <div class="metrics owner-analytics" aria-label="Listing analytics"><span><b>{{p.views}}</b> views</span><span><b>{{p.enquiries}}</b> contact clicks</span><span><b>{{p.saves}}</b> saves</span></div>
+        <details><summary>Ratings and reviews ({{p.reviews|length}})</summary><p>Food {{p.food_score if p.food_score is not none else "—"}}/5 · Safety {{p.safety_score if p.safety_score is not none else "—"}}/5</p>{% for r in p.reviews %}<article class="entry"><small>{{r.created}} · {{r.overall}}/5</small><p>{{r.body}}</p></article>{% else %}<p>No approved genuine resident reviews.</p>{% endfor %}</details>
+        <div class="actions"><a class="outline" href="/owner/{{ p.id }}/edit">Edit listing</a><a class="button" href="/owner/{{p.id}}/edit#gallery">Manage photographs</a></div>
+        <section><h4>Recent activity</h4>{% if p.demo %}<p class="sample-label">Private practice analytics · separate from real owner reports.</p>{% endif %}<p>{{p.views}} views · {{p.enquiries}} contact clicks · {{p.saves}} saves</p></section>
+      </article>
     {% else %}
       <p>Add your first PG to submit it for verification.</p>
     {% endfor %}
