@@ -1,12 +1,13 @@
 # Nestly handoff
 
-## Current working change — not released
+## Latest release — Preview reviews and practice residency
 
 - Added nine listing-specific Preview feedback sets (27 seeded sample reviews) and isolated practice feedback/photo records. The seeded student has one completed and one current stay; the current stay begins without a review. All sample feedback is labelled and excluded from genuine review tables, resident counts, owner analytics and Trust Scores.
-- Added SQLite and PostgreSQL schema support for practice stays, Preview feedback/photos, review residency status, photo captions and cover selection. An isolated migration from the current `main` SQLite schema preserved a pre-existing genuine listing/photo and seeded the separate Preview data. The PostgreSQL migration has not yet been run against the configured production service during this change.
+- Added SQLite and PostgreSQL schema support for practice stays, Preview feedback/photos, review residency status, photo captions and cover selection. An isolated migration from the original SQLite schema preserved a pre-existing genuine listing/photo and seeded the separate Preview data. Production public routes successfully read the new Preview feedback after deployment; no direct database inspection was performed.
 - Added a server-authorized practice review/photo workflow and owner gallery add/set-cover/remove actions. Expanded unit and browser tests cover practice submission, genuine verification/moderation, gallery ownership, sample-to-listing associations and photo mapping.
 - Local verification passed: `python -m unittest -v test_nestly` (17 tests), `python browser_check.py` (seven responsive widths), `python browser_workflow.py` (genuine and practice flows), and `python build.py`. The build ran locally without `VERCEL_ENV=production`, so this does not verify the production PostgreSQL migration.
-- Current base is `53ab917` on `main`; this working change has not been committed, pushed or deployed. Do not claim production behavior or live-site verification for these changes until a Ready deployment SHA is matched to GitHub `main` and the public alias is retested.
+- Feature commit `bf04186f0d5ec40a4a27ab3ee3041afd68cb8cb8` was pushed to `main` and deployed Ready as `dpl_CX8ifTUn43j4KCDidP5F6Adm4Tdy`. Vercel deployment metadata matched that SHA. The public alias returned HTTP 200; production Explore showed all nine Preview PGs, and Aster House showed its 4.3/5 rating and three listing-specific Sample reviews.
+- Production student/owner login checks could not proceed: `vercel env run -e production` returned empty values for both `NESTLY_PREVIEW_STUDENT_PASSWORD` and `NESTLY_PREVIEW_OWNER_PASSWORD`, so the browser's required-field validation stopped before submitting credentials. No production login attempt or review/photo/gallery mutation was made. Existing practice-account password hashes are not reset when those environment values change; the configured values must match the existing credentials.
 - Image assets are locally bundled and credited in `static/images/CREDITS.md`. No database, private evidence, credentials, or uploads are included in the working changes.
 
 ## Current release, December 4

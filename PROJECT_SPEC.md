@@ -53,9 +53,9 @@
 | Trust Score and comparison | Implemented from moderated records; score threshold, category calculation and featured-score independence are tested |
 | Responsive UI and scrollbar | Browser checks cover 320, 360, 390, 768, 1024, 1440 and 1920 pixels, including measured login and registration centering; slim themed scrollbars retain native scrolling |
 | SQLite persistence | Implemented; tests use temporary persistent SQLite files |
-| PostgreSQL production operation | Existing Neon PostgreSQL service was previously verified; this change's new PostgreSQL migrations still need live deployment verification |
+| PostgreSQL production operation | This release is deployed; public listing routes successfully read the new Preview feedback data. Student and owner production sign-in remain unverified because Vercel's Production password variables resolved empty in the deployment shell; no direct database inspection was performed. |
 | AI provider | Optional integration and fallback exist; no live credentialed provider test |
-| GitHub/Vercel production deployment | Previous main version is deployed; this working-tree change has not yet been pushed or deployed |
+| GitHub/Vercel production deployment | Feature commit `bf04186` reached Ready on the existing Production project; its Git SHA matched GitHub `main` and the public alias served the updated directory and details. See HANDOFF.md for the current sign-in verification blocker. |
 
 ## Deliberate limitations and pending work
 - The nine built-in Bangalore Preview listings and their photographs are fictional demonstrations, not real verified homes.
