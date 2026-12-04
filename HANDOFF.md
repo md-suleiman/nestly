@@ -9,6 +9,12 @@
 - Passed 15 local integration tests, browser_check.py at all seven widths including exact scroll retention, browser_workflow.py and build.py.
 - Continue from main. Run the unittest suite, both browser scripts and build.py before publishing. Verify the production deployment using the alias, both practice accounts, nine public previews, owner privacy, comparison changes and an actual admin login. No AI provider key is configured.
 
+### Production verification
+
+Application commit `4937a8e` built from GitHub main, ran the PostgreSQL migration and reached Ready on the existing production domain. Chrome checked the live routes and filters at all seven widths. Both practice logins, three student history entries, two saved homes, private owner edit access, nine public Preview homes, each comparison priority and scroll retention passed. A live registration and fresh login preserved a profile update. A separate owner submitted a private photograph and listing, the admin inspected and rejected it, and the test accounts were deactivated. The first live comparison run timed out after navigation. A fresh run that waited for JavaScript initialization passed. No application error appeared in the completed checks.
+
+For the next release, fetch origin/main, inspect the working tree, run the four commands above, scan the staged contents and main history, then push normally. Match the deployment Git SHA to main with Vercel inspect and verify the public alias before recording success. Preserve the approved catalogue, genuine records, private uploads and production secrets.
+
 ## Earlier releases
 
 
