@@ -210,7 +210,7 @@ def visible():
 def genuine_pg(pid):
     p = public_pg(pid)
     if p["demo"]:
-        abort(403, "Illustrative listings are read-only.")
+        abort(403, "Preview listings are read-only.")
     return p
 
 
@@ -236,7 +236,6 @@ def home():
         items=bangalore,
         suggestions=suggestions(),
         featured=[p for p in bangalore if p["featured"]],
-        illustrative=any(p["demo"] for p in bangalore),
     )
 
 
@@ -315,7 +314,6 @@ def explore():
         items=result,
         suggestions=suggestions(),
         active=active,
-        illustrative=any(p["demo"] for p in result),
     )
 
 
@@ -397,6 +395,7 @@ def compare():
         unavailable=[pid for pid in ids if pid not in homes],
         options=[p for p in homes.values() if p["id"] not in ids],
         preferred=preferred,
+        preview_only=bool(items) and all(p["demo"] for p in items),
         best=best,
         tied=len(eligible) >= 2 and len(leaders) > 1,
     )

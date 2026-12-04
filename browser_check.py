@@ -14,7 +14,7 @@ thread.start()
 root="http://127.0.0.1:"+str(server.server_port)
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel="chrome", headless=True)
-    for width, height in [(360,800),(390,844),(768,1024),(1024,768),(1440,1000),(1920,1080)]:
+    for width, height in [(320,800),(360,800),(390,844),(768,1024),(1024,768),(1440,1000),(1920,1080)]:
         ctx = browser.new_context(
             viewport={"width": width, "height": height},
             permissions=["geolocation"],
@@ -55,11 +55,32 @@ with sync_playwright() as pw:
                         "missing homepage listing",
                         name,
                     )
+        for route in ("/login", "/register"):
+            page.goto(root + route)
+            box = page.locator(".auth").bounding_box()
+            offset = abs(box["x"] + box["width"] / 2 - width / 2)
+            assert offset <= 1, (width, route, "not centered", box, offset)
+            if width >= 768:
+                assert 450 <= box["width"] <= 490, (width, route, "unexpected form width", box)
+            email = page.locator(".auth input[type=email]").bounding_box()
+            password = page.locator(".auth input[type=password]").bounding_box()
+            button = page.locator(".auth button").bounding_box()
+            assert abs(email["x"] - password["x"]) <= 1
+            assert abs(email["x"] - button["x"]) <= 1
+            assert abs(email["width"] - password["width"]) <= 1
+            assert abs(email["width"] - button["width"]) <= 1
         page.goto(root + "/compare")
         with page.expect_navigation():
             page.locator("select[name=pg]").select_option("1")
         with page.expect_navigation():
             page.locator("select[name=pg]").select_option("2")
+        with page.expect_navigation():
+            page.locator("select[name=pg]").select_option("3")
+        assert page.locator("select[name=pg]").count() == 0
+        assert page.locator("#comparison-data table th[scope=col]").count() == 4
+        with page.expect_navigation():
+            page.locator("section.value-money select[name=preferred]").select_option("Peenya")
+        assert "preferred=Peenya" in page.url
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),(width,"populated comparison")
         if width==390:
             import sqlite3
@@ -123,20 +144,46 @@ with sync_playwright() as pw:
             )
             page.locator(".account-menu summary").click()
             assert page.locator(".account-menu summary svg").is_visible()
-            assert page.get_by_role("link",name="Edit name",exact=True).is_visible()
+            assert page.get_by_role("link",name="Edit profile",exact=True).is_visible()
+            assert page.get_by_role("link",name="Edit name",exact=True).count() == 0
             page.keyboard.press("Escape")
             assert not page.locator(".account-menu[open]").count()
             page.locator(".account-menu summary").click()
             page.mouse.click(4, 340)
             assert not page.locator(".account-menu[open]").count()
             page.locator(".account-menu summary").click()
-            page.get_by_role("link",name="View profile").click()
-            assert page.get_by_role("heading",name="My profile").is_visible()
-            page.locator(".account-menu summary").click()
+            if width == 390 and role == "student":
+                page.get_by_role("link",name="Edit profile").click()
+                assert page.get_by_role("heading",name="Edit profile").is_visible()
+                updated_name = "Updated student"
+                page.get_by_label("Display name").fill(updated_name)
+                page.get_by_role("button",name="Save changes").click()
+                assert page.get_by_role("heading",name="My profile").is_visible()
+                page.locator(".account-menu summary").click()
+                assert updated_name in page.locator(".account-menu").inner_text()
+                page.goto(root + "/dashboard")
+                assert "Welcome, Updated" in page.locator("h1").inner_text()
+                page.locator(".account-menu summary").click()
+            else:
+                page.get_by_role("link",name="View profile").click()
+                assert page.get_by_role("heading",name="My profile").is_visible()
+                page.locator(".account-menu summary").click()
             page.get_by_role("button", name="Log out").click()
         assert not problems, problems
         print(width, "public routes, tabs, geolocation, all three role dashboards OK")
         ctx.close()
+    nojs = browser.new_context(java_script_enabled=False, viewport={"width": 390, "height": 844})
+    page = nojs.new_page()
+    page.goto(root + "/compare")
+    for pg_id in ("1", "2"):
+        page.locator("select[name=pg]").select_option(pg_id)
+        page.get_by_role("button", name="Add to comparison").click()
+    page.locator("section.value-money select[name=preferred]").select_option("Whitefield")
+    page.get_by_role("button", name="Apply preference").click()
+    assert "preferred=Whitefield" in page.url
+    assert "Preview listings have no resident score" in page.locator(".value-money").inner_text()
+    print("No-JavaScript comparison and preferred-locality fallback OK")
+    nojs.close()
     browser.close()
 
 server.shutdown()

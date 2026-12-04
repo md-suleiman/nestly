@@ -1,10 +1,20 @@
 # Nestly handoff
 
-## Current state
+> **Historical checkpoints follow.** Dated status, release and deployment notes below record prior states and must not be used as current instructions. The current production status is maintained in the section immediately below.
+
+## Current release status — local verification complete, release pending
+- Current branch is `main` at baseline `66c8d22`; the working changes are the focused UX corrections described in this release.
+- GitHub access to `md-suleiman/nestly` and access to the existing Vercel project `nestlypg` were confirmed. Production deployment of these changes is pending.
+- Final local verification passed: 12 unit/integration tests, Chromium checks at 320, 360, 390, 768, 1024, 1440 and 1920 pixels, the cross-role browser workflow, and `build.py`.
+- The existing production database, environment variable values and Vercel configuration have not been changed.
+- Production has five fictional, read-only Preview listings and no genuine approved owner listings or resident evidence. Preview listings are not accommodation offers and cannot receive contact requests or resident submissions.
+- This section must be updated with the pushed commit and Ready Vercel deployment after release.
+
+## Historical project state
 The local MVP is runnable. Git history records the database foundation, application workflows, verification and final handoff. The source archive includes every tracked application file. Runtime data, private evidence, session secrets and the Git directory are excluded from the archive.
 
 ## Completed modules
-- [x] Flask/Jinja application, persistent SQLite database, bootstrap schema and five labelled Bangalore fixtures.
+- [x] Flask/Jinja application, persistent SQLite database, bootstrap schema and five read-only Bangalore Preview listings.
 - [x] Student and owner registration, password hashing, signed sessions, CSRF checks, per-account/IP login throttling, profile updates and role dashboards.
 - [x] Search across cities, locality recommendations, current-location search, manual distance origins, rent/facility/distance/trust filtering and sorting.
 - [x] Owner-managed properties, image upload, room availability, edit re-verification and public owner contact.
@@ -17,7 +27,7 @@ The local MVP is runnable. Git history records the database foundation, applicat
 - [x] Desktop, tablet and mobile layouts, local fonts/images, setup guide, environment template and tracked source archive.
 - [x] Optional server-side AI request implementation, aggregate-only payload and graceful fallback.
 
-## Verification and fixes
+## Historical verification and fixes
 - Five integration tests passed on the final source. These use fresh SQLite files and exercise all three roles, denied permissions, hidden evidence, invalid and valid images, review approval/revocation, food and safety values, deposit reporting, search/sort/filter, comparison, photo recency and insufficient evidence. Changing featured status preserves the score.
 - Chrome checks passed at widths of 320, 390, 768 and 1440 pixels. They cover seven public routes, role dashboards, login/logout, home tabs, working assets, search and geolocation. No page-level horizontal overflow was observed.
 - A separate 390-pixel browser test passed through real owner creation and admin publication, student signup, residency approval, review moderation, upload/report/removal, and permission-denied manual location selection. It uses its own temporary data.
@@ -26,11 +36,11 @@ The local MVP is runnable. Git history records the database foundation, applicat
 - The mobile test harness initially matched both an upload control and its submit button. Its permission-denial simulation also initially returned a callable. Both test harness issues were corrected and the complete scenario passed. An attempted WOFF2 font fetch returned another format, so the final build uses the bundled, licensed variable TTF.
 - No known failing application tests at handoff.
 
-## Partially verified and external work
+## Historical external-service limitations
 Live OpenAI summarization has no credentialed test in this environment. Missing credentials and provider failures return the recorded-data summary. Simulated success and timeout are tested. Browser geolocation was tested with controlled coordinates and a permission-denied simulation. Device GPS and email delivery depend on the user's browser and mail client. Demo contact addresses are illustrative.
 Production hosting, HTTPS configuration and real-world verification operations belong to deployment. This deliverable runs locally. No hosted production rollout has been performed.
 
-## Exact continuation procedure
+## Historical continuation procedure
 1. Open this directory as the project root. Read AGENTS.md and README.md. Check `git status --short` and `git log -4 --oneline`. Inspect existing routes and schemas before editing.
 2. Install requirements.txt in a virtual environment. Run `python app.py` and open http://127.0.0.1:5128. Look up the three demo logins in README.md. Local data persists under instance/ unless NESTLY_DATA_DIR is set.
 3. Run `python -m unittest -v test_nestly`. For browser verification, install Playwright and Chrome. Run `python browser_check.py` against a clean seeded server, and `python browser_workflow.py` for an isolated cross-role scenario. Tests that assert fixture counts expect the original sample state.
@@ -38,10 +48,10 @@ Production hosting, HTTPS configuration and real-world verification operations b
 5. Consult .env.example for environment variable names and README.md for their meanings, production bootstrap and backup details. Set variables on the server. Keep keys and runtime files out of Git.
 6. After each feature, rerun the affected workflows, document any failed or unverified behavior here and commit the working change. Continue the existing codebase.
 
-## Directory and account improvements
+## Historical directory and account improvements
 Added saved homes, owner-specific feedback, separate residency and review activity, evidence links, unified search, room preferences, current filter counts, mobile comparison rows and profile navigation. Local migration retires only old known fictional evidence and rotates starter account passwords. Integration fixtures now live in the test suite.
 
-## Continuation review — 2026-12-03
+## Historical continuation review — 2026-12-03
 - Inspected the existing Flask application, templates, SQLite/PostgreSQL schemas, test suite, Git history, local Vercel project link, and pending working-tree edits. No PROJECT_SPEC.md existed; it now records verified functionality and limitations.
 - Local test results: `python -m unittest -v test_nestly` passed all five tests; `python browser_workflow.py` passed its owner, admin, resident evidence, review, upload, reporting, and distance workflow.
 - Fixed the browser test's wait for autosubmitted comparison selections, used a stable search-field selector, and waited for fonts before responsive measurements. `python browser_check.py` passed at 360, 390, 768, 1024, 1440, and 1920 pixels. All public routes, tabs, geolocation, and all three role dashboards were exercised at those widths. Added an app favicon after the browser run found a missing `/favicon.ico`.
@@ -52,7 +62,7 @@ Added saved homes, owner-specific feedback, separate residency and review activi
 - Manual prerequisites to finish release: create or select the public GitHub repository `nestly` and authenticate Git operations; provision a PostgreSQL database; securely add `DATABASE_URL`, `NESTLY_SECRET_KEY`, `NESTLY_ADMIN_EMAIL`, and `NESTLY_ADMIN_PASSWORD` to Vercel Production; connect the GitHub repository to the Vercel project and deploy from `main`. Then test `https://nestlypg.vercel.app`, including production migrations, persistence, uploads, and role permissions.
 - PostgreSQL behavior, live AI summarization, and production deployment remain unverified. Demo listings and accounts remain fictional; do not treat them as real resident evidence.
 
-## Release checkpoint — 2026-12-04
+## Historical release checkpoint — 2026-12-04
 - Copilot's source tree at ff80391 was verified unchanged. The six historical commits on the public main branch were reconstructed to remove a retired shared preview password and keep contributor email private. The equivalent release commit is 4778cfd. The original master branch is local only. Push main explicitly.
 - GitHub publication was verified anonymously at https://github.com/md-suleiman/nestly with public visibility and main as its default branch. Vercel project nestlypg is connected to that repository and production branch. The project has nestlypg.vercel.app assigned and verified.
 - Re-ran all five integration tests, both Chrome scripts and the local asset build. All passed, including the six specified widths. Ran the production build twice against a private throwaway PostgreSQL schema and exercised owner, admin and resident workflows including evidence and image persistence there. This verifies PostgreSQL locally.
@@ -63,11 +73,11 @@ Added saved homes, owner-specific feedback, separate residency and review activi
 
 The push of 8fb813c triggered a Vercel Production build automatically. Vercel cloned main, installed Python dependencies and ran build.py. It stopped in postgres.migrate() with KeyError for DATABASE_URL. The domain returned HTTP 404 before promotion. Once the database is connected, redeploy the latest main revision and verify the actual website.
 
-## Final UI release — 2026-12-04
+## Historical UI release — 2026-12-04
 The shared navbar now uses an outlined profile icon with separate profile/name actions. Scoring stays inside listing cards and details. Recommended PGs, locality shortcuts, a counted filter panel and active criteria replace the previous discovery controls. Comparison uses explicit add/remove actions, refreshed listing records, availability and approved review counts. Removed the price multiplier and preferred-locality section.
 Six integration tests, the cross-role Chrome workflow and all six responsive Chrome widths passed. Browser checks exercised outside-click/Escape, locality filters, clearing, and a database rent change reaching the comparison without manual refresh. The local build completed. Vercel provisioned the free Neon database nestlypg-db in Singapore and attached DATABASE_URL to Production. Existing production credentials were preserved.
 
-## Catalogue restoration — 2026-12-04
+## Historical catalogue restoration — 2026-12-04
 - Restored the five original Bangalore examples as an idempotent production catalogue: Aster House, The Maple Residence, Olive Grove PG, Campus Corner and Cedar House. The PostgreSQL migration creates only a disabled reserved catalogue owner, preserves existing non-sample records, and stops on unapproved demo data rather than deleting it. Sample PGs are read-only, excluded from admin/owner operations and resident evidence, and always show insufficient Trust Score data.
 - Restored the earlier Value for Money comparison and preferred-locality control. The index is Trust Score × 1,000 ÷ monthly rent, with a 10% locality match multiplier. It recommends only when at least two selected homes have valid scores and there is a unique leader; live comparison refresh behavior remains enabled.
 - Updated README.md and expanded tests to cover sample idempotency/isolation, read-only routes, the restored formula and all five homepage listings.
@@ -77,13 +87,13 @@ Six integration tests, the cross-role Chrome workflow and all six responsive Chr
 - Limitations: These five properties are explicitly illustrative and are not accommodation offers. They have no genuine resident evidence, so no Trust Score or Value for Money recommendation is available for them. Real owner/resident/admin workflows were exercised locally; no new production user or resident records were created in this release. Optional live AI-provider behavior remains dependent on its separate credentials.
 - No manual Vercel/Neon account-owner action is currently required. Continue to keep real resident evidence, accounts and owner listings separate from the illustrative catalogue.
 
-## Live production verification — 2026-12-04
+## Historical live production verification — 2026-12-04
 Vercel built main commit be01ed7, ran the PostgreSQL migration, reported Ready, and promoted the Flask function in Singapore to https://nestlypg.vercel.app. The previous DATABASE_URL failure is resolved. The existing GitHub main integration and production bootstrap credentials remain in place.
 The production browser check passed public navigation, search and filters at 360, 390, 768, 1024, 1440 and 1920 pixels. Real student signup/login/logout, profile editing across sessions, owner signup, pending PG creation with an image, admin login, private image retrieval, rejection and subsequent owner visibility all passed against production PostgreSQL. The student could not access owner creation. No unexpected browser/server errors appeared in that run.
 Production has no genuine public listings yet. Populated PG details, verified reviews, Trust Score calculations and populated comparison were verified using isolated data; their empty public states are expected until real homes are approved. No test resident evidence was published. Both disabled QA accounts, their rejected draft and its image were removed in one constrained transaction.
 Continue from GitHub main. Run the integration suite and both Chrome scripts, scan proposed commits, push main, wait for the corresponding production build to reach Ready, and test the assigned domain. Production database and env setup are complete. Live AI-provider operation remains optional and unverified.
 
-## Final visual polish — 2026-12-04
+## Historical visual polish — 2026-12-04
 - Added a thin, Nestly-themed scrollbar for Firefox and WebKit browsers, including a subtle hover/active state and reduced-motion handling. Kept native scrolling enabled.
 - Made the discovery control read “Filter PGs” and exposed the active filter count accessibly. Replaced malformed loading ellipses.
 - Constrained PG cards and cover images to their grid width. The responsive browser check now waits for dashboard assets and layout to settle and closes its temporary SQLite connection explicitly.

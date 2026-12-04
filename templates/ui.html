@@ -15,34 +15,41 @@
 {% macro token() %}
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
 {% endmacro %}
+{% macro score_status(p) -%}
+  {%- if p.demo -%}Preview · no resident score
+  {%- elif p.reviews -%}Awaiting verified resident feedback
+  {%- else -%}Not rated yet
+  {%- endif -%}
+{%- endmacro %}
 {% macro card(p) %}
   <article class="pgcard"><a class="cardphoto"
                              href="/pg/{{ p.id }}"
                              aria-label="View {{ p.name }}">
     {% if p.cover %}
-      <img src="{{ p.cover }}" alt="Accommodation interior at {{ p.name }}">
+      <img src="{{ p.cover }}" alt="{{ 'Preview photo' if p.demo else 'Accommodation photo' }} at {{ p.name }}">
     {% else %}
       <span>Photo unavailable</span>
     {% endif %}
     {% if p.featured %}
       <b class="feature">{{ icon('spark', 13) }} Featured</b>
     {% endif %}
+    {% if p.demo %}<span class="preview-badge card-preview-badge">Preview</span>{% endif %}
     </a>
     <div class="cardbody">
       <div class="line">
-        <span class="location">{{ icon('pin', 15) }} {{ p.locality }}, {{ p.city }}</span><span class="rating">{{ icon('star', 14) }} {{ '%.1f'|format(p.stats.overall) if p.stats.overall else '—'}}</span>
+        <span class="location">{{ icon('pin', 15) }} {{ p.locality }}, {{ p.city }}</span><span class="rating">{{ icon('star', 14) }} {{ '%.1f'|format(p.stats.overall) if p.stats.overall is not none else 'Not rated'}}</span>
       </div>
       <h3>
         <a href="/pg/{{ p.id }}">{{ p.name }}</a>
       </h3>
       <div class="metrics">
-        <span>{{ icon('food', 15) }} Food <b>{{ p.food_score or '—' }}</b></span><span>{{ icon('shield', 15) }} Safety <b>{{ p.safety_score or '—' }}</b></span>
+        <span>{{ icon('food', 15) }} Food <b>{{ p.food_score if p.food_score is not none else 'Not rated' }}</b></span><span>{{ icon('shield', 15) }} Safety <b>{{ p.safety_score if p.safety_score is not none else 'Not rated' }}</b></span>
       </div>
       <div class="cardfoot">
         <div>
           <b class="price">₹{{ '{:,}'.format(p.rent) }}</b><small> / month</small><small class="block">Deposit ₹{{ '{:,}'.format(p.deposit) }}</small>
         </div><a href="/pg/{{p.id}}#trust-score" class="trustpill">{{ icon('shield', 16) }} {% if p.score is not none %}
-          {{ p.score }}/100 Trust{% else %}Not enough verified data{% endif %}
+          {{ p.score }}/100 Trust{% else %}{{ score_status(p) }}{% endif %}
       </a>
     </div>
     {% if p.distance is defined and p.distance is not none %}

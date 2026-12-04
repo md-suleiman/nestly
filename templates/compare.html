@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'ui.html' import score_status with context %}
 {% block title %}Compare PGs{% endblock %}
 {% block content %}
   <div class="wrap page" id="comparison-view">
@@ -32,7 +33,7 @@
                 {% for p in items %}
                   <th scope="col">
                     <a href="/pg/{{ p.id }}">{{ p.name }}</a>
-                    {% if p.demo %}<small class="block">Illustrative example</small>{% endif %}
+                    {% if p.demo %}<small class="block"><span class="preview-badge">Preview</span></small>{% endif %}
                   </th>
                 {% endfor %}
               </tr>
@@ -44,13 +45,14 @@
                   {% for p in items %}
                     <td data-home="{{ p.name }}">
                       {% if key in ['rent','deposit'] %}₹{{ '{:,}'.format(p[key]) }}
-                      {% elif key == 'score' %}{{ p.score if p.score is not none else 'Not enough verified data' }}
+                      {% elif key == 'score' %}{{ p.score ~ '/100' if p.score is not none else score_status(p) }}
                       {% elif key == 'reviews' %}
                         {{ p.reviews|length }} approved
                         {% if p.reviews %}<p>“{{ p.reviews[0].body }}”</p>{% endif %}
                       {% elif key == 'rooms' %}{{ p.rooms }}
                       {% elif key == 'locality' %}{{ p.locality }}, {{ p.city }}
                       {% elif key == 'facilities' %}{{ p.amenities|join(', ') }}
+                      {% elif key in ['food_score','safety_score'] %}{{ p[key] if p[key] is not none else 'Not rated' }}
                       {% else %}{{ p[key] or '—' }}{% endif %}
                     </td>
                   {% endfor %}
@@ -72,6 +74,7 @@
         </div>
         <section class="panel value-money" aria-labelledby="value-heading">
           <h2 id="value-heading">Value for Money</h2>
+          <p>Compare verified resident trust with monthly rent. A preferred locality can slightly influence the recommendation.</p>
           <form method="get" class="inlineform">
             <label>Preferred locality
               <select name="preferred" data-autosubmit>
@@ -83,19 +86,17 @@
             </label>
             <noscript><button class="outline">Apply preference</button></noscript>
           </form>
+          <small>Changing the locality updates the recommendation.</small>
           {% if best %}
-            <h3>{{ best.name }}</h3>
-            <p>Among homes with sufficient verified evidence, {{ best.name }} has the highest value index: {{ best.value_index }} Trust Score points per ₹1,000 of monthly rent.</p>
+            <h3>Best match: {{ best.name }}</h3>
+            <p>It offers the strongest balance of verified resident trust and monthly rent among the selected homes.</p>
           {% elif tied %}
-            <p>The eligible homes are tied on the value index.</p>
+            <p>There is no single clear winner among the eligible homes.</p>
+          {% elif preview_only %}
+            <p>Preview listings have no resident score and cannot produce a genuine recommendation.</p>
           {% else %}
-            <p>Choose at least two homes with sufficient verified Trust Scores to receive a recommendation.</p>
+            <p>A recommendation requires at least two selected homes with valid, verified Trust Scores.</p>
           {% endif %}
-          <p>Index = Trust Score × 1,000 ÷ monthly rent. A match with your preferred locality applies a 10% multiplier. Deposits are compared separately; homes without enough verified evidence are excluded.</p>
-          <div class="stat"><span>Value index by selected home</span><span></span></div>
-          {% for p in items %}
-            <div class="stat"><span>{{ p.name }}</span><b>{{ p.value_index if p.value_index is not none else 'Insufficient verified evidence' }}</b></div>
-          {% endfor %}
         </section>
       {% else %}
         <p class="panel">Select a home to start comparing rent, deposits and resident evidence.</p>

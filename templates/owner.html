@@ -10,7 +10,7 @@
     {% for p in items %}
       <div class="panel line">
         <div>
-          <small>{{ p.status|title }}{{' · Featured' if p.featured}}{{' · Illustration' if p.demo}}</small>
+          <small>{{ p.status|title }}{{' · Featured' if p.featured}}{{' · Preview' if p.demo}}</small>
           <h3>{{ p.name }}</h3>
           <p>{{ p.locality }}, {{ p.city }} · {{ p.rooms }} rooms available</p>
         </div>

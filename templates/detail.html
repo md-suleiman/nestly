@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from 'ui.html' import score_status with context %}
 {% block title %}
   {{ p.name }}{% endblock %}
 {% block content %}
@@ -6,7 +7,7 @@
     <a class="back" href="/explore">Explore PGs / {{ p.locality }}</a>
     <div class="line sectiontitle">
       <div>
-        <div class="eyebrow green">{{'ILLUSTRATED LISTING' if p.demo else 'VERIFIED LISTING'}}</div>
+        <div class="eyebrow green">{% if p.demo %}<span class="preview-badge">Preview</span>{% else %}APPROVED LISTING{% endif %}</div>
         <h1>{{ p.name }}</h1>
         <p>{{ icon('pin', 16) }} {{ p.address }}, {{ p.locality }}, {{ p.city }}</p>
       </div>
@@ -20,7 +21,7 @@
         {% if p.cover %}
           <img class="cover"
                src="{{ p.cover }}"
-               alt="Interior photograph for {{ p.name }}">
+               alt="{{ 'Preview photo' if p.demo else 'Accommodation photo' }} for {{ p.name }}">
         {% endif %}
         <div class="panel">
           <h2>About this home</h2><p>{{p.sharing}} sharing · {{p.gender}} accommodation</p>
@@ -51,21 +52,27 @@
             Owner-listed deposit <b>₹{{ '{:,}'.format(p.deposit) }}</b>
           </p>
           <p>{{ p.rooms }} {{'room' if p.rooms==1 else 'rooms'}} available</p>
-          {% if p.demo %}<p class="muted">This illustrative example is not an accommodation offer. It has no verified resident evidence, and owner enquiries are unavailable.</p>{% else %}<a class="button" href="mailto:{{p.contact}}">{{icon('mail',16)}} Contact owner</a><small class="block">{{p.contact}}</small>{% endif %}
+          {% if p.demo %}<small class="block">Owner contact unavailable for preview listings.</small>{% else %}<a class="button" href="mailto:{{p.contact}}">{{icon('mail',16)}} Contact owner</a><small class="block">{{p.contact}}</small>{% endif %}
         </div>
         <div class="panel trustbox" id="trust-score">
-          <h3>{{ icon("shield") }} Nestly Trust Score</h3><strong class="score">{{ p.score if p.score is not none else '—' }}</strong> / 100{% if p.score is none %}
-          <p>Not enough verified data</p>
-{% endif %}
-{% for k,v in p.parts.items() %}
-  <div class="line">
-    <small>{{ k }}</small><b>{{ v if v is not none else '—' }}</b>
-  </div>
-  <progress value="{{ v or 0 }}" max="100"></progress>
-{% endfor %}
-<p>Each category contributes 20% of the final score.</p><details><summary>Evidence behind this score</summary>
-<p>{{p.reviews|length}} approved reviews. Latest review: {{p.last_review or "none recorded"}}. Latest resident photograph: {{p.last_photo or "none recorded"}}.</p>
-<p>Food {{p.food_score or "—"}}/5 · Safety {{p.safety_score or "—"}}/5. Deposit transparency counts matching, undisputed reports without a delayed or denied refund.</p></details><a href="/trust">Full scoring method</a>
+          <h3>{{ icon("shield") }} Nestly Trust Score</h3>
+          {% if p.score is not none %}
+            <strong class="score">{{ p.score }}</strong> / 100
+            {% for k,v in p.parts.items() %}
+              {% if v is not none %}
+                <div class="line"><small>{{ k }}</small><b>{{ v }}</b></div>
+                <progress value="{{ v }}" max="100"></progress>
+              {% endif %}
+            {% endfor %}
+            <p>Each of the five categories contributes 20% of the final score.</p>
+            <details><summary>Evidence behind this score</summary>
+              <p>{{p.reviews|length}} approved resident reviews. Latest review: {{p.last_review or "none recorded"}}. Latest resident photograph: {{p.last_photo or "none recorded"}}.</p>
+              <p>Food {{p.food_score if p.food_score is not none else "Not rated"}}/5 · Safety {{p.safety_score if p.safety_score is not none else "Not rated"}}/5. Deposit transparency counts matching, undisputed reports without a delayed or denied refund.</p>
+            </details>
+          {% else %}
+            <p class="trust-status">{{ score_status(p) }}</p>
+          {% endif %}
+          <a href="/trust">Full scoring method</a>
 </div>
 </aside>
 </div>
@@ -77,7 +84,7 @@
   {% else %}
     <p class="tag">Recorded-data summary</p>
     {% if p.reviews %}
-      <p>{{ p.reviews|length }} approved resident reviews average {{ '%.1f'|format(p.stats.overall) }}/5 overall. Food averages {{ p.food_score }}/5 and safety averages {{ p.safety_score }}/5. {{ p.reviews|selectattr("dispute")|list|length }} report a deposit dispute. {{ p.reviews|selectattr('refund', 'equalto', 'Delayed')|list|length }} report a delayed refund.</p>
+      <p>{{ p.reviews|length }} approved resident reviews average {{ '%.1f'|format(p.stats.overall) }}/5 overall. Food averages {{ p.food_score if p.food_score is not none else "Not rated" }}/5 and safety averages {{ p.safety_score if p.safety_score is not none else "Not rated" }}/5. {{ p.reviews|selectattr("dispute")|list|length }} report a deposit dispute. {{ p.reviews|selectattr('refund', 'equalto', 'Delayed')|list|length }} report a delayed refund.</p>
     {% else %}
       <p>There are no approved reviews yet.</p>
     {% endif %}
@@ -88,7 +95,7 @@
         <h3>{{ heading }}</h3>
         {% for k in keys %}
           <div class="stat">
-            <span>{{ k|replace('_', ' ')|title }}</span><b>{{ p.stats[k] or '—' }} / 5</b>
+            <span>{{ k|replace('_', ' ')|title }}</span><b>{{ p.stats[k] if p.stats[k] is not none else 'Not rated' }} / 5</b>
           </div>
         {% endfor %}
       </section>
@@ -113,17 +120,14 @@
 </section>
 <section class="panel">
   <h2>Photo updates</h2>
-  {% if p.demo %}
-    <p>Stock photographs illustrate this fictional home.</p>
-  {% endif %}
   <div class="photogrid">
     {% for ph in p.photos %}
       <figure>
         <img src="{{ ph.path }}"
              loading="lazy"
-             alt="{{ ph.source|title }} photo of {{ p.name }}">
+             alt="{{ 'Preview photo' if p.demo else ph.source|title ~ ' photo' }} of {{ p.name }}">
         <figcaption>
-              {{'Illustrative photograph' if p.demo else ('Verified resident update' if ph.source=='resident' else 'Owner photograph')}}
+              {{'Preview photo' if p.demo else ('Verified resident update' if ph.source=='resident' else 'Owner photograph')}}
           <br>
           {{ ph.created }} · Photo #{{ ph.id }}
         </figcaption>
@@ -215,12 +219,10 @@
       </form>
     </details>
   {% endif %}
-{% elif p.demo %}
-  <p class="notice">Illustrative listings are read-only and do not accept resident evidence, reviews, deposit reports or photo updates.</p>
-{% elif not me %}
+{% elif not me and not p.demo %}
   <a class="button" href="/login">Log in to verify residency</a>
 {% endif %}
-{% if me %}
+{% if me and not p.demo %}
   <details class="panel">
     <summary>Report a photograph or listing information</summary>
     <form method="post" action="/pg/{{ p.id }}/report">

@@ -16,7 +16,7 @@ python -m venv .venv
 
 Open http://127.0.0.1:5128. On Linux/macOS use `.venv/bin/python` in place of the Windows interpreter path. If the dependencies are already installed, `python app.py` is sufficient.
 
-First startup applies schema.sql, creates a local session signing key and seeds the five Bangalore illustrative homes. Subsequent runs reuse the same database. These listings are read-only examples and have no resident evidence or Trust Scores. Images, fonts and CSS are bundled for offline browsing. The server must remain running while you use the application.
+First startup applies schema.sql, creates a local session signing key and seeds five Bangalore Preview listings. Subsequent runs reuse the same database. These fictional properties and photos are not accommodation offers; Preview listings are read-only, have no resident evidence or Trust Scores, and are visibly marked Preview. Images, fonts and CSS are bundled for offline browsing. The server must remain running while you use the application.
 
 ## Demo logins
 | Role | Email | Password |
@@ -25,22 +25,22 @@ First startup applies schema.sql, creates a local session signing key and seeds 
 | PG owner | owner@nestly.example | Local preview key |
 | Admin | admin@nestly.example | Local preview key |
 
-The password for these local demo accounts is generated on first startup and stored in the ignored `instance/preview.key` file. In PowerShell, read it with `Get-Content .\instance\preview.key`; if `NESTLY_DATA_DIR` is set, read `preview.key` from that directory instead. Do not copy this key into source control. The five sample homes and their contact details are illustrative, not accommodation offers. They accept no residency evidence, reviews, deposit reports or resident photos and never receive a Trust Score. Contact owner is unavailable for these examples. Demo accounts use the reserved `.example` domain; the production catalogue owner is a disabled system account, not a login.
+The password for these local demo accounts is generated on first startup and stored in the ignored `instance/preview.key` file. In PowerShell, read it with `Get-Content .\instance\preview.key`; if `NESTLY_DATA_DIR` is set, read `preview.key` from that directory instead. Do not copy this key into source control. The five fictional Preview homes and their photos are not real accommodation offers. They accept no residency evidence, reviews, deposit reports or resident photos and never receive a Trust Score. Owner contact is unavailable. Demo accounts use the reserved `.example` domain; the production catalogue owner is a disabled system account, not a login.
 
 ## Try the complete workflow
 1. Explore a locality, use a distance origin or grant location permission. Compare two homes.
 2. Register an owner. Add a PG, contact email, room count and photograph. Open the admin account in a separate browser profile and verify the listing.
-3. Register a fresh student. On an owner-created PG’s detail page, submit residency evidence. The illustrative catalogue homes are read-only and do not accept resident submissions.
+3. Register a fresh student. On an owner-created PG’s detail page, submit residency evidence. The Preview catalogue homes are read-only and do not accept resident submissions.
 4. As admin, inspect private evidence and approve residency. As the student, refresh the detail page, submit ratings and a deposit report, and upload a recent photograph.
 5. Approve the review as admin. Repeat with a second verified student to meet the Trust Score threshold. Report a photo or listing error and resolve it in the admin dashboard.
 6. Toggle featured status and confirm the calculated score is unchanged. Owner edits return the listing to the verification queue.
 
 ## Trust and verification
-The five categories each contribute 20% of the final score. Food and safety average their four numeric subratings. Deposit transparency measures the percentage of verified deposit reports matching the listed amount without a dispute, delay or denial. Two distinct approved resident reviews earn full review-coverage points. A verified resident photo uploaded in the last 30 days earns full recency points. The score appears only after two distinct active, approved residents have complete published reviews.
+The five categories each contribute 20% of the final score. Food and safety average their four numeric subratings. Deposit transparency measures the percentage of verified deposit reports matching the listed amount without a dispute, delay or denial. Two distinct approved resident reviews earn full review-coverage points. A verified resident photo uploaded in the last 30 days earns full recency points. The score appears only after two distinct active, approved residents have complete published reviews. Homes without published scores are labelled “Not rated yet” or “Awaiting verified resident feedback”; Preview homes show “Preview · no resident score”.
 
-Visit /trust for the user-facing explanation. Removing residency approval, moderating a review, hiding a photo or disabling its author affects the next calculation. Sample update photographs are distinct from the owner gallery. Real upload provenance is assigned by the server. Verification is a human decision based on the submitted evidence. The upload date records submission time.
+Visit /trust for the user-facing explanation. Removing residency approval, moderating a review, hiding a photo or disabling its author affects the next calculation. Preview photographs are distinct from resident updates and owner galleries. Real upload provenance is assigned by the server. Verification is a human decision based on the submitted evidence. The upload date records submission time.
 
-Comparison shows current listing facts side by side, including room availability and approved review counts. Its Value for Money index is Trust Score × 1,000 ÷ monthly rent; a matching preferred locality adds a 10% multiplier. Recommendations require at least two selected homes with sufficient verified Trust Score evidence.
+Comparison shows current listing facts side by side, including room availability and approved review counts. Value for Money balances verified resident trust against monthly rent and can slightly favour the selected locality. Recommendations require at least two selected homes with valid verified Trust Scores and a unique leader; Preview listings are never eligible.
 
 ## Architecture and persistence
 - app.py contains HTTP routes, validation, authentication, role and ownership checks, moderation and image processing.
@@ -83,4 +83,4 @@ The suite uses an isolated temporary database and image directory. For browser c
 The optional mobile workflow check runs its own temporary server and database. Install the test dependency with `python -m pip install playwright`, then run `python browser_workflow.py` with Chrome installed. It exercises listing creation, admin verification, student registration, residency evidence, review approval, photo reporting and manual location fallback through the rendered forms.
 
 ## Source and deployment status
-The public repository is [md-suleiman/nestly](https://github.com/md-suleiman/nestly). The production catalogue includes five read-only illustrative Bangalore listings; genuine owner listings and resident evidence remain separate. The latest dated HANDOFF.md entry records release verification and any remaining production limitations.
+The public repository is [md-suleiman/nestly](https://github.com/md-suleiman/nestly). The production catalogue includes five read-only fictional Bangalore Preview listings; genuine owner listings and resident evidence remain separate. The latest Current release status in HANDOFF.md records the production revision, verification and remaining limitations.
