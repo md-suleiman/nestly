@@ -44,7 +44,7 @@
       <p class="notice sample-notice">Illustrative listings are examples, not accommodation offers. They contain no verified resident evidence.</p>
     {% endif %}
     <div id="recommended" class="grid">
-      {% for p in items[:4] %}
+      {% for p in items[:5] %}
         {{ card(p) }}{% else %}
         <p>No verified listings yet.</p>
       {% endfor %}

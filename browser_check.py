@@ -42,6 +42,19 @@ with sync_playwright() as pw:
             assert page.locator("img").evaluate_all(
                 "(els)=>els.every(e=>!e.complete||e.naturalWidth>0)"
             ), (width, route, "broken image")
+            if route == "/":
+                for name in (
+                    "Aster House",
+                    "The Maple Residence",
+                    "Olive Grove PG",
+                    "Campus Corner",
+                    "Cedar House",
+                ):
+                    assert page.get_by_role("heading", name=name, exact=True).is_visible(), (
+                        width,
+                        "missing homepage listing",
+                        name,
+                    )
         page.goto(root + "/compare")
         with page.expect_navigation():
             page.locator("select[name=pg]").select_option("1")
