@@ -4,7 +4,7 @@
 
 ## Current release status — deployed and verified (2026-12-04)
 - UX release commit `7f19df12f48cfd8ab9a179014fd865868baa2656` is pushed to GitHub `main`.
-- Vercel deployment `dpl_AMjizVmFXwj9SaKTxGPZPgwfwzhD` reached **Ready** and serves `https://nestlypg.vercel.app`.
+- The existing Vercel project automatically deployed the UX release and reached **Ready**. A documentation-only follow-up was also deployed successfully; `https://nestlypg.vercel.app` is assigned to the current Ready production deployment.
 - Live public routes `/`, `/explore`, `/trust`, `/compare`, and `/login` returned HTTP 200. Production Chromium checks confirmed centered login layout at 320, 360, 390, 768, 1024, 1440 and 1920 pixels, no horizontal overflow, working images, and no page or console errors on the inspected routes.
 - The production homepage and a read-only comparison of two Preview homes showed consistent Preview labels, unavailable Trust Scores, no empty category bars, and no false Value for Money recommendation.
 - Local verification passed: 12 unit/integration tests, `browser_check.py`, `browser_workflow.py`, and `build.py`. Authenticated owner/admin/student workflows were tested locally; no production user or resident data was created for this UI release.
