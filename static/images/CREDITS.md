@@ -24,3 +24,20 @@ These stock photographs illustrate sample photo-update records. Real resident up
 - `update3.jpg` — cottonbro studio, [A Room in a Hostel](https://www.pexels.com/photo/a-room-in-a-hostel-5137980/).
 - `update4.jpg` — Gustavo Galeano Maz, [Empty Room with Table and Windows](https://www.pexels.com/photo/empty-room-with-table-and-windows-14460470/).
 - `update5.jpg` — Tinny HU, [Dining area at night](https://www.pexels.com/photo/17727277/).
+
+## Catalogue interiors and buildings
+
+Selected from the existing downloaded Pexels collection. Photographs illustrate the catalogue and are resized for delivery. Source pages credit the respective photographers.
+
+- [31944373.jpg](https://www.pexels.com/photo/31944373/)
+- [31976026.jpg](https://www.pexels.com/photo/31976026/)
+- [30096344.jpg](https://www.pexels.com/photo/30096344/)
+- [34316837.jpg](https://www.pexels.com/photo/34316837/)
+- [35545651.jpg](https://www.pexels.com/photo/35545651/)
+- [5373256.jpg](https://www.pexels.com/photo/5373256/)
+- [6549865.jpg](https://www.pexels.com/photo/6549865/)
+- [5147364.jpg](https://www.pexels.com/photo/5147364/)
+- [20200756.jpg](https://www.pexels.com/photo/20200756/)
+- [5147366.jpg](https://www.pexels.com/photo/5147366/)
+- [34968154.jpg](https://www.pexels.com/photo/34968154/)
+- [13120918.jpg](https://www.pexels.com/photo/13120918/)

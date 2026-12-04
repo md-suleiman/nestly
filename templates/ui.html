@@ -16,7 +16,7 @@
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
 {% endmacro %}
 {% macro score_status(p) -%}
-  {%- if p.demo -%}Preview · no resident score
+  {%- if p.demo -%}Trust score unavailable
   {%- elif p.reviews -%}Awaiting verified resident feedback
   {%- else -%}Not rated yet
   {%- endif -%}
@@ -39,14 +39,14 @@
                              href="/pg/{{ p.id }}"
                              aria-label="View {{ p.name }}">
     {% if p.cover %}
-      <img src="{{ p.cover }}" alt="{{ 'Preview photo' if p.demo else 'Accommodation photo' }} at {{ p.name }}">
+      <img src="{{ p.cover }}" alt="{{ 'Listing photograph' if p.demo else 'Accommodation photo' }} at {{ p.name }}">
     {% else %}
       <span>Photo unavailable</span>
     {% endif %}
     {% if p.featured %}
       <b class="feature">{{ icon('spark', 13) }} Featured</b>
     {% endif %}
-    {% if p.demo %}<span class="preview-badge card-preview-badge">Preview</span>{% endif %}
+    {% if p.demo %}<span class="preview-badge card-preview-badge">Concept home</span>{% endif %}
     </a>
     <div class="cardbody">
       <div class="line">
@@ -63,7 +63,7 @@
       <div class="metrics">
         <span>{{ icon('food', 15) }} Food <b>{{ p.display_food_score if p.display_food_score is not none else 'Not rated' }}</b></span><span>{{ icon('shield', 15) }} Safety <b>{{ p.display_safety_score if p.display_safety_score is not none else 'Not rated' }}</b></span>
       </div>
-      {% if p.demo %}<small class="sample-label">Sample feedback · {{ p.sample_count }} reviews</small>{% endif %}
+      {% if p.demo %}<small class="sample-label">Illustrative feedback · {{ p.sample_count }} reviews</small>{% endif %}
       <div class="cardfoot">
         <div>
           <b class="price">₹{{ '{:,}'.format(p.rent) }}</b><small> / month</small><small class="block">Deposit ₹{{ '{:,}'.format(p.deposit) }}</small>
@@ -83,7 +83,7 @@
     <form method="post" action="/profile">
       {{ token() }}<label>Display name<input name="name" value="{{ me.name }}" required maxlength="80">
       </label>
-      <p>{{ me.email }} · {{ me.role|title }}</p>
+      <p>{{ me.email.split('@')[0] if practice_account else me.email }} · {{ me.role|title }}</p>
       <button>Save profile</button>
     </form>
   </details>

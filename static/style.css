@@ -990,3 +990,10 @@ img {
 .metrics {display:flex;flex-wrap:wrap;gap:1rem}
 .metrics span {display:grid;gap:.25rem}
 .metrics b {font-size:1.35rem;color:var(--green)}
+
+.state{display:inline-flex;align-items:center;border-radius:1rem;background:#e9efed;padding:.24rem .7rem;font-size:.82rem;font-weight:650}
+.state[data-state=pending]{background:#fff1d7;color:#75480c}.state[data-state=approved]{background:#e0f3e9;color:#18533d}.state[data-state=rejected]{background:#fbe8e5;color:#8a3327}
+.profile-grid .entry,.owner-feedback .entry{border-left:3px solid #c5dbce;padding:.75rem 1rem;margin:.7rem 0;background:#f7faf8;border-radius:.4rem}
+.owner-analytics>span{padding:.8rem 1rem;border:1px solid #d6e4db;border-radius:.7rem;flex:1;min-width:90px}
+.owner-feedback{margin:1rem 0}.profile-grid h2 .icon,.owner-feedback h3 .icon{vertical-align:middle;margin-right:.3rem;color:#287157}
+@media(max-width:850px){.owner-listing-head{flex-wrap:wrap}.owner-listing .actions{flex-wrap:wrap}.profile-grid{grid-template-columns:minmax(0,1fr)}}

@@ -212,7 +212,7 @@ def visible():
 def genuine_pg(pid):
     p = public_pg(pid)
     if p["demo"] or shared_account(g.user):
-        abort(403, "Preview listings are read-only.")
+        abort(403, "This listing does not accept resident submissions.")
     return p
 
 
@@ -323,7 +323,8 @@ def explore():
 
 @app.route("/pg/<int:pid>")
 def detail(pid):
-    p = details(g.db, public_pg(pid))
+    owned = one("select * from pgs where id=? and owner=? and status='workspace' and demo=1",pid,g.user["id"]) if shared_account(g.user) and g.user["role"]=="owner" else None
+    p = details(g.db, owned or public_pg(pid))
     if not p["demo"] and not shared_account(g.user) and (not g.user or g.user["id"]!=p["owner"]):
         track_event(pid,"view")
     verification = (
@@ -581,7 +582,7 @@ def dashboard():
         ) if shared_account(g.user) else [],
         own_reviews=rows("select r.body,r.status,r.overall,r.created,p.name from reviews r join pgs p on p.id=r.pg where r.student=? and r.status<>'illustrative' order by r.id desc",uid),
         activity=rows(
-            "select p.name,p.id,v.status,r.status reviewstatus from verifications v join pgs p on p.id=v.pg left join reviews r on r.pg=v.pg and r.student=v.student where v.student=? and v.status<>'illustrative'",
+            "select p.name,p.id,v.status,v.submitted_at,r.status reviewstatus from verifications v join pgs p on p.id=v.pg left join reviews r on r.pg=v.pg and r.student=v.student where v.student=? and v.status<>'illustrative'",
             uid,
         ),
     )
@@ -753,7 +754,7 @@ def edit(pid=None):
                 caption or "Owner accommodation photograph",
                 int(is_cover),
             )
-        return done("dashboard", "Practice listing saved." if data["demo"] else "Listing submitted for admin verification.")
+        return done("dashboard", "Listing saved." if data["demo"] else "Listing submitted for admin verification.")
     owner_photos = (
         rows(
             """select * from photos where pg=? and source='owner' and uploader=?
@@ -871,11 +872,11 @@ def verify(pid):
     note = field("note", 800)
     path = save_image("evidence")
     run(
-        """insert into verifications(pg,student,note,evidence) values(?,?,?,?) on conflict(pg,student) do update set note=excluded.note,evidence=excluded.evidence,status='pending'""",
+        """insert into verifications(pg,student,note,evidence,submitted_at) values(?,?,?,?,?) on conflict(pg,student) do update set note=excluded.note,evidence=excluded.evidence,submitted_at=excluded.submitted_at,status='pending'""",
         pid,
         g.user["id"],
         note,
-        path,
+        path, TODAY(),
     )
     return done("detail", "Evidence submitted for private admin review.", pid=pid)
 
@@ -949,7 +950,7 @@ def review(pid):
 def practice_review(pid):
     p = public_pg(pid)
     if not p["demo"] or not shared_account(g.user):
-        abort(403, "The practice review flow is limited to the shared Preview student account.")
+        abort(403, "Feedback is available only for an assigned stay.")
     stay = one(
         """select s.id,s.status,f.id feedback_id from practice_stays s
            left join preview_feedback f on f.practice_stay=s.id
@@ -958,9 +959,9 @@ def practice_review(pid):
         g.user["id"],
     )
     if not stay:
-        abort(403, "An approved practice stay at this Preview PG is required.")
+        abort(403, "You need a stay at this home to submit feedback.")
     if stay["status"] != "current":
-        abort(403, "Practice reviews can only be submitted during a current stay.")
+        abort(403, "Feedback can only be submitted during a current stay.")
     body, experience = field("body", 2000), field("experience", 800)
     residency_status = request.form.get("residency_status", "")
     if residency_status not in ("currently", "previously"):
@@ -1033,12 +1034,12 @@ def practice_review(pid):
                values(?,?,?,?)""",
             stay["id"],
             "/practice-media/" + name,
-            caption or "Sample practice resident photo",
+            caption or "Room photograph",
             TODAY(),
         )
     return done(
         "detail",
-        "Practice review saved and labelled as Sample feedback.",
+        "Feedback saved.",
         pid=pid,
     )
 
@@ -1056,7 +1057,7 @@ def practice_photo(pid):
         g.user["id"],
     )
     if not stay:
-        abort(403, "An approved current practice stay is required.")
+        abort(403, "A current stay is required.")
     caption = field("caption", 160)
     name = save_image("media")
     run(
@@ -1067,7 +1068,7 @@ def practice_photo(pid):
         caption,
         TODAY(),
     )
-    return done("detail", "Practice photo update added to the Preview gallery.", pid=pid)
+    return done("detail", "Photograph added to the gallery.", pid=pid)
 
 
 @app.post("/pg/<int:pid>/photo")

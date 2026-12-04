@@ -8,22 +8,22 @@
     <a class="back" href="/explore">Explore PGs / {{ p.locality }}</a>
     <div class="line sectiontitle">
       <div>
-        <div class="eyebrow green">{% if p.demo %}<span class="preview-badge">Preview</span>{% else %}APPROVED LISTING{% endif %}</div>
+        <div class="eyebrow green">{% if p.demo %}<span class="preview-badge">Concept home</span>{% else %}{{p.status|title}} listing{% endif %}</div>
         <h1>{{ p.name }}</h1>
         <p>{{ icon('pin', 16) }} {{ p.address }}, {{ p.locality }}, {{ p.city }}</p>
-        {% if p.demo %}<p class="sample-rating">{{ icon('star',15) }} <b>{{ '%.1f'|format(p.sample_stats.overall) }}/5</b> · {{ p.sample_count }} sample reviews <span class="sample-label">Sample feedback</span></p>{% endif %}
+        {% if p.demo and p.sample_count %}<p class="sample-rating">{{ icon('star',15) }} <b>{{ '%.1f'|format(p.sample_stats.overall) }}/5</b> · {{ p.sample_count }} illustrative ratings</p>{% endif %}
       </div>
       {% if me and me.role=="student" and (not practice_account or p.demo) %}<form method="post" action="/pg/{{p.id}}/save">{{token()}}{% if saved %}<input type="hidden" name="remove" value="1">{% endif %}<button class="outline">{{ 'Remove saved home' if saved else 'Save home' }}</button></form>{% endif %}
-      <form method="post" action="/compare"><input type="hidden" name="action" value="{{'remove' if p.id in comparison else 'add'}}">
+      {% if p.status=="approved" %}<form method="post" action="/compare"><input type="hidden" name="action" value="{{'remove' if p.id in comparison else 'add'}}">
         {{ token() }}<input type="hidden" name="pg" value="{{ p.id }}"><button class="outline">{{ icon('compare', 16) }} {{'Remove from comparison' if p.id in comparison else 'Compare PG'}}</button>
-      </form>
+      </form>{% endif %}
     </div>
     <div class="detailsgrid">
       <div>
         {% if p.cover %}
           <img class="cover"
                src="{{ p.cover }}"
-               alt="{{ 'Preview photo' if p.demo else 'Accommodation photo' }} for {{ p.name }}">
+               alt="{{ 'Listing photograph' if p.demo else 'Accommodation photo' }} for {{ p.name }}">
         {% endif %}
         <div class="panel">
           <h2>About this home</h2><p>{{p.sharing}} sharing · {{p.gender}} accommodation</p>
@@ -44,7 +44,7 @@
             <br>
             {{ p.safety }}
           </p>
-          {% if p.demo %}<p><b>Sample resident ratings</b><br>Food {{ p.sample_food_score }}/5 · Safety {{ p.sample_safety_score }}/5</p>{% endif %}
+          {% if p.demo and p.sample_count %}<p><b>Illustrative ratings</b><br>Food {{ p.sample_food_score }}/5 · Safety {{ p.sample_safety_score }}/5</p>{% endif %}
         </div>
       </div>
       <aside>
@@ -55,7 +55,7 @@
             Owner-listed deposit <b>₹{{ '{:,}'.format(p.deposit) }}</b>
           </p>
           <p>{{ p.rooms }} {{'room' if p.rooms==1 else 'rooms'}} available</p>
-          {% if p.demo %}<small class="block">Owner contact unavailable for preview listings.</small>{% else %}<a class="button" {% if not practice_account %}data-contact="{{p.id}}" data-csrf="{{session.csrf}}"{% endif %} href="mailto:{{p.contact}}">{{icon('mail',16)}} Contact owner</a><small class="block">{{p.contact}}</small>{% endif %}
+          {% if p.demo %}<small class="block">Contact details unavailable.</small>{% else %}<a class="button" {% if not practice_account %}data-contact="{{p.id}}" data-csrf="{{session.csrf}}"{% endif %} href="mailto:{{p.contact}}">{{icon('mail',16)}} Contact owner</a><small class="block">{{p.contact}}</small>{% endif %}
         </div>
         <div class="panel trustbox" id="trust-score">
           <h3>{{ icon("shield") }} Nestly Trust Score</h3>
@@ -80,10 +80,9 @@
 </aside>
 </div>
 <div class="panel">
-  <h2>Resident feedback</h2>
-  {% if p.demo %}
-    <span class="sample-label">Sample feedback</span>
-    <p>{{ p.sample_count }} sample reviews average {{ '%.1f'|format(p.sample_stats.overall) }}/5 overall. Food averages {{ p.sample_food_score }}/5 and safety averages {{ p.sample_safety_score }}/5.</p>
+  <h2>{{ 'Feedback overview' if p.demo else 'Resident feedback' }}</h2>
+  {% if p.demo and p.sample_count %}
+    <p>{{ p.sample_count }} illustrative ratings average {{ '%.1f'|format(p.sample_stats.overall) }}/5 overall. Food averages {{ p.sample_food_score }}/5 and safety averages {{ p.sample_safety_score }}/5.</p>
   {% elif ai_summary %}
     <p class="tag">AI summary of recorded ratings</p>
     <p>{{ ai_summary }}</p>
@@ -109,19 +108,19 @@
   </div>
 </div>
 <section class="panel">
-  <h2>{{ 'Sample reviews' if p.demo else 'Resident reviews &amp; deposit reports' }}</h2>
+  <h2>{{ 'Illustrative feedback' if p.demo else 'Resident reviews &amp; deposit reports' }}</h2>
   {% if p.demo %}
     {% for r in p.sample_reviews %}
       <article class="entry sample-review">
-        <div class="line"><b>{{ r.resident_context }}</b><span class="sample-label">Sample · Preview</span></div>
+        <div class="line"><b>{{ r.resident_context if r.source=="sample" else "Stay feedback" }}</b></div>
         <small>{{ r.created }} · {{ r.overall }}/5 overall · Cleanliness {{ r.cleanliness }}/5 · Management {{ r.management }}/5</small>
         <p>{{ r.body }}</p>
         <p><b>Food</b> · Taste {{ r.taste }}/5 · Hygiene {{ r.hygiene }}/5 · Variety {{ r.variety }}/5 · Meal quality {{ r.meal_quality }}/5</p>
         <p><b>Safety</b> · Security {{ r.security }}/5 · CCTV {{ r.cctv }}/5 · Neighbourhood {{ r.neighborhood }}/5 · Curfew {{ r.curfew }}/5</p>
-        <b>Sample deposit feedback · ₹{{ '{:,}'.format(r.amount) }}</b>
+        <b>Deposit details · ₹{{ '{:,}'.format(r.amount) }}</b>
         <p>{{ r.refund }} · {{ 'Dispute reported' if r.dispute else 'No dispute reported' }}. {{ r.experience }}</p>
       </article>
-    {% else %}<p>No sample feedback yet.</p>{% endfor %}
+    {% else %}<p>No feedback yet.</p>{% endfor %}
   {% else %}
   {% for r in p.reviews %}
     <article class="entry">
@@ -139,27 +138,27 @@
   {% endif %}
 </section>
 <section class="panel">
-  <h2>{{ 'Preview photo gallery' if p.demo else 'Photo updates' }}</h2>
+  <h2>{{ 'Photo gallery' if p.demo else 'Photo updates' }}</h2>
   <div class="photogrid">
-    {% for ph in p.photos %}
+    {% for ph in p.gallery %}
       <figure>
         <img src="{{ ph.path }}"
              loading="lazy"
-             alt="{{ 'Preview photo' if p.demo else ph.source|title ~ ' photo' }} of {{ p.name }}">
+             alt="{{ 'Listing photograph' if p.demo else ph.source|title ~ ' photo' }} of {{ p.name }}">
         <figcaption>
-              {{'Sample listing photograph' if p.demo else ('Verified resident update' if ph.source=='resident' else 'Owner photograph')}}
+              {{'Listing photograph' if p.demo else ('Verified resident update' if ph.source=='resident' else 'Owner photograph')}}
           {% if ph.caption %}<br>{{ ph.caption }}{% endif %}
           <br>
           {{ ph.created }} · Photo #{{ ph.id }}
         </figcaption>
       </figure>
     {% else %}
-      {% if not p.sample_photos %}<p>No photographs yet.</p>{% endif %}
+      {% if not p.sample_photos and not p.cover %}<p>No photographs yet.</p>{% endif %}
     {% endfor %}
     {% for ph in p.sample_photos %}
       <figure>
-        <img src="{{ ph.path }}" loading="lazy" alt="Sample practice photo update for {{ p.name }}">
-        <figcaption><span class="sample-label">Sample practice photo</span><br>{{ ph.caption }}<br>{{ ph.created }}</figcaption>
+        <img src="{{ ph.path }}" loading="lazy" alt="Gallery photograph for {{ p.name }}">
+        <figcaption><span class="sample-label">Photo contribution</span><br>{{ ph.caption }}<br>{{ ph.created }}</figcaption>
       </figure>
     {% endfor %}
   </div>
@@ -167,11 +166,11 @@
 {% if me and me.role=="student" and practice_account and p.demo and practice_stay %}
   {% if practice_stay.status=="current" %}
     <section class="panel" id="practice-review">
-      <h2>Your current Preview stay</h2>
-      <p>Practice residency · Approved for this demonstration · {{ practice_stay.start_date }} to {{ practice_stay.end_date }}</p>
-      {% if practice_stay.feedback_id %}<p class="notice">Your sample review is submitted and appears in this listing's Sample feedback.</p>{% else %}<p>Share your experience to add a clearly labelled sample review.</p>{% endif %}
+      <h2>Your current stay</h2>
+      <p>Stay dates · {{ practice_stay.start_date }} to {{ practice_stay.end_date }}</p>
+      {% if practice_stay.feedback_id %}<p class="notice">Your feedback appears on this listing.</p>{% else %}<p>Add your feedback about this home.</p>{% endif %}
       <details class="panel" id="practice-review-form">
-        <summary>{{ 'Edit your practice review' if practice_stay.feedback_id else 'Rate your stay and write a review' }}</summary>
+        <summary>{{ 'Edit your feedback' if practice_stay.feedback_id else 'Rate your stay and write a review' }}</summary>
         <form method="post" action="/pg/{{ p.id }}/practice-review" enctype="multipart/form-data">
           {{ token() }}
           <label>Overall experience<textarea name="body" required maxlength="2000">{{ practice_stay.body or '' }}</textarea></label>
@@ -189,24 +188,27 @@
           <label class="check"><input type="checkbox" name="dispute" {{ 'checked' if practice_stay.dispute }}>I experienced a deposit dispute</label>
           <label>Deposit and refund experience<textarea name="experience" required maxlength="800">{{ practice_stay.experience or '' }}</textarea></label>
           <label>Optional room/common-area photo<input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
-          <label>Photo caption<input name="caption" maxlength="160" placeholder="Room, dining area, or shared facility"></label>
-          <button>{{ 'Update practice review' if practice_stay.feedback_id else 'Submit sample review' }}</button>
+          <label>Photo caption<input name="caption" maxlength="160"></label>
+          <button>{{ 'Update feedback' if practice_stay.feedback_id else 'Submit feedback' }}</button>
         </form>
       </details>
       <details class="panel" id="practice-photo-form">
-        <summary>Upload a practice photo update</summary>
+        <summary>Add a gallery photograph</summary>
         <form method="post" action="/pg/{{ p.id }}/practice-photo" enctype="multipart/form-data">
           {{ token() }}<label>Room or shared-area photograph<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label>
-          <label>Photo caption<input name="caption" maxlength="160" required placeholder="What does this photo show?"></label>
-          <button>Upload sample photo</button>
+          <label>Photo caption<input name="caption" maxlength="160" required></label>
+          <button>Upload photograph</button>
         </form>
       </details>
     </section>
   {% elif practice_stay.feedback_id %}
-    <p class="notice">Your previous practice stay has a submitted Sample review.</p>
+    <p class="notice">Your feedback for this stay is on file.</p>
   {% endif %}
 {% endif %}
 {% if me and me.role=="student" and not p.demo and not practice_account %}
+  <div id="residency-request" class="entry"><b>{{p.name}} · Residency</b>
+  {% if verification %}<span class="state" data-state="{{verification.status}}">{{verification.status|title}}</span>
+  <small>Submitted {{verification.submitted_at or 'before date tracking began'}}</small>{% endif %}</div>
   {% if verification and verification.status=="approved" %}
     <details class="panel">
       <summary>Share a resident photograph</summary>
@@ -217,7 +219,7 @@
                                                     name="image"
                                                     accept="image/jpeg,image/png,image/webp"
                                                     required>
-      </label><label>Photo caption<input name="caption" maxlength="160" placeholder="Room, dining area, or shared facility"></label>
+      </label><label>Photo caption<input name="caption" maxlength="160"></label>
         <button>Upload photo</button>
       </form>
     </details>
@@ -285,7 +287,7 @@
 {% elif not me and not p.demo and not practice_account %}
   <a class="button" href="/login">Log in to verify residency</a>
 {% endif %}
-{% if me and not p.demo and not practice_account %}
+{% if me and not p.demo and not practice_account and p.status=="approved" %}
   <details class="panel">
     <summary>Report a photograph or listing information</summary>
     <form method="post" action="/pg/{{ p.id }}/report">

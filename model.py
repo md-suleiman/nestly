@@ -59,6 +59,8 @@ def init(db, demo, preview_password=None):
         for field in ("sharing", "gender"):
             if field not in columns:
                 db.execute("alter table pgs add column " + field + " text not null default 'Unspecified'")
+        if "submitted_at" not in {row["name"] for row in db.execute("pragma table_info(verifications)")}:
+            db.execute("alter table verifications add column submitted_at text")
         photo_columns = {row["name"] for row in db.execute("pragma table_info(photos)")}
         for field, declaration in (
             ("caption", "text not null default ''"),
@@ -133,24 +135,6 @@ def init(db, demo, preview_password=None):
 
 
 def seed_sample_listings(db, owner_id):
-    cover_images = {
-        "Aster House": "room3.jpg",
-        "The Maple Residence": "room2.jpg",
-        "Olive Grove PG": "room4.jpg",
-        "Campus Corner": "room5.jpg",
-        "Cedar House": "update3.jpg",
-    }
-    gallery_images = {
-        "Aster House": ("update1.jpg", "Study area"),
-        "The Maple Residence": ("update2.jpg", "Shared common area"),
-        "Olive Grove PG": ("update5.jpg", "Dining area"),
-        "Campus Corner": ("update1.jpg", "Study area"),
-        "Cedar House": ("update2.jpg", "Shared common area"),
-        "Juniper Courtyard": ("update1.jpg", "Sample study-area photograph"),
-        "Brook Lane Studios": ("update2.jpg", "Sample shared-area photograph"),
-        "Metro Study House": ("update5.jpg", "Sample dining-area photograph"),
-        "Fern Terrace": ("update5.jpg", "Sample dining-area photograph"),
-    }
     for i, (name, locality, rent) in enumerate(SAMPLE_LISTINGS, 1):
         coords = COORDS[locality]
         db.execute(
@@ -183,39 +167,6 @@ def seed_sample_listings(db, owner_id):
         ).fetchone()
         if not listing or listing["owner"] != owner_id:
             raise RuntimeError("An illustrative PG is already associated with a different owner.")
-        path = "/static/images/" + cover_images[name]
-        cover = db.execute(
-            """select id from photos where pg=? and source='owner'
-               order by is_cover desc,id limit 1""",
-            (listing["id"],),
-        ).fetchone()
-        if cover:
-            db.execute(
-                "update photos set is_cover=0 where pg=? and source='owner'",
-                (listing["id"],),
-            )
-            db.execute(
-                """update photos set path=?,caption='Shared student accommodation room',
-                   is_cover=1 where id=?""",
-                (path, cover["id"]),
-            )
-        else:
-            db.execute(
-                """insert into photos(pg,uploader,path,source,created,status,caption,is_cover)
-                   values(?,?,?,'owner',?,'published','Shared student accommodation room',1)""",
-                (listing["id"], owner_id, path, TODAY()),
-            )
-        gallery_image, caption = gallery_images[name]
-        gallery_path = "/static/images/" + gallery_image
-        db.execute(
-            """insert into photos(pg,uploader,path,source,created,status,caption,is_cover)
-               select ?,?,?,'owner',?,'published',?,0
-               where not exists(select 1 from photos where pg=? and path=? and source='owner')""",
-            (
-                listing["id"], owner_id, gallery_path, TODAY(), caption,
-                listing["id"], gallery_path,
-            ),
-        )
 
 
 def seed_production_sample_catalogue(db):
@@ -381,6 +332,13 @@ def details(db, row):
         if p["demo"]
         else []
     )
+    used = {p["cover"]}
+    p["gallery"] = []
+    for photo in p["photos"]:
+        if photo["path"] not in used:
+            p["gallery"].append(photo)
+            used.add(photo["path"])
+    p["sample_photos"] = [ph for ph in p["sample_photos"] if ph["path"] not in used]
     p["food_score"] = round(mean(p["stats"][k] for k in FOOD), 1) if rs else None
     p["safety_score"] = round(mean(p["stats"][k] for k in SAFETY), 1) if rs else None
     p["display_food_score"] = p["sample_food_score"] if p["demo"] else p["food_score"]

@@ -322,3 +322,44 @@ def seed(db, catalogue_owner, hosted=False):
                 ),
             )
         db.execute("insert into schema_updates values(7)")
+
+    if not db.execute("select 1 from schema_updates where version=8").fetchone():
+        albums = {
+            "Aster House": ("room3", "update1", "30096344"),
+            "The Maple Residence": ("31944373", "update4", "34968154"),
+            "Olive Grove PG": ("room4", "34316837", "5147366"),
+            "Campus Corner": ("room5", "6549865", "13120918"),
+            "Cedar House": ("room6", "35545651", "20200756"),
+            "Juniper Courtyard": ("room2", "5373256", "update2"),
+            "Brook Lane Studios": ("31976026", "update1", "5147364"),
+            "Metro Study House": ("update3", "34316837", "30096344"),
+            "Fern Terrace": ("room7", "update4", "update5"),
+        }
+        captions = {"update1":"Study desk","update2":"Shared lounge","update4":"Common room","update5":"Dining area",
+                    "30096344":"Covered walkway","34316837":"Study hall","35545651":"Shared study space",
+                    "6549865":"Indoor seating","5373256":"Courtyard seating"}
+        for name, images in albums.items():
+            pg = db.execute("select id from pgs where demo=1 and owner=? and name=? and status='approved'", (catalogue_owner,name)).fetchone()
+            if not pg: raise ValueError("Catalogue gallery has no matching property.")
+            pid = pg["id"]
+            db.execute("delete from photos where pg=? and uploader=? and source='owner' and path like ?",(pid,catalogue_owner,"/static/images/%"))
+            for index,image in enumerate(images):
+                db.execute("""insert into photos(pg,uploader,path,source,created,caption,is_cover)
+                           values(?,?,?,'owner',?,?,?)""",(pid,catalogue_owner,"/static/images/"+image+".jpg",
+                           date.today().isoformat(), "Bedroom" if index==0 else captions.get(image,"Building exterior"),int(index==0)))
+        workspace=db.execute("select id,deposit from pgs where owner=? and status='workspace' and demo=1 order by id limit 1",(users["owner"],)).fetchone()
+        if workspace:
+            for image,caption in (("30096344","Courtyard walkway"),("update4","Common room")):
+                path="/static/images/"+image+".jpg"
+                db.execute("""insert into photos(pg,uploader,path,source,created,caption,is_cover)
+                              select ?,?,?,'owner',?,?,0 where not exists(select 1 from photos where pg=? and path=?)""",
+                           (workspace["id"],users["owner"],path,date.today().isoformat(),caption,workspace["id"],path))
+            db.execute("update pgs set contact=? where id=? and contact=?",("office@courtyard.invalid",workspace["id"],"pgowner"+DOMAIN))
+            db.execute("""insert into preview_feedback(pg,source,body,overall,cleanliness,management,taste,hygiene,variety,
+                        meal_quality,security,cctv,neighborhood,curfew,amount,refund,dispute,experience,resident_context,created)
+                        values(?,'sample',?,4,4,4,4,4,3,4,4,4,4,4,?,'Still resident',0,?,?,?)""",
+                       (workspace["id"],"The desk overlooks the courtyard. More lighting near the wardrobes would help in the evenings.",
+                        workspace["deposit"],"Deposit terms are available at move-in.","Room layout",date.today().isoformat()))
+        db.execute("update practice_photos set caption='Study corner' where caption=?",
+                   ("Sample update: the quiet study corner I used after class.",))
+        db.execute("insert into schema_updates values(8)")

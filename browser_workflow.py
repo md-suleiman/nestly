@@ -75,6 +75,18 @@ with tempfile.TemporaryDirectory() as tmp:
         f.locator("input[type=file]").set_input_files(root / "static/images/room3.jpg")
         f.locator("button").click()
         admin.reload()
+        request_row=admin.locator("#residency .entry").filter(has_text="UI Resident")
+        assert "Pending" in request_row.inner_text() and "UI Home" in request_row.inner_text()
+        request_row.get_by_role("button",name="Reject residency").click()
+        student.goto(base+"/dashboard")
+        assert "Rejected" in student.locator(".state").inner_text()
+        student.get_by_role("link",name="Resubmit evidence").click()
+        student.get_by_text("Resubmit residency evidence",exact=True).click()
+        f=student.locator('form[action$="/verify"]')
+        f.locator("textarea").fill("Updated redacted receipt")
+        f.locator("input[type=file]").set_input_files(root / "static/images/room3.jpg")
+        f.locator("button").click()
+        admin.reload()
         admin.locator("#residency .entry").filter(has_text="UI Resident").get_by_role(
             "button", name="Approve residency"
         ).click()
@@ -111,7 +123,8 @@ with tempfile.TemporaryDirectory() as tmp:
             "button", name="Hide photograph"
         ).click()
         student.reload()
-        assert student.locator(".photogrid figure").count() == 1
+        assert student.locator(".cover").count() == 1
+        assert student.locator(".photogrid figure").count() == 0
 
         practice = new()
         practice.goto(base + "/login")
@@ -133,24 +146,24 @@ with tempfile.TemporaryDirectory() as tmp:
         f.locator("[name=experience]").fill("The deposit terms were explained.")
         f.locator("[name=caption]").fill("Practice room update")
         f.locator("[name=image]").set_input_files(root / "static/images/room3.jpg")
-        f.get_by_role("button", name="Submit sample review").click()
+        f.get_by_role("button", name="Submit feedback").click()
         assert practice.get_by_text(
-            "Your sample review is submitted and appears in this listing's Sample feedback.",
+            "Your feedback appears on this listing.",
             exact=True,
         ).is_visible()
         assert practice.locator(".sample-review").get_by_text(
             "The desk space worked well during a busy project week.", exact=True
         ).count() == 1
-        assert practice.get_by_text("Sample practice photo", exact=True).count() == 1
-        assert "Your sample review has been submitted." in practice.goto(
+        assert practice.get_by_text("Photo contribution", exact=True).count() == 1
+        assert "Your feedback has been submitted." in practice.goto(
             base + "/dashboard"
         ).text()
         practice.goto(practice_detail)
-        practice.get_by_text("Upload a practice photo update", exact=True).click()
+        practice.get_by_text("Add a gallery photograph", exact=True).click()
         f = practice.locator('form[action$="/practice-photo"]')
         f.locator("[name=image]").set_input_files(root / "static/images/update2.jpg")
         f.locator("[name=caption]").fill("Practice common-area update")
-        f.get_by_role("button", name="Upload sample photo").click()
+        f.get_by_role("button", name="Upload photograph").click()
         assert "Practice common-area update" in practice.locator(
             ".photogrid"
         ).inner_text()
@@ -159,6 +172,13 @@ with tempfile.TemporaryDirectory() as tmp:
         practice_owner.goto(base + "/login")
         fill(practice_owner, {"email": "pgowner", "password": "pgowner"})
         practice_owner.get_by_role("button", name="Log in", exact=True).click()
+        workspace=practice_owner.locator(".owner-listing").first
+        feedback=workspace.locator(".owner-feedback .entry p").first.inner_text()
+        workspace.locator("h3 a").first.click()
+        assert practice_owner.get_by_text(feedback,exact=True).is_visible()
+        assert practice_owner.locator(".photogrid img").count()>=2
+        assert practice_owner.locator(".cover").get_attribute("src") not in practice_owner.locator(".photogrid img").evaluate_all("(imgs)=>imgs.map(i=>i.getAttribute('src'))")
+        practice_owner.goto(base+"/dashboard")
         practice_owner.get_by_role("link", name="Manage photographs").first.click()
         gallery = practice_owner.locator(".owner-gallery")
         existing = gallery.locator("figure").count()

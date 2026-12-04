@@ -1,5 +1,12 @@
 # Nestly handoff
 
+## December 5 • Catalogue galleries and residency requests
+
+Migration 8 installs curated stock galleries on the nine catalogue homes and adds separate illustrative feedback to the original private owner listing. Each listing has one cover and two additional gallery images; uploaded contributions remain separate. Shared owner access to a workspace detail page is owner-scoped. Genuine verification requests record the submission date on each submission, including resubmission. Older requests without a recorded date retain that distinction. Evidence downloads require administrator access.
+
+Run the unit, browser workflow, responsive and build commands in README before release. Check all nine albums on the production alias and verify the deployment commit. Never import illustrative feedback into resident reviews.
+
+
 ## Latest release — Preview reviews and practice residency
 
 - Added nine listing-specific Preview feedback sets (27 seeded sample reviews) and isolated practice feedback/photo records. The seeded student has one completed and one current stay; the current stay begins without a review. All sample feedback is labelled and excluded from genuine review tables, resident counts, owner analytics and Trust Scores.

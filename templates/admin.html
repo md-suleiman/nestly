@@ -43,7 +43,7 @@
       {% for v in verifies %}
         <div class="entry">
           <b>{{ v.username }} · {{ v.pgname }}</b>
-          <p>{{ v.note }} · {{ v.status }}</p>
+          <p>{{ v.note }}</p><small>Submitted {{v.submitted_at or "before date tracking began"}}</small> <span class="state" data-state="{{v.status}}">{{v.status|title}}</span>
           {% if v.evidence %}
             <a href="/evidence/{{ v.id }}" target="_blank" rel="noopener">Open private evidence</a>
           {% endif %}

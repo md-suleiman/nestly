@@ -7,14 +7,14 @@
     <div class="actions">
       <a class="button" href="/explore">Explore PGs</a><a class="outline" href="/compare">Compare homes</a>
     </div>
-    <h2>Saved homes</h2><div class="grid">{% for p in saved %}{{card(p)}}{% else %}<p>Save a home from its listing to keep it here.</p>{% endfor %}</div>
+    <h2>{{icon("home",20)}} Saved homes</h2><div class="grid">{% for p in saved %}{{card(p)}}{% else %}<p>Save a home from its listing to keep it here.</p>{% endfor %}</div>
     <div class="profile-grid">
     <section class="panel"><h2>Previous stays</h2>
       {% for stay in practice_stays if stay.status=="completed" %}
         <article class="entry">
-          <div class="line"><b><a href="/pg/{{stay.pg}}">{{stay.name}}</a></b><span class="sample-label">Practice stay</span></div>
+          <div class="line"><b><a href="/pg/{{stay.pg}}">{{stay.name}}</a></b><span class="sample-label">Completed</span></div>
           <small>{{stay.locality}}, {{stay.city}} · {{stay.start_date}} – {{stay.end_date}}</small>
-          {% if stay.feedback_id %}<p>{{stay.body}}</p><small>Sample review · {{stay.overall}}/5 · {{stay.feedback_created}}</small>{% else %}<p>No review was submitted for this stay.</p>{% endif %}
+          {% if stay.feedback_id %}<small>Feedback recorded · {{stay.overall}}/5 · {{stay.feedback_created}}</small>{% else %}<p>No review was submitted for this stay.</p>{% endif %}
         </article>
       {% else %}
         <p>Your completed stays will appear here after residency is approved.</p>
@@ -23,39 +23,40 @@
     <section class="panel"><h2>Current stay</h2>
       {% for stay in practice_stays if stay.status=="current" %}
         <article class="entry">
-          <div class="line"><b><a href="/pg/{{stay.pg}}">{{stay.name}}</a></b><span class="sample-label">Practice residency · Approved</span></div>
+          <div class="line"><b><a href="/pg/{{stay.pg}}">{{stay.name}}</a></b><span class="sample-label">Current stay</span></div>
           <small>{{stay.locality}}, {{stay.city}} · {{stay.start_date}} – {{stay.end_date}}</small>
-          {% if stay.feedback_id %}<p>Your sample review has been submitted.</p><a class="outline" href="/pg/{{stay.pg}}#practice-review">Edit review or add a photo</a>{% else %}<p>Share your experience and a photo when you are ready.</p><a class="button" href="/pg/{{stay.pg}}#practice-review-form">Rate your stay</a> <a class="outline" href="/pg/{{stay.pg}}#practice-photo-form">Upload a photo</a>{% endif %}
+          {% if stay.feedback_id %}<p>Your feedback has been submitted.</p><a class="outline" href="/pg/{{stay.pg}}#practice-review">Edit review or add a photo</a>{% else %}<p>Share your experience and a photo when you are ready.</p><a class="button" href="/pg/{{stay.pg}}#practice-review-form">Rate your stay</a> <a class="outline" href="/pg/{{stay.pg}}#practice-photo-form">Upload a photo</a>{% endif %}
         </article>
       {% else %}
-        <p>For a genuine listing, request residency verification from its details page before writing a resident review.</p>
+        {% for v in activity if v.status=='approved' %}<div class="entry"><a href="/pg/{{v.id}}">{{v.name}}</a> <span class="state" data-state="approved">Residency approved</span></div>{% else %}<p>Open your listing to request residency verification.</p>{% endfor %}
       {% endfor %}
     </section>
     </div>
     <div class="profile-grid">
-    <section class="panel"><h2>Review history</h2>
+    <section class="panel"><h2>{{icon("star",20)}} Review history</h2>
       {% for stay in practice_stays if stay.feedback_id %}
-        <article class="entry"><b><a href="/pg/{{stay.pg}}">{{stay.name}}</a></b><p>{{stay.body}}</p><small>Sample · {{stay.overall}}/5 · {{stay.feedback_created}}</small></article>
+        <article class="entry"><b><a href="/pg/{{stay.pg}}">{{stay.name}}</a></b><small>Feedback recorded · {{stay.overall}}/5 · {{stay.feedback_created}}</small></article>
       {% endfor %}
-      {% for r in practice_reviews %}<article class="entry"><b>{{r.name}}</b><p>{{r.body}}</p><small>Preview · {{r.stars}}/5 · {{r.created}}</small></article>{% endfor %}
+      {% for r in practice_reviews %}<article class="entry"><b>{{r.name}}</b><p>{{r.body}}</p><small>Stay notes · {{r.stars}}/5 · {{r.created}}</small></article>{% endfor %}
       {% for r in own_reviews %}<article class="entry"><b>{{r.name}}</b><p>{{r.body}}</p><small>{{r.overall}}/5 · {{r.status}} · {{r.created}}</small></article>{% else %}{% if not practice_reviews and not practice_stays|selectattr("feedback_id")|list %}<p>You haven’t submitted a review.</p>{% endif %}{% endfor %}
     </section>
     <section class="panel">
-      <h2>Your residency requests</h2>
+      <h2>{{icon("shield",20)}} Your residency requests</h2>
       {% for v in activity %}
         <div class="entry">
-          <b>{{ v.name }}</b>
-          <p>Residency {{ v.status }}</p>
+          <a href="/pg/{{v.id}}#residency-request"><b>{{v.name}}</b></a>
+          <span class="state" data-state="{{v.status}}">{{v.status|title}}</span><small class="block">Submitted {{v.submitted_at or 'before date tracking began'}}</small>
+          {% if v.status=='rejected' %}<a href="/pg/{{v.id}}#residency-request">Resubmit evidence</a>{% endif %}
         </div>
       {% else %}
-        <p>Open a PG you live at and request residency verification to share a review.</p>
+        <p>No requests yet. On your home’s listing, choose <b>Verify your residency</b> and upload a redacted document.</p><a href="/explore" class="outline">Find your PG</a>
       {% endfor %}
     </section>
     </div>
-    <h2>Recommended by Trust Score</h2>
+    {% if items %}<h2>Recommended by Trust Score</h2>
     <div class="grid">
       {% for p in items %}
         {{ card(p) }}{% endfor %}
-    </div>
+    </div>{% endif %}
   </div>
 {% endblock %}

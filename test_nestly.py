@@ -119,8 +119,8 @@ class Workflows(unittest.TestCase):
         self.assertEqual(explore_html.count('class="preview-badge card-preview-badge"'), 9)
         for html in (home_html, explore_html):
             self.assertNotIn("Illustrative listings are examples", html)
-        self.assertIn('<span class="preview-badge">Preview</span>', preview_detail)
-        self.assertIn("Preview · no resident score", preview_detail)
+        self.assertIn('<span class="preview-badge">Concept home</span>', preview_detail)
+        self.assertIn("Trust score unavailable", preview_detail)
         self.assertNotIn("ILLUSTRATED LISTING", preview_detail)
         self.assertNotIn("Illustrative photograph", preview_detail)
         self.assertNotIn("<progress", preview_detail)
@@ -137,12 +137,18 @@ class Workflows(unittest.TestCase):
             self.assertGreaterEqual(home["sample_count"], 3)
             self.assertTrue(home["cover"])
             covers.add(home["cover"])
+            gallery=[ph["path"] for ph in home["gallery"]+home["sample_photos"]]
+            self.assertIn(len(gallery),(2,3))
+            self.assertNotIn(home["cover"],gallery)
+            self.assertEqual(len(gallery),len(set(gallery)))
+            for image in [home["cover"],*gallery]:
+                with Image.open(Path(__file__).parent/image.lstrip("/")) as loaded: loaded.verify()
             for feedback in home["sample_reviews"]:
                 self.assertEqual(feedback["pg"], home["id"])
                 self.assertIn(feedback["source"], ("sample", "practice"))
             feedback_count += home["sample_count"]
             detail_html = c.get(f"/pg/{home['id']}").text
-            self.assertIn("Sample reviews", detail_html)
+            self.assertIn("Illustrative feedback", detail_html)
             self.assertNotIn("Verified resident", detail_html)
         self.assertEqual(len(covers), 9)
         self.assertEqual(feedback_count, 28)
@@ -324,7 +330,7 @@ class Workflows(unittest.TestCase):
             password="local-test-password",
         )
         preview_html = self.client.get("/pg/1").text
-        self.assertIn("Preview · no resident score", preview_html)
+        self.assertIn("Trust score unavailable", preview_html)
         self.assertNotIn('action="/pg/1/verify"', preview_html)
         self.assertNotIn('action="/pg/1/review"', preview_html)
         self.assertNotIn('action="/pg/1/photo"', preview_html)
@@ -401,6 +407,7 @@ class Workflows(unittest.TestCase):
         )
         self.post(stu, "/pg/" + str(TEST_PG_ID) + "/verify", note="Redacted receipt", image=picture())
         vid = self.db.execute("select max(id) from verifications").fetchone()[0]
+        self.assertIn("Submitted "+__import__("datetime").date.today().isoformat(),stu.get("/dashboard").text)
         self.assertEqual(stu.get("/evidence/" + str(vid)).status_code, 403)
         with adm.get("/evidence/" + str(vid)) as res:
             self.assertEqual(res.mimetype, "image/jpeg")
@@ -521,10 +528,10 @@ class Workflows(unittest.TestCase):
         )
         page = student.get(f"/pg/{current['pg']}").text
         self.assertIn("The kitchenette was useful", page)
-        self.assertIn("Sample practice photo", page)
-        self.assertIn("Sample feedback", page)
+        self.assertIn("Photo contribution", page)
+        self.assertIn("Illustrative feedback", page)
         self.assertNotIn("Verified resident", page)
-        self.assertIn("Your sample review has been submitted", student.get("/dashboard").text)
+        self.assertIn("Your feedback has been submitted", student.get("/dashboard").text)
         self.assertIsNone(
             details(
                 self.db,

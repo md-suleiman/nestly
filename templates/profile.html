@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}{{ 'Edit profile' if request.args.get('edit') == '1' else 'My profile' }}{% endblock %}{% block content %}
 <div class="wrap page"><div class="eyebrow green">ACCOUNT</div><h1>{{ 'Edit profile' if request.args.get('edit') == '1' else 'My profile' }}</h1>
-<div class="profile-grid"><section class="panel"><h2>{{ me.name }}</h2><p>{{ me.email }}</p><span class="chip">{{ me.role|title }}</span></section>
+<div class="profile-grid"><section class="panel"><h2>{{ me.name }}</h2><p>{{ me.email.split("@")[0] if practice_account else me.email }}</p><span class="chip">{{ me.role|title }}</span></section>
 {% if request.args.get('edit') == '1' %}<form id="edit-profile" class="panel" method="post">{{ token() }}<label>Display name<input required maxlength="80" name="name" value="{{ me.name }}" autofocus></label><button>Save changes</button></form>{% else %}<p><a class="outline" href="/profile?edit=1">Edit profile</a></p>{% endif %}</div>
 {% if request.args.get('edit')=='1' and not me.demo and me.role in ('student','owner') %}
 <details class="panel" {{'open' if password_error}}><summary>Change password</summary>

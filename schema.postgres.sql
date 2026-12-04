@@ -35,3 +35,5 @@ CREATE INDEX IF NOT EXISTS practice_stays_student ON practice_stays(student,stat
 CREATE INDEX IF NOT EXISTS practice_photos_stay ON practice_photos(stay);
 CREATE UNIQUE INDEX IF NOT EXISTS owner_cover_per_pg ON photos(pg) WHERE source='owner' AND is_cover=1;
 UPDATE photos SET is_cover=1 WHERE source='owner' AND id IN (SELECT min(id) FROM photos WHERE source='owner' GROUP BY pg) AND NOT EXISTS (SELECT 1 FROM photos p2 WHERE p2.pg=photos.pg AND p2.source='owner' AND p2.is_cover=1);
+
+ALTER TABLE verifications ADD COLUMN IF NOT EXISTS submitted_at text;
