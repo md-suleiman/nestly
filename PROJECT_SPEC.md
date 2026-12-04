@@ -53,7 +53,7 @@
 | SQLite persistence | Implemented; tests use temporary persistent SQLite files |
 | PostgreSQL production operation | Neon PostgreSQL connected and production persistence verified |
 | AI provider | Optional integration and fallback exist; no live credentialed provider test |
-| GitHub/Vercel production deployment | Public main connected to the existing Vercel project; production is live |
+| GitHub/Vercel production deployment | UX release `7f19df1` is on public main; Vercel reports Ready and the production alias is live |
 
 ## Deliberate limitations and pending work
 - The five built-in Bangalore Preview listings and their photographs are fictional demonstrations, not real verified homes.
@@ -63,6 +63,9 @@
 - Comparison selections are kept in the browser session. They are recalculated from current listing data when the comparison is rendered or refreshed.
 - GitHub main is connected to automatic deployment by the existing Vercel project. Check each release for a Ready deployment and a healthy production alias.
 - No rent payments, booking checkout, or complex chat are in scope.
+
+## Current UX release — 2026-12-04
+Commit `7f19df1` is deployed to the existing Vercel project and `https://nestlypg.vercel.app` is Ready. Public routes and the deployed login, listing Preview state, and comparison presentation were checked in Chromium. The production catalogue still contains only five read-only fictional Preview listings; there are no genuine approved owner listings or resident evidence.
 
 ## Historical release status — 2026-12-04
 The public source is available on [GitHub](https://github.com/md-suleiman/nestly). The Vercel project is linked to main and its production domain is assigned. The application passed the production migration and cross-role workflow against an isolated PostgreSQL server. Production is live on https://nestlypg.vercel.app with the primary workflows verified. The public catalogue awaits genuine owner submissions. See HANDOFF.md for release instructions.

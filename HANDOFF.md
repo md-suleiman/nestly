@@ -2,13 +2,14 @@
 
 > **Historical checkpoints follow.** Dated status, release and deployment notes below record prior states and must not be used as current instructions. The current production status is maintained in the section immediately below.
 
-## Current release status — local verification complete, release pending
-- Current branch is `main` at baseline `66c8d22`; the working changes are the focused UX corrections described in this release.
-- GitHub access to `md-suleiman/nestly` and access to the existing Vercel project `nestlypg` were confirmed. Production deployment of these changes is pending.
-- Final local verification passed: 12 unit/integration tests, Chromium checks at 320, 360, 390, 768, 1024, 1440 and 1920 pixels, the cross-role browser workflow, and `build.py`.
-- The existing production database, environment variable values and Vercel configuration have not been changed.
+## Current release status — deployed and verified (2026-12-04)
+- UX release commit `7f19df12f48cfd8ab9a179014fd865868baa2656` is pushed to GitHub `main`.
+- Vercel deployment `dpl_AMjizVmFXwj9SaKTxGPZPgwfwzhD` reached **Ready** and serves `https://nestlypg.vercel.app`.
+- Live public routes `/`, `/explore`, `/trust`, `/compare`, and `/login` returned HTTP 200. Production Chromium checks confirmed centered login layout at 320, 360, 390, 768, 1024, 1440 and 1920 pixels, no horizontal overflow, working images, and no page or console errors on the inspected routes.
+- The production homepage and a read-only comparison of two Preview homes showed consistent Preview labels, unavailable Trust Scores, no empty category bars, and no false Value for Money recommendation.
+- Local verification passed: 12 unit/integration tests, `browser_check.py`, `browser_workflow.py`, and `build.py`. Authenticated owner/admin/student workflows were tested locally; no production user or resident data was created for this UI release.
+- The existing production database, environment variable values and Vercel configuration were not changed.
 - Production has five fictional, read-only Preview listings and no genuine approved owner listings or resident evidence. Preview listings are not accommodation offers and cannot receive contact requests or resident submissions.
-- This section must be updated with the pushed commit and Ready Vercel deployment after release.
 
 ## Historical project state
 The local MVP is runnable. Git history records the database foundation, application workflows, verification and final handoff. The source archive includes every tracked application file. Runtime data, private evidence, session secrets and the Git directory are excluded from the archive.
