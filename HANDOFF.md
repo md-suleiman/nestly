@@ -1,5 +1,17 @@
 # Nestly handoff
 
+## Current release, December 4
+
+- Implemented in-place comparison updates and session-persisted Budget, Location and Trust preferences. The browser suite measures scroll position across selection changes.
+- Added separate Home navigation, inline account validation, password visibility and a five-character minimum for ordinary accounts.
+- Migration 4 adds four public Preview homes, two role-restricted practice accounts, a private owner listing, separate practice review history and listing activity counters. Public resident evidence excludes all illustrative accounts.
+- Production bootstrap additionally requires NESTLY_PREVIEW_STUDENT_PASSWORD and NESTLY_PREVIEW_OWNER_PASSWORD. Both names are configured on the existing Vercel project. Preserve the existing database and credentials.
+- Passed 15 local integration tests, browser_check.py at all seven widths including exact scroll retention, browser_workflow.py and build.py.
+- Continue from main. Run the unittest suite, both browser scripts and build.py before publishing. Verify the production deployment using the alias, both practice accounts, nine public previews, owner privacy, comparison changes and an actual admin login. No AI provider key is configured.
+
+## Earlier releases
+
+
 > **Historical checkpoints follow.** Dated status, release and deployment notes below record prior states and must not be used as current instructions. The current production status is maintained in the section immediately below.
 
 ## Current release status — deployed and verified (2026-12-04)

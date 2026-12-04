@@ -61,7 +61,7 @@
                                                                                accept="image/png,image/jpeg,image/webp"
                                                                                {{'required' if not p}}>
       </label>
-      <button>Submit for verification</button>
+      <button>{{ "Save practice listing" if practice_account else "Submit for verification" }}</button>
     </form>
   </div>
 {% endblock %}

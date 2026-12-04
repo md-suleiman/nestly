@@ -21,7 +21,7 @@
             <path d="m8 19 12-10 12 10M12 18v12h6v-8h5v8h5V18" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
             <path d="m26 10 4 3" stroke="#ffbe77" stroke-width="3" stroke-linecap="round" />
           </svg>Nestly<span>.</span></a>
-          <nav aria-label="Primary navigation"><a class="{{'active' if request.endpoint in ('home','explore','detail')}}"
+          <nav aria-label="Primary navigation"><a href="/" class="{{'active' if request.endpoint=='home'}}">{{icon('home',17)}} Home</a><a class="{{'active' if request.endpoint in ('explore','detail')}}"
                                                   href="/explore">{{ icon('compass', 17) }} Explore PGs</a><a class="{{'active' if request.endpoint=='compare'}}" href="/compare">{{ icon('compare', 17) }} Compare{% if comparison %} ({{ comparison|length }}){% endif %}
             </a>
           </nav>

@@ -49,6 +49,57 @@ class Workflows(unittest.TestCase):
         self.assertEqual(c.get("/dashboard").status_code, 200)
         return c
 
+    def test_public_practice_accounts(self):
+        for alias in ("student","pgowner"):
+            c=app.test_client()
+            self.post(c,"/login",email=alias,password=alias)
+            page=c.get("/dashboard").text
+            if alias=="student":
+                self.assertIn("My desk had room",page)
+                self.post(c,f"/pg/{TEST_PG_ID}/save",403)
+                self.post(c,f"/pg/{TEST_PG_ID}/verify",403,note="Test")
+            else:
+                self.assertIn("Courtyard Study Residence",page)
+                self.assertIn("contact clicks",page)
+                self.assertNotIn("My desk had room",page)
+                self.assertEqual(c.get(f"/owner/{TEST_PG_ID}/edit").status_code,404)
+            self.assertNotIn("Courtyard Study Residence",c.get("/explore").text)
+
+    def test_auth_validation(self):
+        c=self.client
+        for role in ("owner","student"):
+            fields=dict(name="New user",email=role+"@five.invalid",role=role)
+            self.post(c,"/register",400,password="abcd",**fields)
+            self.post(c,"/register",password="abcde",**fields)
+            self.post(c,"/profile?edit=1",400,action="password",current_password="abcde",new_password="1234")
+            self.post(c,"/profile?edit=1",action="password",current_password="abcde",new_password="12345")
+            self.post(c,"/logout")
+            self.post(c,"/login",email=fields["email"],password="12345")
+            self.post(c,"/logout")
+        self.post(c,"/login",400,email="",password="")
+        self.post(c,"/login",400,email="bad@",password="wrong")
+        failed=self.post(c,"/login",200,email="unknown",password="wrong").text
+        self.assertIn("Incorrect email/username or password",failed)
+        self.assertIn('class="auth-error"',failed)
+
+    def test_listing_activity_isolation(self):
+        path=f"/pg/{TEST_PG_ID}"
+        def count(event):
+            row=self.db.execute("select quantity from pg_activity where pg=? and event=? and practice=0",(TEST_PG_ID,event)).fetchone()
+            return row[0] if row else 0
+        before=count("view")
+        self.client.get(path)
+        self.assertEqual(count("view"),before+1)
+        before=count("enquiry")
+        self.post(self.client,path+"/contact",204)
+        self.assertEqual(count("enquiry"),before+1)
+        alias="student"
+        self.post(self.client,"/login",email=alias,password=alias)
+        before=count("view")
+        self.client.get(path)
+        self.assertEqual(count("view"),before)
+        self.post(self.client,path+"/contact",403)
+
     def test_discovery(self):
         c = self.client
         for route in [
@@ -65,7 +116,7 @@ class Workflows(unittest.TestCase):
         explore_html = c.get("/explore").text
         preview_detail = c.get("/pg/1").text
         self.assertEqual(home_html.count('class="preview-badge card-preview-badge"'), 5)
-        self.assertEqual(explore_html.count('class="preview-badge card-preview-badge"'), 5)
+        self.assertEqual(explore_html.count('class="preview-badge card-preview-badge"'), 9)
         for html in (home_html, explore_html):
             self.assertNotIn("Illustrative listings are examples", html)
         self.assertIn('<span class="preview-badge">Preview</span>', preview_detail)
@@ -92,9 +143,10 @@ class Workflows(unittest.TestCase):
         compared=c.get("/compare").text
         self.assertIn("Available rooms",compared)
         self.assertIn('data-home="Aster House"',compared)
-        self.assertIn("Value for Money",compared)
-        self.assertIn("Preview listings have no resident score and cannot produce a genuine recommendation.", compared)
-        self.assertIn("Changing the locality updates the recommendation.", compared)
+        self.assertIn("Best match for your preference", compared)
+        self.assertIn("Lowest upfront cost", compared)
+        self.post(c, "/compare", action="preference", priority="trust")
+        self.assertIn("trust-based recommendation is unavailable", c.get("/compare").text)
         self.assertIn("<noscript>", compared)
         self.assertNotIn("Index =", compared)
         self.assertNotIn("Trust Score points per", compared)
@@ -117,15 +169,14 @@ class Workflows(unittest.TestCase):
                 (TEST_PG_ID, TEST_PG_SECOND_ID),
             )
             self.db.commit()
-            koramangala = self.client.get("/compare?preferred=Koramangala").text
-            whitefield = self.client.get("/compare?preferred=Whitefield").text
-            self.assertIn("Best match: Nestly QA Residence", koramangala)
-            self.assertIn("Best match: Nestly QA Whitefield", whitefield)
+            def choose(area):
+                self.post(self.client,"/compare",action="preference",priority="location",preferred=area)
+                return self.client.get("/compare").text
+            koramangala, whitefield = choose("Koramangala"), choose("Whitefield")
+            self.assertIn("<h3>Nestly QA Residence</h3>", koramangala)
+            self.assertIn("<h3>Nestly QA Whitefield</h3>", whitefield)
             for html in (koramangala, whitefield):
-                self.assertIn(
-                    "It offers the strongest balance of verified resident trust and monthly rent among the selected homes.",
-                    html,
-                )
+                self.assertIn("Located in your preferred locality",html)
                 self.assertNotIn("value_index", html)
                 self.assertNotIn("Index =", html)
                 self.assertNotIn("Trust Score points per", html)
@@ -138,36 +189,24 @@ class Workflows(unittest.TestCase):
     def test_value_for_money_tie_has_no_winner(self):
         with self.client.session_transaction() as sess:
             sess["compare"] = [TEST_PG_ID, TEST_PG_SECOND_ID]
-        original = self.db.execute(
-            "select rent from pgs where id=?", (TEST_PG_SECOND_ID,)
-        ).fetchone()["rent"]
-        try:
-            self.db.execute(
-                "update pgs set rent=14375 where id=?", (TEST_PG_SECOND_ID,)
-            )
-            self.db.commit()
-            html = self.client.get("/compare").text
-            self.assertIn("There is no single clear winner among the eligible homes.", html)
-            self.assertNotIn("Best match:", html)
-        finally:
-            self.db.execute(
-                "update pgs set rent=? where id=?", (original, TEST_PG_SECOND_ID)
-            )
-            self.db.commit()
+        with self.subTest("equal budget"):
+            from app import recommendation
+            items = [details(self.db,self.db.execute("select * from pgs where id=?", (pid,)).fetchone()) for pid in (TEST_PG_ID, TEST_PG_SECOND_ID)]
+            items[1].update(rent=items[0]["rent"],deposit=items[0]["deposit"])
+            winners,_=recommendation(items,"budget","")
+            self.assertEqual(len(winners),2)
 
-    def test_value_for_money_requires_two_eligible_homes(self):
+    def test_trust_recommends_only_eligible_home(self):
         with self.client.session_transaction() as sess:
             sess["compare"] = [TEST_PG_ID, 1]
-        html = self.client.get("/compare").text
-        self.assertIn(
-            "A recommendation requires at least two selected homes with valid, verified Trust Scores.",
-            html,
-        )
-        self.assertNotIn("Best match:", html)
+        self.post(self.client,"/compare",action="preference",priority="trust")
+        html=self.client.get("/compare").text
+        self.assertIn("<h3>Nestly QA Residence</h3>",html)
+        self.assertIn("Highest available Trust Score",html)
 
     def test_unavailable_trust_score_hides_category_values(self):
         self.db.execute(
-            "update reviews set status='rejected' where pg=? and student=4",
+            "update reviews set status='rejected' where pg=? and student=(select id from users where email='fixture-2@qa.invalid')",
             (TEST_PG_ID,),
         )
         self.db.commit()
@@ -178,13 +217,14 @@ class Workflows(unittest.TestCase):
             self.assertNotIn("<small>Food quality</small>", detail_html)
             with self.client.session_transaction() as sess:
                 sess["compare"] = [TEST_PG_ID, 1]
+            self.post(self.client,"/compare",action="preference",priority="trust")
             compare_html = self.client.get("/compare").text
             self.assertIn("Awaiting verified resident feedback", compare_html)
-            self.assertIn("A recommendation requires at least two selected homes", compare_html)
+            self.assertIn("trust-based recommendation is unavailable", compare_html)
             self.assertNotIn("Best match:", compare_html)
         finally:
             self.db.execute(
-                "update reviews set status='approved' where pg=? and student=4",
+                "update reviews set status='approved' where pg=? and student=(select id from users where email='fixture-2@qa.invalid')",
                 (TEST_PG_ID,),
             )
             self.db.commit()
@@ -212,17 +252,17 @@ class Workflows(unittest.TestCase):
         second = db.execute(
             "select id,name from pgs where demo=1 order by name"
         ).fetchall()
-        self.assertEqual(len(first), 5)
+        self.assertEqual(len(first), 10)
         self.assertEqual([(r["id"], r["name"]) for r in first],
                          [(r["id"], r["name"]) for r in second])
         self.assertEqual(
-            db.execute("select count(*) from pgs where demo=1").fetchone()[0], 5
+            db.execute("select count(*) from pgs where demo=1").fetchone()[0], 10
         )
         self.assertEqual(
             db.execute("select count(*) from pgs where name='Real PG' and status='pending'").fetchone()[0], 1
         )
         self.assertEqual(
-            db.execute("select count(*) from users where demo=1 and active=1").fetchone()[0], 0
+            db.execute("select count(*) from users where demo=1 and active=1").fetchone()[0], 2
         )
         for sample in db.execute("select * from pgs where demo=1"):
             p = details(db, sample)
@@ -427,7 +467,7 @@ class Workflows(unittest.TestCase):
         p = self.db.execute("select * from pgs where id=?", (TEST_PG_ID,)).fetchone()
         self.db.execute("update photos set created='2000-01-01' where pg=?", (TEST_PG_ID,))
         self.assertEqual(details(self.db, p)["parts"]["Recent resident photos"], 0)
-        self.db.execute("update reviews set status='rejected' where pg=? and student=4", (TEST_PG_ID,))
+        self.db.execute("update reviews set status='rejected' where pg=? and student=(select id from users where email='fixture-2@qa.invalid')", (TEST_PG_ID,))
         self.assertIsNone(details(self.db, p)["score"])
         self.db.rollback()
 

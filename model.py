@@ -1,3 +1,4 @@
+from preview_data import ALIASES, DOMAIN, EXTRA, seed
 import math
 import os
 import secrets
@@ -75,6 +76,7 @@ def init(db, demo, preview_password=None):
                 ).fetchone()
                 if owner:
                     seed_sample_listings(db, owner["id"])
+                    seed(db,owner["id"])
             else:
                 seed_production_sample_catalogue(db)
             return
@@ -105,6 +107,7 @@ def init(db, demo, preview_password=None):
                 (name, role, alias + "@nestly.example", pw),
             )
         seed_sample_listings(db, 2)
+        seed(db,2)
 
 
 def seed_sample_listings(db, owner_id):
@@ -153,6 +156,7 @@ def seed_production_sample_catalogue(db):
     demo_users = db.execute(
         "select id,email,role,active from users where demo=1"
     ).fetchall()
+    demo_users=[u for u in demo_users if u["email"] not in {a+DOMAIN for a in ALIASES}]
     if any(user["email"].casefold() != SAMPLE_OWNER_EMAIL for user in demo_users):
         raise RuntimeError("Production contains unapproved demo accounts; sample data was not changed.")
     if len(demo_users) > 1:
@@ -163,6 +167,9 @@ def seed_production_sample_catalogue(db):
     existing_samples = db.execute(
         "select id,owner,name,city,locality from pgs where demo=1"
     ).fetchall()
+    expected.update((row[0],"Bangalore",row[1]) for row in EXTRA)
+    private_owner=db.execute("select id from users where email=? and demo=1 and role='owner'",("pgowner"+DOMAIN,)).fetchone()
+    if private_owner: existing_samples=[p for p in existing_samples if p["owner"]!=private_owner["id"]]
     if any(
         (pg["name"], pg["city"], pg["locality"]) not in expected
         or (owner and pg["owner"] != owner["id"])
@@ -217,18 +224,19 @@ def seed_production_sample_catalogue(db):
         raise RuntimeError("Illustrative PGs must not contain resident evidence or reviews.")
 
     seed_sample_listings(db, owner["id"])
+    seed(db,owner["id"],hosted=bool(os.getenv("VERCEL") or os.getenv("DATABASE_URL")))
     seeded = db.execute(
         "select count(*) as count from pgs where demo=1 and owner=?",
         (owner["id"],),
     ).fetchone()["count"]
-    if seeded != len(SAMPLE_LISTINGS):
+    if seeded != len(SAMPLE_LISTINGS)+len(EXTRA):
         raise RuntimeError("The complete illustrative PG catalogue could not be seeded.")
 
 
 def reviews(db, pg):
     return db.execute(
         """select r.*,u.name,f.taste,f.hygiene,f.variety,f.meal_quality,s.security,s.cctv,s.neighborhood,s.curfew,d.amount,d.refund,d.dispute,d.experience
-    from reviews r join users u on u.id=r.student and u.active=1 join verifications v on v.student=r.student and v.pg=r.pg and v.status='approved'
+    from reviews r join users u on u.id=r.student and u.active=1 and u.demo=0 join verifications v on v.student=r.student and v.pg=r.pg and v.status='approved'
     join food_ratings f on f.review=r.id join safety_ratings s on s.review=r.id join deposits d on d.review=r.id
     join pgs p on p.id=r.pg
     where r.pg=? and r.status='approved' and p.demo=0 order by r.id desc""",
@@ -245,7 +253,7 @@ def details(db, row):
             """select ph.* from photos ph join users u on u.id=ph.uploader
     join pgs p on p.id=ph.pg
     where ph.pg=? and ph.status='published' and
-    (p.demo=0 or ph.source='owner') and
+    (ph.source='owner' or (p.demo=0 and u.demo=0)) and
     (u.active=1 or (p.demo=1 and ph.source='owner')) and
     (ph.source='owner' or exists(select 1 from verifications v where v.pg=ph.pg and v.student=ph.uploader and v.status='approved')) order by ph.id desc""",
             (p["id"],),

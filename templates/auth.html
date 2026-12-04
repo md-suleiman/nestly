@@ -5,34 +5,34 @@
   <div class="wrap page auth">
     <div class="eyebrow green">NESTLY ACCOUNTS</div>
     <h1>{{'Create an account' if signup else 'Welcome back'}}</h1>
-    <form method="post" class="panel">{{ token() }}{% if error %}
-      <p role="alert">{{ error }}</p>
-{% endif %}
+    <form method="post" class="panel">{{ token() }}
+      <p class="auth-error" role="alert" {% if not error %}hidden{% endif %}>{{ error or "" }}</p>
 {% if signup %}
   <label>
-    Name<input name="name" autocomplete="name" required maxlength="80">
+    Name<input name="name" value="{{ request.form.get('name','') }}" autocomplete="name" required maxlength="80">
   </label>
   <label>
     Account type<select name="role">
     <option value="student">Student</option>
-    <option value="owner" {{ "selected" if request.args.role=="owner" }}>PG owner</option>
+    <option value="owner" {{ "selected" if request.form.get("role",request.args.role)=="owner" }}>PG owner</option>
     </select>
   </label>
 {% endif %}
 <label>
-  Email<input type="email" name="email" autocomplete="email" required>
+  {{ "Email" if signup else "Email or username" }}<input type="{{ 'email' if signup else 'text' }}" value="{{ request.form.get('email','') }}" name="email" autocomplete="{{ 'email' if signup else 'username' }}" required>
 </label>
 <label>
-  Password<input type="password"
+  Password<input id="account-password" type="password"
                  name="password"
                  autocomplete="{{'new-password' if signup else 'current-password'}}"
-                 {{'minlength=10' if signup}}
+                 {{'minlength=5' if signup}}
                  required>
 </label>
+<button type="button" class="password-toggle" aria-controls="account-password">Show password</button>
 {% if signup %}
-  <small>Use at least 10 characters.</small>
+  <small>Use at least 5 characters.</small>
 {% endif %}
-<button>{{'Create account' if signup else 'Log in'}}</button>
+<button type="submit">{{'Create account' if signup else 'Log in'}}</button>
 </form>
 <p>
   <a href="{{'/login' if signup else '/register'}}">{{'Already registered? Log in' if signup else 'New to Nestly? Create an account'}}</a>

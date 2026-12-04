@@ -8,7 +8,7 @@
       <a class="button" href="/explore">Explore PGs</a><a class="outline" href="/compare">Compare homes</a>
     </div>
     <h2>Saved homes</h2><div class="grid">{% for p in saved %}{{card(p)}}{% else %}<p>Save a home from its listing to keep it here.</p>{% endfor %}</div>
-    <div class="profile-grid"><section class="panel"><h2>Your reviews</h2>{% for r in own_reviews %}<article class="entry"><b>{{r.name}}</b><p>{{r.body}}</p><small>{{r.overall}}/5 · {{r.status}} · {{r.created}}</small></article>{% else %}<p>You haven’t submitted a review.</p>{% endfor %}</section>
+    <div class="profile-grid"><section class="panel"><h2>Your reviews</h2>{% for r in practice_reviews %}<article class="entry"><b>{{r.name}}</b><p>{{r.body}}</p><small>Preview · {{r.stars}}/5 · {{r.created}}</small></article>{% endfor %}{% for r in own_reviews %}<article class="entry"><b>{{r.name}}</b><p>{{r.body}}</p><small>{{r.overall}}/5 · {{r.status}} · {{r.created}}</small></article>{% else %}{% if not practice_reviews %}<p>You haven’t submitted a review.</p>{% endif %}{% endfor %}</section>
     <section class="panel">
       <h2>Your residency requests</h2>
       {% for v in activity %}

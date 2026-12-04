@@ -1,4 +1,5 @@
 import io
+from preview_data import ALIASES, DOMAIN, shared_account
 import hmac
 import math
 import os
@@ -116,6 +117,7 @@ def headers(r):
 def shared():
     return dict(
         me=g.get("user"),
+        practice_account=shared_account(g.get("user")),
         demo=DEMO,
         localities=LOCALITIES,
         facilities=FACILITIES,
@@ -209,7 +211,7 @@ def visible():
 
 def genuine_pg(pid):
     p = public_pg(pid)
-    if p["demo"]:
+    if p["demo"] or shared_account(g.user):
         abort(403, "Preview listings are read-only.")
     return p
 
@@ -321,6 +323,8 @@ def explore():
 @app.route("/pg/<int:pid>")
 def detail(pid):
     p = details(g.db, public_pg(pid))
+    if not p["demo"] and not shared_account(g.user) and (not g.user or g.user["id"]!=p["owner"]):
+        track_event(pid,"view")
     verification = (
         one("select * from verifications where pg=? and student=?", pid, g.user["id"])
         if g.user
@@ -336,10 +340,22 @@ def detail(pid):
     )
 
 
+def track_event(pid,event):
+    run("""insert into pg_activity(pg,event,quantity,practice) values(?,?,1,0)
+           on conflict(pg,event,practice) do update set quantity=pg_activity.quantity+1""",pid,event)
+    g.db.commit()
+
+@app.post("/pg/<int:pid>/contact")
+def contact_event(pid):
+    p=genuine_pg(pid)
+    if not g.user or g.user["id"]!=p["owner"]: track_event(pid,"enquiry")
+    return "",204
+
 @app.post("/pg/<int:pid>/save")
 @role("student")
 def favourite(pid):
-    public_pg(pid)
+    home=public_pg(pid)
+    if shared_account(g.user) and not home["demo"]: abort(403)
     uid=g.user["id"]
     if request.form.get("remove"):
         run("delete from favourites where student=? and pg=?",uid,pid)
@@ -352,70 +368,86 @@ def trust():
     return view("trust")
 
 
+def recommendation(items, priority, preferred):
+    if len(items) < 2:
+        return [], "Select at least two homes to compare."
+    if priority == "budget":
+        ranked = [(p["rent"] + p["deposit"], p["rent"], p) for p in items]
+        reason = "Lowest upfront cost including the first month’s rent and deposit. Lower monthly rent breaks an upfront-cost tie."
+    elif priority == "trust":
+        ranked = [(-p["score"], 0, p) for p in items if not p["demo"] and p["score"] is not None]
+        if not ranked:
+            return [], "A trust-based recommendation is unavailable until a selected home has sufficient verified evidence."
+        reason = "Highest available Trust Score among the selected homes with verified resident evidence."
+    else:
+        if not preferred:
+            return [], "Choose your preferred locality to find the closest match."
+        ranked = [(0, 0, p) for p in items if p["locality"].casefold() == preferred.casefold()]
+        reason = f"Located in your preferred locality, {preferred}."
+        if not ranked:
+            origin = COORDS.get(preferred)
+            ranked = [(1, round(km(*origin, p), 1), p) for p in items if origin and p["lat"] is not None and p["lon"] is not None]
+            if not ranked:
+                return [], "No selected home matches this locality and distance information is unavailable."
+            reason = f"Nearest measured distance to {preferred}, about {min(r[1] for r in ranked)} km in a straight line."
+    best = min(row[:2] for row in ranked)
+    winners = [p for first, second, p in ranked if (first, second) == best]
+    return winners, reason
+
+
 @app.route("/compare", methods=["GET", "POST"])
 def compare():
     ids = session.get("compare", [])
     if request.method == "POST":
-        pid = number("pg", 1, 2**31)
-        action=request.form.get("action","add")
-        if action not in ("add","remove"): abort(400)
-        if action=="remove":
-            ids = [i for i in ids if i != pid]
-        elif pid not in ids:
-            public_pg(pid)
-            if len(ids) >= 3:
-                flash("Compare up to three homes. Remove one to add another.")
-            else:
-                ids = ids + [pid]
-        session["compare"] = ids
-        preferred = request.form.get("preferred", "")
-        return redirect(url_for("compare", preferred=preferred or None))
+        action = request.form.get("action", "add")
+        if action == "preference":
+            priority = request.form.get("priority")
+            if priority not in ("location", "budget", "trust"): abort(400)
+            session["priority"] = priority
+            session["preferred"] = request.form.get("preferred", "")[:120]
+        elif action in ("add", "remove", "replace"):
+            pid = number("pg", 1, 2**31)
+            if action == "remove":
+                ids = [i for i in ids if i != pid]
+            elif action == "replace":
+                replacement = number("replacement", 1, 2**31)
+                public_pg(replacement)
+                if pid in ids and replacement not in ids:
+                    ids = [replacement if i == pid else i for i in ids]
+            elif pid not in ids:
+                public_pg(pid)
+                if len(ids) < 3: ids = ids + [pid]
+                else: flash("Compare up to three homes. Remove one to add another.")
+            session["compare"] = ids
+        else: abort(400)
+        if not request.headers.get("X-Nestly-Fragment"): return redirect(url_for("compare"))
     homes = {p["id"]:p for p in visible()}
     items = [homes[pid] for pid in ids if pid in homes]
-    preferred = request.args.get("preferred", "")
-    if preferred not in LOCALITIES:
-        preferred = ""
-    eligible = []
-    for p in items:
-        p["value_index"] = None
-        if p["score"] is not None and p["rent"] > 0:
-            p["value_index"] = round(
-                1000 * p["score"] / p["rent"] * (1.1 if preferred and p["locality"] == preferred else 1),
-                2,
-            )
-            eligible.append(p)
-    leaders = [
-        p for p in eligible
-        if p["value_index"] == max(item["value_index"] for item in eligible)
-    ]
-    best = leaders[0] if len(eligible) >= 2 and len(leaders) == 1 else None
-    return view(
-        "compare",
-        items=items,
-        unavailable=[pid for pid in ids if pid not in homes],
-        options=[p for p in homes.values() if p["id"] not in ids],
-        preferred=preferred,
-        preview_only=bool(items) and all(p["demo"] for p in items),
-        best=best,
-        tied=len(eligible) >= 2 and len(leaders) > 1,
-    )
+    preferred = session.get("preferred", "")
+    priority = session.get("priority", "budget")
+    winners, reason = recommendation(items, priority, preferred)
+    return view("compare", items=items, unavailable=[pid for pid in ids if pid not in homes],
+                options=[p for p in homes.values() if p["id"] not in ids], preferred=preferred,
+                areas=sorted(set(LOCALITIES) | {p["locality"] for p in homes.values()}),
+                priority=priority, winners=winners, reason=reason)
 
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
-        name, email = field("name", 80), field("email", 254).lower()
-        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
-            abort(400, "Enter a valid email.")
-        password = field("password", 256)
-        account = field("role")
-        if len(password) < 10 or account not in ("owner", "student"):
-            abort(
-                400,
-                "Choose a student or owner account and a password of at least 10 characters.",
-            )
+        def invalid(message, status=400):
+            return view("auth", signup=True, error=message), status
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        account = request.form.get("role")
+        password = request.form.get("password", "")
+        if not 1 <= len(name) <= 80: return invalid("Enter a name of up to 80 characters.")
+        if len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email) or email.endswith(DOMAIN):
+            return invalid("Enter a valid personal email address.")
+        if not 5 <= len(password) <= 256: return invalid("Use a password between 5 and 256 characters.")
+        if account not in ("owner","student"): return invalid("Choose a student or PG owner account.")
         if one("select id from users where email=?", email):
-            abort(409, "This email already has an account.")
+            return invalid("This email already has an account.", 409)
         uid = insert_id(
             "insert into users(name,email,password,role) values(?,?,?,?)",
             name,
@@ -432,20 +464,26 @@ def register():
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        email = field("email", 254).lower()
+        identity = request.form.get("email","").strip().lower()
+        password = request.form.get("password","")
+        if not identity or not password:
+            return view("auth", signup=False, error="Enter your email or username and password."), 400
+        if len(identity)>254 or len(password)>256 or ("@" in identity and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",identity)):
+            return view("auth", signup=False, error="Enter a valid email address or username."), 400
+        email = identity + DOMAIN if identity in ALIASES else identity
         key = (request.remote_addr or "") + "|" + email
         now = int(time.time())
         attempt = one("select * from login_attempts where key=?", key)
         if attempt and now - attempt["started"] < 600 and attempt["attempts"] >= 10:
-            abort(429, "Try again in ten minutes.")
+            return view("auth", signup=False, error="Too many attempts. Try again in ten minutes."), 429
         u = one("select * from users where email=? and active=1", email)
-        if not u or not check_password_hash(u["password"], field("password", 256)):
+        if not u or not check_password_hash(u["password"], password):
             if not attempt or now - attempt["started"] >= 600:
                 run("insert into login_attempts values(?,?,1) on conflict(key) do update set started=excluded.started,attempts=1", key, now)
             else:
                 run("update login_attempts set attempts=attempts+1 where key=?", key)
             g.db.commit()
-            return view("auth", signup=False, error="Email or password was incorrect.")
+            return view("auth", signup=False, error="Incorrect email/username or password. Please try again.")
         run("delete from login_attempts where key=?", key)
         session.clear()
         session["uid"] = u["id"]
@@ -463,6 +501,17 @@ def logout():
 @role()
 def profile():
     if request.method=="GET": return view("profile")
+    if request.form.get("action") == "password":
+        if g.user["demo"] or g.user["role"] == "admin": abort(403)
+        current = request.form.get("current_password","")
+        password = request.form.get("new_password","")
+        stored = one("select password from users where id=?",g.user["id"])
+        if len(current)>256 or not check_password_hash(stored["password"], current):
+            return view("profile",password_error="Your current password is incorrect."),400
+        if not 5 <= len(password) <= 256:
+            return view("profile",password_error="Use a password between 5 and 256 characters."),400
+        run("update users set password=? where id=?",generate_password_hash(password),g.user["id"])
+        return done("profile","Password updated.")
     run("update users set name=? where id=?", field("name", 80), g.user["id"])
     return done("profile", "Profile updated.")
 
@@ -487,15 +536,21 @@ def dashboard():
             users=rows("select id,name,email,role,active from users where demo=0"),
         )
     if g.user["role"] == "owner":
-        return view(
-            "owner", items=[details(g.db,p) for p in rows("select * from pgs where owner=? and demo=0 order by id desc", uid)]
-        )
+        practice=int(shared_account(g.user))
+        items=[details(g.db,p) for p in rows("select * from pgs where owner=? and demo=? order by id desc",uid,practice)]
+        for p in items:
+            counts={r["event"]:r["quantity"] for r in rows("select event,quantity from pg_activity where pg=? and practice=?",p["id"],practice)}
+            p["views"]=counts.get("view",0)
+            p["enquiries"]=counts.get("enquiry",0)
+            p["saves"]=counts.get("save",0) if practice else one("select count(*) as n from favourites f join users u on u.id=f.student where f.pg=? and u.demo=0",p["id"])["n"]
+        return view("owner",items=items)
     return view(
         "student",
         items=sorted(visible(), key=lambda p: p["score"] or -1, reverse=True)[:3],
         saved=[details(g.db,p) for p in rows("""select p.* from favourites f join pgs p on p.id=f.pg join users u on u.id=p.owner
                     where f.student=? and p.status='approved' and
                     (u.active=1 or (p.demo=1 and u.demo=1 and u.role='owner')) order by p.name""",uid)],
+        practice_reviews=rows("select p.name,r.* from practice_reviews r join pgs p on p.id=r.pg where r.student=? order by r.created desc",uid) if shared_account(g.user) else [],
         own_reviews=rows("select r.body,r.status,r.overall,r.created,p.name from reviews r join pgs p on p.id=r.pg where r.student=? and r.status<>'illustrative' order by r.id desc",uid),
         activity=rows(
             "select p.name,p.id,v.status,r.status reviewstatus from verifications v join pgs p on p.id=v.pg left join reviews r on r.pg=v.pg and r.student=v.student where v.student=? and v.status<>'illustrative'",
@@ -549,7 +604,7 @@ def media(name):
         """select ph.id from photos ph join pgs p on p.id=ph.pg
         join users u on u.id=p.owner join users author on author.id=ph.uploader
         where ph.path=? and ph.status='published' and p.status='approved'
-        and (p.demo=0 or ph.source='owner')
+        and (ph.source='owner' or (p.demo=0 and author.demo=0))
         and (p.demo=1 or (u.active=1 and author.active=1))
         and (ph.source='owner' or exists(select 1 from verifications v where v.pg=p.id and v.student=ph.uploader and v.status='approved'))""",
         "/media/" + name,
@@ -576,7 +631,7 @@ def evidence(vid):
 @role("owner")
 def edit(pid=None):
     p = (
-        one("select * from pgs where id=? and owner=? and demo=0", pid, g.user["id"])
+        one("select * from pgs where id=? and owner=? and demo=?", pid, g.user["id"],int(shared_account(g.user)))
         if pid
         else None
     )
@@ -611,7 +666,11 @@ def edit(pid=None):
             val=request.form.get(key,"Unspecified")
             if val not in (*options,"Unspecified"): abort(400,"Choose a listed preference.")
             data[key]=val
-        data["status"] = "pending"
+        data["demo"]=int(shared_account(g.user))
+        data["status"]="workspace" if data["demo"] else "pending"
+        if data["demo"] and one("select id from pgs where demo=1 and name=? and city=? and locality=? and id<>?",
+                                data["name"],data["city"],data["locality"],pid or 0):
+            abort(409,"Choose a different listing name for this locality.")
         image = save_image("media", required=not pid)
         if pid:
             run(
@@ -637,7 +696,7 @@ def edit(pid=None):
                 "/media/" + image,
                 TODAY(),
             )
-        return done("dashboard", "Listing submitted for admin verification.")
+        return done("dashboard", "Practice listing saved." if data["demo"] else "Listing submitted for admin verification.")
     return view("edit", p=dict(p) if p else {})
 
 

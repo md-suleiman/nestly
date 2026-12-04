@@ -54,6 +54,7 @@ document.addEventListener("keydown", event => {
 });
 document.addEventListener("submit", event => {
   const form = event.target;
+  if (event.defaultPrevented) return;
   if (form.dataset.submitting) { event.preventDefault(); return; }
   form.dataset.submitting = "true";
   form.setAttribute("aria-busy", "true");
@@ -74,30 +75,73 @@ document.addEventListener("error", event => {
     img.replaceWith(fallback);
   }
 }, true);
-if (document.querySelector("#comparison-view")) {
-  let busy = false;
-  async function synchronize() {
-    const current = document.querySelector("#comparison-view");
-    if (busy || document.hidden || current.querySelector("[aria-busy=true]")) return;
-    busy = true;
-    try {
-      const response = await fetch(location.href,{cache:"no-store"});
-      if (!response.ok) return;
-      const doc = new DOMParser().parseFromString(await response.text(),"text/html");
-      const next = doc.querySelector("#comparison-view");
-      if (!next || current.querySelector("[aria-busy=true]")) return;
-      const table = current.querySelector("#comparison-data");
-      const fresh = next.querySelector("#comparison-data");
-      if (table && fresh && table.innerHTML !== fresh.innerHTML) table.replaceWith(fresh.cloneNode(true));
-      if (!current.contains(document.activeElement) && current.innerHTML !== next.innerHTML) current.replaceWith(next);
-    } catch { /* The last successfully rendered comparison remains available offline. */ }
-    finally { busy = false; }
+const comparisonView = document.querySelector("#comparison-view");
+if (comparisonView) {
+  let queue = Promise.resolve();
+  let revision = 0, pending = 0, polling = false;
+  async function refresh(data, version) {
+    const response = await fetch("/compare", {
+      method: data ? "POST" : "GET", headers: {"X-Nestly-Fragment":"1"},
+      body: data, cache: "no-store"
+    });
+    if (!response.ok) throw new Error("Comparison update failed");
+    const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+    const next = doc.querySelector("#comparison-view");
+    if (!next) throw new Error("Comparison unavailable");
+    if (version !== revision || comparisonView.innerHTML === next.innerHTML) return;
+    const y = window.scrollY;
+    const active = document.activeElement;
+    const controls = [...comparisonView.querySelectorAll("select, button")];
+    const index = controls.indexOf(active);
+    const bottomSpace = document.documentElement.scrollHeight - comparisonView.getBoundingClientRect().bottom - y;
+    const top = comparisonView.getBoundingClientRect().top + y;
+    comparisonView.style.minHeight = Math.max(0, y + innerHeight - top - bottomSpace + 2) + "px";
+    comparisonView.dataset.revision = String(version);
+    comparisonView.replaceChildren(...next.childNodes);
+    const nav = 'nav a[href="/compare"]';
+    document.querySelector(nav).innerHTML = doc.querySelector(nav).innerHTML;
+    const target = [...comparisonView.querySelectorAll("select, button")][index];
+    if (target && target.name === active.name && target.type === active.type) target.focus({preventScroll:true});
+    window.scrollTo({top:y, behavior:"instant"});
   }
-  window.setInterval(synchronize, 6500);
-  document.addEventListener("visibilitychange", synchronize);
-  window.addEventListener("focus", synchronize);
+  comparisonView.addEventListener("submit", event => {
+    event.preventDefault();
+    const data = new FormData(event.target);
+    const version = ++revision;
+    pending++;
+    queue = queue.then(() => refresh(data, version)).catch(() => {
+      document.querySelector("#comparison-error").hidden = false;
+    }).finally(() => pending--);
+  });
+  async function poll() {
+    if (pending || polling || document.hidden) return;
+    polling = true;
+    try { await refresh(null, revision); } catch { /* Retain the last available comparison. */ }
+    finally { polling = false; }
+  }
+  window.setInterval(poll, 6500);
+  window.addEventListener("focus", poll);
+  document.addEventListener("visibilitychange", poll);
 }
 
+document.querySelector(".password-toggle")?.addEventListener("click", event => {
+  const input = document.querySelector("#account-password");
+  input.type = input.type === "password" ? "text" : "password";
+  event.currentTarget.textContent = input.type === "password" ? "Show password" : "Hide password";
+});
+document.querySelector(".auth form")?.addEventListener("invalid", event => {
+  const message = document.querySelector(".auth-error");
+  message.textContent = event.target.validationMessage;
+  message.hidden = false;
+}, true);
+document.addEventListener("click", event => {
+  const contact = event.target.closest("[data-contact]");
+  if (contact) {
+    const data = new FormData();
+    data.set("csrf", contact.dataset.csrf);
+    navigator.sendBeacon("/pg/" + contact.dataset.contact + "/contact", data);
+  }
+});
 document.addEventListener("click", event => {
   const chip = event.target.closest("[data-locality]");
   if (chip) {

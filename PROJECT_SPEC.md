@@ -32,7 +32,7 @@
 - A score is withheld until at least two distinct active residents have an approved residency record and a complete approved review for that PG. Moderation or account/listing changes affect the next calculation.
 - Without approved reviews, a home displays “Not rated yet”. When approved evidence exists but has not reached the threshold, it displays “Awaiting verified resident feedback”. Preview listings display “Preview · no resident score” and cannot accept resident submissions.
 - Comparison displays current rents, deposits, locality, facilities, availability, Trust Scores and approved review counts.
-- The five built-in Bangalore Preview listings and their photographs are fictional catalogue material, not accommodation offers. They are read-only, accept no owner contact or resident evidence, and never enter Trust Score or Value for Money rankings. No paid promotion enters the score.
+- The nine built-in Bangalore Preview listings and their photographs are fictional catalogue material, not accommodation offers. They are read-only, accept no owner contact or resident evidence, and can be compared on cost and location. No paid promotion enters the score.
 
 ## Technology and data
 - Python 3.11+, Flask 3, Jinja templates, vanilla JavaScript/CSS, Pillow image processing.
@@ -53,21 +53,14 @@
 | SQLite persistence | Implemented; tests use temporary persistent SQLite files |
 | PostgreSQL production operation | Neon PostgreSQL connected and production persistence verified |
 | AI provider | Optional integration and fallback exist; no live credentialed provider test |
-| GitHub/Vercel production deployment | UX release `7f19df1` is on public main; Vercel reports Ready and the production alias is live |
+| GitHub/Vercel production deployment | Existing public main deploys automatically to the nestlypg project |
 
 ## Deliberate limitations and pending work
-- The five built-in Bangalore Preview listings and their photographs are fictional demonstrations, not real verified homes.
+- The nine built-in Bangalore Preview listings and their photographs are fictional demonstrations, not real verified homes.
 - The production catalogue currently has no genuine approved listings; public empty states are intentional.
 - Production uses Neon PostgreSQL. Resident verification requires human review. Email delivery, external geocoding and a live AI provider have not been configured. Owner contact uses a `mailto:` link.
-- Profile editing currently changes only the display name. Password reset and email verification are not implemented.
+- Students and owners can update their display names and change their passwords. Shared practice accounts keep their assigned passwords. Password reset and email verification are not implemented.
+- Budget, locality proximity and verified trust are independent priorities. Equal matches share the recommendation. Practice reviews live in practice_reviews and private listing analytics use pg_activity with practice=1.
 - Comparison selections are kept in the browser session. They are recalculated from current listing data when the comparison is rendered or refreshed.
 - GitHub main is connected to automatic deployment by the existing Vercel project. Check each release for a Ready deployment and a healthy production alias.
 - No rent payments, booking checkout, or complex chat are in scope.
-
-## Current UX release — 2026-12-04
-Commit `7f19df1` is deployed to the existing Vercel project and `https://nestlypg.vercel.app` is Ready. Public routes and the deployed login, listing Preview state, and comparison presentation were checked in Chromium. The production catalogue still contains only five read-only fictional Preview listings; there are no genuine approved owner listings or resident evidence.
-
-## Historical release status — 2026-12-04
-The public source is available on [GitHub](https://github.com/md-suleiman/nestly). The Vercel project is linked to main and its production domain is assigned. The application passed the production migration and cross-role workflow against an isolated PostgreSQL server. Production is live on https://nestlypg.vercel.app with the primary workflows verified. The public catalogue awaits genuine owner submissions. See HANDOFF.md for release instructions.
-
-The final scrollbar/filter polish was pushed as `929f008` and its Vercel Production deployment reported Ready. Live Chromium verification confirmed the homepage, Explore filter apply/clear behavior, Trust Score guide, working vertical scrolling, and no horizontal overflow; production currently returns an honest empty-listing state.

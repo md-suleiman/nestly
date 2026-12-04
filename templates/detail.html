@@ -11,7 +11,7 @@
         <h1>{{ p.name }}</h1>
         <p>{{ icon('pin', 16) }} {{ p.address }}, {{ p.locality }}, {{ p.city }}</p>
       </div>
-      {% if me and me.role=="student" %}<form method="post" action="/pg/{{p.id}}/save">{{token()}}{% if saved %}<input type="hidden" name="remove" value="1">{% endif %}<button class="outline">{{ 'Remove saved home' if saved else 'Save home' }}</button></form>{% endif %}
+      {% if me and me.role=="student" and (not practice_account or p.demo) %}<form method="post" action="/pg/{{p.id}}/save">{{token()}}{% if saved %}<input type="hidden" name="remove" value="1">{% endif %}<button class="outline">{{ 'Remove saved home' if saved else 'Save home' }}</button></form>{% endif %}
       <form method="post" action="/compare"><input type="hidden" name="action" value="{{'remove' if p.id in comparison else 'add'}}">
         {{ token() }}<input type="hidden" name="pg" value="{{ p.id }}"><button class="outline">{{ icon('compare', 16) }} {{'Remove from comparison' if p.id in comparison else 'Compare PG'}}</button>
       </form>
@@ -52,7 +52,7 @@
             Owner-listed deposit <b>₹{{ '{:,}'.format(p.deposit) }}</b>
           </p>
           <p>{{ p.rooms }} {{'room' if p.rooms==1 else 'rooms'}} available</p>
-          {% if p.demo %}<small class="block">Owner contact unavailable for preview listings.</small>{% else %}<a class="button" href="mailto:{{p.contact}}">{{icon('mail',16)}} Contact owner</a><small class="block">{{p.contact}}</small>{% endif %}
+          {% if p.demo %}<small class="block">Owner contact unavailable for preview listings.</small>{% else %}<a class="button" {% if not practice_account %}data-contact="{{p.id}}" data-csrf="{{session.csrf}}"{% endif %} href="mailto:{{p.contact}}">{{icon('mail',16)}} Contact owner</a><small class="block">{{p.contact}}</small>{% endif %}
         </div>
         <div class="panel trustbox" id="trust-score">
           <h3>{{ icon("shield") }} Nestly Trust Score</h3>
@@ -137,7 +137,7 @@
     {% endfor %}
   </div>
 </section>
-{% if me and me.role=="student" and not p.demo %}
+{% if me and me.role=="student" and not p.demo and not practice_account %}
   {% if verification and verification.status=="approved" %}
     <details class="panel">
       <summary>Share a resident photograph</summary>
@@ -219,10 +219,10 @@
       </form>
     </details>
   {% endif %}
-{% elif not me and not p.demo %}
+{% elif not me and not p.demo and not practice_account %}
   <a class="button" href="/login">Log in to verify residency</a>
 {% endif %}
-{% if me and not p.demo %}
+{% if me and not p.demo and not practice_account %}
   <details class="panel">
     <summary>Report a photograph or listing information</summary>
     <form method="post" action="/pg/{{ p.id }}/report">

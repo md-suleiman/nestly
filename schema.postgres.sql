@@ -21,3 +21,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS pgs_illustration_identity ON pgs(name,city,loc
 ALTER TABLE pgs ADD COLUMN IF NOT EXISTS sharing text not null default 'Unspecified';
 ALTER TABLE pgs ADD COLUMN IF NOT EXISTS gender text not null default 'Unspecified';
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower ON users(lower(email));
+
+CREATE TABLE IF NOT EXISTS practice_reviews(student INTEGER NOT NULL REFERENCES users,pg INTEGER NOT NULL REFERENCES pgs,body TEXT NOT NULL,stars INTEGER NOT NULL,created TEXT NOT NULL,PRIMARY KEY(student,pg));
+CREATE TABLE IF NOT EXISTS pg_activity(pg INTEGER NOT NULL REFERENCES pgs,event TEXT NOT NULL,quantity INTEGER NOT NULL DEFAULT 1,practice INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(pg,event,practice));

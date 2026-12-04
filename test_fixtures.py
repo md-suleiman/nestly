@@ -6,6 +6,10 @@ TEST_PG_NAMES = ("Nestly QA Residence", "Nestly QA Whitefield")
 
 
 def add_evidence(db):
+    residents = [db.execute(
+        "insert into users(name,email,password,role) values(?,?,'unused','student')",
+        ("Fixture resident "+str(i),f"fixture-{i}@qa.invalid"),
+    ).lastrowid for i in (1,2)]
     pgs = []
     for name, locality, rent, ratings in (
         (TEST_PG_NAMES[0], "Koramangala", 15000, (4, 5)),
@@ -19,7 +23,7 @@ def add_evidence(db):
             (name, locality, rent, rent * 2),
         ).lastrowid
         pgs.append(pid)
-        for student, rating in zip((1, 4), ratings):
+        for student, rating in zip(residents, ratings):
             db.execute(
                 "insert into verifications(pg,student,evidence,note,status) values(?,?, '', 'Test evidence approved','approved')",
                 (pid, student),
@@ -41,10 +45,10 @@ def add_evidence(db):
                 (rid, rent * 2, "Still resident", 0, "Test-only deposit terms."),
             )
         db.execute(
-            "insert into photos(pg,uploader,path,source,created) values(?,1,?,'resident',?)",
+            "insert into photos(pg,uploader,path,source,created) values(?,?,?,'resident',?)",
             (
                 pid,
-                "/static/images/update1.jpg",
+                residents[0], "/static/images/update1.jpg",
                 (date.today() - timedelta(days=2)).isoformat(),
             ),
         )

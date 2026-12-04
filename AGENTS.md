@@ -23,3 +23,5 @@ python browser_workflow.py
 The browser checks use temporary databases and cover responsive layouts and cross-role workflows. They require Playwright and Chrome. Do not claim PostgreSQL or production behavior is verified unless it was tested against the actual configured service.
 
 Update README.md, PROJECT_SPEC.md and HANDOFF.md when implementation status or setup changes. Record unverified external integrations and deployment blockers explicitly. Commit each completed working milestone without including instance data, credentials, uploads or other secrets.
+
+Keep shared practice accounts restricted to private workspace updates and Preview favourites. Exclude practice records from public reviews, analytics and Trust Scores. Run the comparison scroll and no-JavaScript checks after any comparison change.

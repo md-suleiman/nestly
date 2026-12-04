@@ -3,6 +3,7 @@
 {% block title %}Compare PGs{% endblock %}
 {% block content %}
   <div class="wrap page" id="comparison-view">
+    <p id="comparison-error" role="alert" hidden>Could not update your comparison. Please try again.</p>
     <div class="eyebrow green">{{ icon('compare', 17) }} SIDE BY SIDE</div>
     <h1>Compare homes</h1>
     <p class="intro">Compare up to three PGs using costs, facilities and recorded resident feedback.</p>
@@ -62,6 +63,12 @@
                 <th scope="row">Selection</th>
                 {% for p in items %}
                   <td data-home="{{ p.name }}">
+                    {% if options %}<form method="post">{{token()}}
+                      <input type="hidden" name="action" value="replace"><input type="hidden" name="pg" value="{{p.id}}">
+                      <label>Replace home<select name="replacement" data-autosubmit required>
+                        <option value="">Select a home</option>{% for o in options %}<option value="{{o.id}}">{{o.name}}</option>{% endfor %}
+                      </select></label><button class="fallback-submit">Replace</button>
+                    </form>{% endif %}
                     <form method="post">
                       {{ token() }}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{ p.id }}">
                       <input type="hidden" name="preferred" value="{{ preferred }}"><button class="outline">Remove</button>
@@ -72,31 +79,24 @@
             </tbody>
           </table>
         </div>
-        <section class="panel value-money" aria-labelledby="value-heading">
-          <h2 id="value-heading">Value for Money</h2>
-          <p>Compare verified resident trust with monthly rent. A preferred locality can slightly influence the recommendation.</p>
-          <form method="get" class="inlineform">
-            <label>Preferred locality
-              <select name="preferred" data-autosubmit>
-                <option value="">No preference</option>
-                {% for locality in localities %}
-                  <option value="{{ locality }}" {{ 'selected' if preferred == locality }}>{{ locality }}</option>
-                {% endfor %}
-              </select>
-            </label>
-            <noscript><button class="outline">Apply preference</button></noscript>
+        <section class="panel match-panel">
+          <h2>Best match for your preference</h2>
+          <form method="post" class="inlineform">
+            {{ token() }}<input type="hidden" name="action" value="preference">
+            <label>Primary preference<select name="priority" data-autosubmit>
+              {% for key,title in [('budget','Budget priority'),('location','Location priority'),('trust','Trust priority')] %}
+              <option value="{{key}}" {{'selected' if key==priority}}>{{title}}</option>{% endfor %}
+            </select></label>
+            <label {% if priority!='location' %}class="locality-choice"{% endif %}>Preferred locality<select name="preferred" data-autosubmit>
+              <option value="">Choose locality</option>{% for area in areas %}<option {{'selected' if area==preferred}}>{{area}}</option>{% endfor %}
+            </select></label>
+            <noscript><button>Apply preference</button></noscript>
           </form>
-          <small>Changing the locality updates the recommendation.</small>
-          {% if best %}
-            <h3>Best match: {{ best.name }}</h3>
-            <p>It offers the strongest balance of verified resident trust and monthly rent among the selected homes.</p>
-          {% elif tied %}
-            <p>There is no single clear winner among the eligible homes.</p>
-          {% elif preview_only %}
-            <p>Preview listings have no resident score and cannot produce a genuine recommendation.</p>
-          {% else %}
-            <p>A recommendation requires at least two selected homes with valid, verified Trust Scores.</p>
-          {% endif %}
+          <div aria-live="polite">
+            {% if winners|length>1 %}<strong>Equally matched homes</strong>{% endif %}
+            {% for p in winners %}<h3>{{p.name}}</h3><small>{{p.locality}} · ₹{{'{:,}'.format(p.rent)}} / month · ₹{{'{:,}'.format(p.deposit)}} deposit{% if p.score is not none %} · Trust {{p.score}}/100{% endif %}</small>{% endfor %}
+            <p>{{reason}}</p>
+          </div>
         </section>
       {% else %}
         <p class="panel">Select a home to start comparing rent, deposits and resident evidence.</p>

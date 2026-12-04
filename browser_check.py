@@ -62,25 +62,46 @@ with sync_playwright() as pw:
             assert offset <= 1, (width, route, "not centered", box, offset)
             if width >= 768:
                 assert 450 <= box["width"] <= 490, (width, route, "unexpected form width", box)
-            email = page.locator(".auth input[type=email]").bounding_box()
+            email = page.locator(".auth input[name=email]").bounding_box()
             password = page.locator(".auth input[type=password]").bounding_box()
-            button = page.locator(".auth button").bounding_box()
+            button = page.locator(".auth button[type=submit]").bounding_box()
             assert abs(email["x"] - password["x"]) <= 1
             assert abs(email["x"] - button["x"]) <= 1
             assert abs(email["width"] - password["width"]) <= 1
             assert abs(email["width"] - button["width"]) <= 1
+        page.goto(root+"/login")
+        page.locator("[name=email]").fill("unknown")
+        page.locator("[name=password]").fill("invalid")
+        page.get_by_role("button",name="Show password").click()
+        assert page.locator("[name=password]").get_attribute("type")=="text"
+        page.get_by_role("button",name="Log in",exact=True).click()
+        assert page.locator(".auth form [role=alert]").is_visible()
+        bounds=page.locator(".auth").bounding_box()
+        assert abs(bounds["x"]+bounds["width"]/2-width/2)<=1
         page.goto(root + "/compare")
-        with page.expect_navigation():
-            page.locator("select[name=pg]").select_option("1")
-        with page.expect_navigation():
-            page.locator("select[name=pg]").select_option("2")
-        with page.expect_navigation():
-            page.locator("select[name=pg]").select_option("3")
-        assert page.locator("select[name=pg]").count() == 0
-        assert page.locator("#comparison-data table th[scope=col]").count() == 4
-        with page.expect_navigation():
-            page.locator("section.value-money select[name=preferred]").select_option("Peenya")
-        assert "preferred=Peenya" in page.url
+        page.evaluate("window.sameDocument = true")
+        def change(selector, value):
+            field=page.locator(selector).first
+            field.scroll_into_view_if_needed()
+            page.evaluate("window.testScroll = scrollY")
+            with page.expect_response(lambda r: r.url.endswith("/compare") and r.request.method=="POST") as result:
+                field.select_option(value)
+            assert result.value.ok
+            page.wait_for_function("pending => document.querySelector('#comparison-view').dataset.revision === pending",arg=str(change.sequence+1))
+            change.sequence+=1
+            assert page.evaluate("window.sameDocument && Math.abs(scrollY-window.testScroll)<=1"),(width,selector)
+        change.sequence=0
+        for pg in ("1","2","3"): change("select[name=pg]",pg)
+        assert page.locator("select[name=pg]").count()==0
+        assert page.locator("#comparison-data table th[scope=col]").count()==4
+        change("select[name=priority]","trust")
+        assert "trust-based recommendation is unavailable" in page.locator(".match-panel").inner_text()
+        change("select[name=priority]","location")
+        change("select[name=preferred]","Peenya")
+        change("select[name=replacement]","4")
+        assert page.locator(".match-panel h3").inner_text()=="Campus Corner"
+        change("select[name=replacement]","1")
+        change("select[name=priority]","budget")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),(width,"populated comparison")
         if width==390:
             import sqlite3
@@ -91,7 +112,12 @@ with sync_playwright() as pw:
             finally:
                 db.close()
             page.locator('#comparison-data').get_by_text("₹9,901",exact=True).wait_for(timeout=15000)
-            page.locator('[data-home="Aster House"] button').click()
+            remove=page.get_by_role("button",name="Remove",exact=True).first
+            remove.scroll_into_view_if_needed()
+            page.evaluate("window.testScroll=scrollY")
+            remove.click()
+            page.locator('#comparison-data [data-home="Aster House"]').first.wait_for(state="detached")
+            assert page.evaluate("window.sameDocument && Math.abs(scrollY-window.testScroll)<=1")
             assert not page.locator('#comparison-data [data-home="Aster House"]').count()
         page.goto(root)
         assert not page.locator("nav a[href='/trust']").count()
@@ -110,13 +136,13 @@ with sync_playwright() as pw:
         assert page.locator(".pgcard").count()==1
         assert "Peenya" in page.locator(".applied").inner_text()
         page.locator(".applied").get_by_role("link",name="Clear all").click()
-        assert page.locator(".pgcard").count()==5
+        assert page.locator(".pgcard").count()==9
         page.get_by_role("button", name="Use my location").click()
         page.wait_for_url("**/explore?**lat=**")
         assert page.locator(".pgcard").first.locator("h3").inner_text() == "Aster House"
         for role in ["owner", "student", "admin"]:
             page.goto(root + "/login")
-            page.get_by_label("Email", exact=True).fill(role + "@nestly.example")
+            page.get_by_label("Email or username", exact=True).fill(role + "@nestly.example")
             page.get_by_label("Password", exact=True).fill((Path(os.environ.get("NESTLY_DATA_DIR") or Path(__file__).parent/"instance")/"preview.key").read_text().strip())
             page.get_by_role("button", name="Log in", exact=True).click()
             assert page.url.endswith("/dashboard"), (width, role, page.url)
@@ -178,10 +204,10 @@ with sync_playwright() as pw:
     for pg_id in ("1", "2"):
         page.locator("select[name=pg]").select_option(pg_id)
         page.get_by_role("button", name="Add to comparison").click()
-    page.locator("section.value-money select[name=preferred]").select_option("Whitefield")
+    page.locator("select[name=priority]").select_option("location")
+    page.locator("select[name=preferred]").select_option("Whitefield")
     page.get_by_role("button", name="Apply preference").click()
-    assert "preferred=Whitefield" in page.url
-    assert "Preview listings have no resident score" in page.locator(".value-money").inner_text()
+    assert page.locator(".match-panel h3").inner_text()=="The Maple Residence"
     print("No-JavaScript comparison and preferred-locality fallback OK")
     nojs.close()
     browser.close()
