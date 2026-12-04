@@ -67,6 +67,9 @@
       <small id="geostatus" role="status"></small>
     </form>
     {% if active %}<div class="applied"><b>Active filters</b>{% for label in active %}<span class="chip">{{label}}</span>{% endfor %}<a href="/explore">Clear all</a></div>{% endif %}
+    {% if illustrative %}
+      <p class="notice sample-notice">Illustrative listings are examples, not accommodation offers. They contain no verified resident evidence.</p>
+    {% endif %}
     <h2>{{ items|length }} {{'home' if items|length==1 else 'homes'}} found</h2>
     <div class="grid">
       {% for p in items %}

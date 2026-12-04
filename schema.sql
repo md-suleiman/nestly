@@ -16,3 +16,4 @@ CREATE TABLE IF NOT EXISTS schema_updates(version INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS uploads(name TEXT PRIMARY KEY, category TEXT NOT NULL, content BLOB NOT NULL);
 CREATE INDEX IF NOT EXISTS reviews_pg_status ON reviews(pg,status);
 CREATE INDEX IF NOT EXISTS photos_pg_status ON photos(pg,status);
+CREATE UNIQUE INDEX IF NOT EXISTS pgs_illustration_identity ON pgs(name,city,locality) WHERE demo=1;

@@ -186,7 +186,9 @@ def number(k, low, high):
 
 def public_pg(pid):
     p = one(
-        "select p.* from pgs p join users u on u.id=p.owner and u.active=1 where p.id=? and p.status='approved'",
+        """select p.* from pgs p join users u on u.id=p.owner
+        where p.id=? and p.status='approved'
+        and (u.active=1 or (p.demo=1 and u.demo=1 and u.role='owner'))""",
         pid,
     )
     if not p:
@@ -198,9 +200,18 @@ def visible():
     return [
         details(g.db, p)
         for p in rows(
-            "select p.* from pgs p join users u on u.id=p.owner and u.active=1 where p.status='approved'"
+            """select p.* from pgs p join users u on u.id=p.owner
+            where p.status='approved'
+            and (u.active=1 or (p.demo=1 and u.demo=1 and u.role='owner'))"""
         )
     ]
+
+
+def genuine_pg(pid):
+    p = public_pg(pid)
+    if p["demo"]:
+        abort(403, "Illustrative listings are read-only.")
+    return p
 
 
 def coordinate(s, limit):
@@ -221,13 +232,19 @@ def home():
     rec = sorted(ps, key=lambda p: p["score"] or -1, reverse=True)
     bangalore = rec
     return view(
-        "home", items=bangalore, suggestions=suggestions(), featured=[p for p in bangalore if p["featured"]]
+        "home",
+        items=bangalore,
+        suggestions=suggestions(),
+        featured=[p for p in bangalore if p["featured"]],
+        illustrative=any(p["demo"] for p in bangalore),
     )
 
 
 def suggestions():
     places={*LOCALITIES, "Bangalore"}
-    for p in rows("select p.name,p.city,p.locality from pgs p join users u on u.id=p.owner where u.active=1 and p.status='approved'"):
+    for p in rows("""select p.name,p.city,p.locality from pgs p join users u on u.id=p.owner
+                     where p.status='approved' and
+                     (u.active=1 or (p.demo=1 and u.demo=1 and u.role='owner'))"""):
         places.update((p["city"],p["locality"],p["name"]))
     return sorted(places)
 
@@ -293,7 +310,13 @@ def explore():
         a.get("sharing"), a.get("gender"), "Available rooms" if a.get("available") else None,
         "Featured" if a.get("featured") else None, *a.getlist("facility")
     ) if label]
-    return view("explore",items=result,suggestions=suggestions(),active=active)
+    return view(
+        "explore",
+        items=result,
+        suggestions=suggestions(),
+        active=active,
+        illustrative=any(p["demo"] for p in result),
+    )
 
 
 
@@ -347,11 +370,36 @@ def compare():
             else:
                 ids = ids + [pid]
         session["compare"] = ids
-        return redirect(url_for("compare"))
+        preferred = request.form.get("preferred", "")
+        return redirect(url_for("compare", preferred=preferred or None))
     homes = {p["id"]:p for p in visible()}
     items = [homes[pid] for pid in ids if pid in homes]
-    return view("compare", items=items, unavailable=[pid for pid in ids if pid not in homes],
-                options=[p for p in homes.values() if p["id"] not in ids])
+    preferred = request.args.get("preferred", "")
+    if preferred not in LOCALITIES:
+        preferred = ""
+    eligible = []
+    for p in items:
+        p["value_index"] = None
+        if p["score"] is not None and p["rent"] > 0:
+            p["value_index"] = round(
+                1000 * p["score"] / p["rent"] * (1.1 if preferred and p["locality"] == preferred else 1),
+                2,
+            )
+            eligible.append(p)
+    leaders = [
+        p for p in eligible
+        if p["value_index"] == max(item["value_index"] for item in eligible)
+    ]
+    best = leaders[0] if len(eligible) >= 2 and len(leaders) == 1 else None
+    return view(
+        "compare",
+        items=items,
+        unavailable=[pid for pid in ids if pid not in homes],
+        options=[p for p in homes.values() if p["id"] not in ids],
+        preferred=preferred,
+        best=best,
+        tied=len(eligible) >= 2 and len(leaders) > 1,
+    )
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -427,26 +475,28 @@ def dashboard():
     if g.user["role"] == "admin":
         return view(
             "admin",
-            users=rows("select id,name,email,role,active from users"),
-            pgs=rows("select * from pgs order by id desc"),
+            pgs=rows("select * from pgs where demo=0 order by id desc"),
             verifies=rows(
-                "select v.*,p.name pgname,u.name username from verifications v join pgs p on p.id=v.pg join users u on u.id=v.student where v.status<>'illustrative' order by v.id desc"
+               "select v.*,p.name pgname,u.name username from verifications v join pgs p on p.id=v.pg join users u on u.id=v.student where v.status<>'illustrative' and p.demo=0 order by v.id desc"
             ),
             reviews=rows(
-                "select r.*,d.amount,d.refund,d.experience,d.dispute,p.name pgname,u.name username,f.*,s.* from reviews r join deposits d on d.review=r.id join food_ratings f on f.review=r.id join safety_ratings s on s.review=r.id join pgs p on p.id=r.pg join users u on u.id=r.student where r.status<>'illustrative' order by r.id desc"
+               "select r.*,d.amount,d.refund,d.experience,d.dispute,p.name pgname,u.name username,f.*,s.* from reviews r join deposits d on d.review=r.id join food_ratings f on f.review=r.id join safety_ratings s on s.review=r.id join pgs p on p.id=r.pg join users u on u.id=r.student where r.status<>'illustrative' and p.demo=0 order by r.id desc"
             ),
             reports=rows(
-                "select r.*,p.name pgname,ph.path from reports r join pgs p on p.id=r.pg left join photos ph on ph.id=r.photo order by r.id desc"
+               "select r.*,p.name pgname,ph.path from reports r join pgs p on p.id=r.pg left join photos ph on ph.id=r.photo where p.demo=0 order by r.id desc"
             ),
+            users=rows("select id,name,email,role,active from users where demo=0"),
         )
     if g.user["role"] == "owner":
         return view(
-            "owner", items=[details(g.db,p) for p in rows("select * from pgs where owner=? order by id desc", uid)]
+            "owner", items=[details(g.db,p) for p in rows("select * from pgs where owner=? and demo=0 order by id desc", uid)]
         )
     return view(
         "student",
         items=sorted(visible(), key=lambda p: p["score"] or -1, reverse=True)[:3],
-        saved=[details(g.db,p) for p in rows("select p.* from favourites f join pgs p on p.id=f.pg join users u on u.id=p.owner where f.student=? and p.status='approved' and u.active=1 order by p.name",uid)],
+        saved=[details(g.db,p) for p in rows("""select p.* from favourites f join pgs p on p.id=f.pg join users u on u.id=p.owner
+                    where f.student=? and p.status='approved' and
+                    (u.active=1 or (p.demo=1 and u.demo=1 and u.role='owner')) order by p.name""",uid)],
         own_reviews=rows("select r.body,r.status,r.overall,r.created,p.name from reviews r join pgs p on p.id=r.pg where r.student=? and r.status<>'illustrative' order by r.id desc",uid),
         activity=rows(
             "select p.name,p.id,v.status,r.status reviewstatus from verifications v join pgs p on p.id=v.pg left join reviews r on r.pg=v.pg and r.student=v.student where v.student=? and v.status<>'illustrative'",
@@ -497,7 +547,12 @@ def stored_image(folder,name):
 @app.route("/media/<name>")
 def media(name):
     if not one(
-        """select ph.id from photos ph join pgs p on p.id=ph.pg join users u on u.id=p.owner and u.active=1 join users author on author.id=ph.uploader and author.active=1 where ph.path=? and ph.status='published' and p.status='approved' and (ph.source='owner' or exists(select 1 from verifications v where v.pg=p.id and v.student=ph.uploader and v.status='approved'))""",
+        """select ph.id from photos ph join pgs p on p.id=ph.pg
+        join users u on u.id=p.owner join users author on author.id=ph.uploader
+        where ph.path=? and ph.status='published' and p.status='approved'
+        and (p.demo=0 or ph.source='owner')
+        and (p.demo=1 or (u.active=1 and author.active=1))
+        and (ph.source='owner' or exists(select 1 from verifications v where v.pg=p.id and v.student=ph.uploader and v.status='approved'))""",
         "/media/" + name,
     ):
         if not g.user or g.user["role"] != "admin":
@@ -508,7 +563,10 @@ def media(name):
 @app.route("/evidence/<int:vid>")
 @role("admin")
 def evidence(vid):
-    v = one("select evidence from verifications where id=?", vid)
+    v = one(
+        "select v.evidence from verifications v join pgs p on p.id=v.pg where v.id=? and p.demo=0",
+        vid,
+    )
     if not v or not v["evidence"]:
         abort(404)
     return stored_image("evidence", v["evidence"])
@@ -519,7 +577,7 @@ def evidence(vid):
 @role("owner")
 def edit(pid=None):
     p = (
-        one("select * from pgs where id=? and owner=?", pid, g.user["id"])
+        one("select * from pgs where id=? and owner=? and demo=0", pid, g.user["id"])
         if pid
         else None
     )
@@ -585,7 +643,7 @@ def edit(pid=None):
 
 
 def verified(pid):
-    public_pg(pid)
+    genuine_pg(pid)
     if not one(
         "select id from verifications where pg=? and student=? and status='approved'",
         pid,
@@ -597,7 +655,7 @@ def verified(pid):
 @app.post("/pg/<int:pid>/verify")
 @role("student")
 def verify(pid):
-    public_pg(pid)
+    genuine_pg(pid)
     prior = one(
         "select status from verifications where pg=? and student=?", pid, g.user["id"]
     )
@@ -692,7 +750,7 @@ def photo(pid):
 @app.post("/pg/<int:pid>/report")
 @role()
 def report(pid):
-    public_pg(pid)
+    genuine_pg(pid)
     photoid = request.form.get("photo") or None
     if photoid and not one(
         "select id from photos where id=? and pg=? and status='published'", photoid, pid
@@ -731,6 +789,14 @@ def moderate(kind, oid):
         abort(400)
     row = one("select * from " + table + " where id=?", oid)
     if not row:
+        abort(404)
+    if kind == "user" and row["demo"]:
+        abort(404)
+    if kind in ("listing", "feature") and row["demo"]:
+        abort(404)
+    if kind in ("verification", "review", "report") and one(
+        "select id from pgs where id=? and demo=1", row["pg"]
+    ):
         abort(404)
     if kind == "user" and row["role"] == "admin":
         abort(403)

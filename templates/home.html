@@ -39,10 +39,10 @@
       <div class="tabs">
         <button class="tab selected" data-tab="recommended">{{ icon('compass', 16) }} Recommended PGs</button><button class="tab" data-tab="featured">{{ icon('spark', 16) }} Featured PGs</button>
       </div>
-      {% if demo %}
-        <span class="muted demotext">Illustrated listings are fictional</span>
-      {% endif %}
     </div>
+    {% if illustrative %}
+      <p class="notice sample-notice">Illustrative listings are examples, not accommodation offers. They contain no verified resident evidence.</p>
+    {% endif %}
     <div id="recommended" class="grid">
       {% for p in items[:4] %}
         {{ card(p) }}{% else %}

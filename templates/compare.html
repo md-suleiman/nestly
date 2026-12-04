@@ -4,65 +4,102 @@
   <div class="wrap page" id="comparison-view">
     <div class="eyebrow green">{{ icon('compare', 17) }} SIDE BY SIDE</div>
     <h1>Compare homes</h1>
-    <p class="intro">Compare up to three PGs using recorded resident feedback.</p>
-    {% for id in unavailable %}<form class="inlineform" method="post">{{token()}}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{id}}"><span>A selected home is currently unavailable.</span><button class="outline">Remove selection</button></form>{% endfor %}
-    {% if options and comparison|length<3 %}
+    <p class="intro">Compare up to three PGs using costs, facilities and recorded resident feedback.</p>
+    {% for id in unavailable %}
       <form class="inlineform" method="post">
-        {{ token() }}<label>Choose a home<select name="pg" data-autosubmit required><option value="">Choose a listing</option>
-        {% for p in options %}
-          <option value="{{ p.id }}">{{ p.name }} · {{ p.locality }}</option>
-        {% endfor %}
-        </select>
-        </label>
+        {{ token() }}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{ id }}">
+        <input type="hidden" name="preferred" value="{{ preferred }}">
+        <span>A selected home is currently unavailable.</span><button class="outline">Remove selection</button>
+      </form>
+    {% endfor %}
+    {% if options and comparison|length < 3 %}
+      <form class="inlineform" method="post">
+        {{ token() }}<input type="hidden" name="action" value="add"><input type="hidden" name="preferred" value="{{ preferred }}">
+        <label>Choose a home<select name="pg" data-autosubmit required>
+          <option value="">Choose a listing</option>
+          {% for p in options %}<option value="{{ p.id }}">{{ p.name }} · {{ p.locality }}</option>{% endfor %}
+        </select></label>
         <button class="fallback-submit">Add to comparison</button>
       </form>
     {% endif %}
     <section id="comparison-data" aria-label="Selected homes">
-    {% if items %}
-      <div class="tablewrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Comparison</th>
-              {% for p in items %}
-                <th>
-                  <a href="/pg/{{ p.id }}">{{ p.name }}</a>
-                  {% if p.demo %}
-                    <small class="block">Illustrated listing</small>
-                  {% endif %}
-                </th>
-              {% endfor %}
-            </tr>
-          </thead>
-          <tbody>
-            {% for label,key in [('Location','locality'),('Monthly rent','rent'),('Owner-listed deposit','deposit'),('Trust Score','score'),('Food / 5','food_score'),('Safety / 5','safety_score'),('Facilities','facilities'),('Approved resident reviews','reviews'),('Available rooms','rooms')] %}
+      {% if items %}
+        <div class="tablewrap">
+          <table>
+            <thead>
               <tr>
-                <th>{{ label }}</th>
+                <th scope="col">Comparison</th>
                 {% for p in items %}
-                  <td data-home="{{p.name}}">
-                    {% if key in ["rent","deposit"] %}₹{{ '{:,}'.format(p[key]) }}{% elif key=="score" %}
-                      {{ p.score if p.score is not none else 'Not enough verified data' }}{% elif key=="reviews" %}
-                      {{ p.reviews|length }}{% elif key=="rooms" %}{{p.rooms}}{% elif key=="locality" %}{{p.locality}}, {{p.city}}
-                {% elif key=="facilities" %}
-                  {{ p.amenities|join(", ") }}{% else %}
-                  {{ p[key] or '—' }}{% endif %}
-              </td>
-            {% endfor %}
-          </tr>
-    {% endfor %}
-    <tr>
-      <th>Selection</th>
-      {% for p in items %}
-        <td data-home="{{p.name}}">
-          <form method="post">
-            {{ token() }}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{ p.id }}"><button class="outline">Remove</button>
+                  <th scope="col">
+                    <a href="/pg/{{ p.id }}">{{ p.name }}</a>
+                    {% if p.demo %}<small class="block">Illustrative example</small>{% endif %}
+                  </th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for label,key in [('Location','locality'),('Monthly rent','rent'),('Owner-listed deposit','deposit'),('Trust Score','score'),('Food rating / 5','food_score'),('Safety rating / 5','safety_score'),('Facilities','facilities'),('Resident reviews','reviews'),('Available rooms','rooms')] %}
+                <tr>
+                  <th scope="row">{{ label }}</th>
+                  {% for p in items %}
+                    <td data-home="{{ p.name }}">
+                      {% if key in ['rent','deposit'] %}₹{{ '{:,}'.format(p[key]) }}
+                      {% elif key == 'score' %}{{ p.score if p.score is not none else 'Not enough verified data' }}
+                      {% elif key == 'reviews' %}
+                        {{ p.reviews|length }} approved
+                        {% if p.reviews %}<p>“{{ p.reviews[0].body }}”</p>{% endif %}
+                      {% elif key == 'rooms' %}{{ p.rooms }}
+                      {% elif key == 'locality' %}{{ p.locality }}, {{ p.city }}
+                      {% elif key == 'facilities' %}{{ p.amenities|join(', ') }}
+                      {% else %}{{ p[key] or '—' }}{% endif %}
+                    </td>
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+              <tr>
+                <th scope="row">Selection</th>
+                {% for p in items %}
+                  <td data-home="{{ p.name }}">
+                    <form method="post">
+                      {{ token() }}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{ p.id }}">
+                      <input type="hidden" name="preferred" value="{{ preferred }}"><button class="outline">Remove</button>
+                    </form>
+                  </td>
+                {% endfor %}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <section class="panel value-money" aria-labelledby="value-heading">
+          <h2 id="value-heading">Value for Money</h2>
+          <form method="get" class="inlineform">
+            <label>Preferred locality
+              <select name="preferred" data-autosubmit>
+                <option value="">No preference</option>
+                {% for locality in localities %}
+                  <option value="{{ locality }}" {{ 'selected' if preferred == locality }}>{{ locality }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <noscript><button class="outline">Apply preference</button></noscript>
           </form>
-        </td>
-      {% endfor %}
-    </tr>
-  </tbody>
-  </table>
+          {% if best %}
+            <h3>{{ best.name }}</h3>
+            <p>Among homes with sufficient verified evidence, {{ best.name }} has the highest value index: {{ best.value_index }} Trust Score points per ₹1,000 of monthly rent.</p>
+          {% elif tied %}
+            <p>The eligible homes are tied on the value index.</p>
+          {% else %}
+            <p>Choose at least two homes with sufficient verified Trust Scores to receive a recommendation.</p>
+          {% endif %}
+          <p>Index = Trust Score × 1,000 ÷ monthly rent. A match with your preferred locality applies a 10% multiplier. Deposits are compared separately; homes without enough verified evidence are excluded.</p>
+          <div class="stat"><span>Value index by selected home</span><span></span></div>
+          {% for p in items %}
+            <div class="stat"><span>{{ p.name }}</span><b>{{ p.value_index if p.value_index is not none else 'Insufficient verified evidence' }}</b></div>
+          {% endfor %}
+        </section>
+      {% else %}
+        <p class="panel">Select a home to start comparing rent, deposits and resident evidence.</p>
+      {% endif %}
+    </section>
   </div>
-{% else %}<p class="panel">Select a home to start comparing rent, deposits and resident evidence.</p>{% endif %}</section>
-</div>
 {% endblock %}

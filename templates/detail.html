@@ -51,7 +51,7 @@
             Owner-listed deposit <b>₹{{ '{:,}'.format(p.deposit) }}</b>
           </p>
           <p>{{ p.rooms }} {{'room' if p.rooms==1 else 'rooms'}} available</p>
-          {% if p.demo %}<p class="muted">This fictional home illustrates the directory. Owner enquiries are unavailable.</p>{% else %}<a class="button" href="mailto:{{p.contact}}">{{icon('mail',16)}} Contact owner</a><small class="block">{{p.contact}}</small>{% endif %}
+          {% if p.demo %}<p class="muted">This illustrative example is not an accommodation offer. It has no verified resident evidence, and owner enquiries are unavailable.</p>{% else %}<a class="button" href="mailto:{{p.contact}}">{{icon('mail',16)}} Contact owner</a><small class="block">{{p.contact}}</small>{% endif %}
         </div>
         <div class="panel trustbox" id="trust-score">
           <h3>{{ icon("shield") }} Nestly Trust Score</h3><strong class="score">{{ p.score if p.score is not none else '—' }}</strong> / 100{% if p.score is none %}
@@ -123,7 +123,7 @@
              loading="lazy"
              alt="{{ ph.source|title }} photo of {{ p.name }}">
         <figcaption>
-          {{'Verified resident update' if ph.source=='resident' else 'Owner photograph'}}
+              {{'Illustrative photograph' if p.demo else ('Verified resident update' if ph.source=='resident' else 'Owner photograph')}}
           <br>
           {{ ph.created }} · Photo #{{ ph.id }}
         </figcaption>
@@ -133,7 +133,7 @@
     {% endfor %}
   </div>
 </section>
-{% if me and me.role=="student" %}
+{% if me and me.role=="student" and not p.demo %}
   {% if verification and verification.status=="approved" %}
     <details class="panel">
       <summary>Share a resident photograph</summary>
@@ -215,6 +215,8 @@
       </form>
     </details>
   {% endif %}
+{% elif p.demo %}
+  <p class="notice">Illustrative listings are read-only and do not accept resident evidence, reviews, deposit reports or photo updates.</p>
 {% elif not me %}
   <a class="button" href="/login">Log in to verify residency</a>
 {% endif %}
