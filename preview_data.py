@@ -363,3 +363,86 @@ def seed(db, catalogue_owner, hosted=False):
         db.execute("update practice_photos set caption='Study corner' where caption=?",
                    ("Sample update: the quiet study corner I used after class.",))
         db.execute("insert into schema_updates values(8)")
+
+    migrate_presentation_feedback(db,catalogue_owner,users["student"])
+
+
+def migrate_presentation_feedback(db,catalogue_owner,student):
+    if not db.execute("select 1 from schema_updates where version=9").fetchone():
+        extend_catalogue_feedback(db, catalogue_owner)
+        db.execute("delete from practice_reviews where student=?", (student,))
+        db.execute("insert into schema_updates values(9)")
+
+
+# Each entry describes a distinct fictional stay. Baseline feedback and any
+# student-authored stay feedback are retained when upgrading an active database.
+ADDITIONAL_FEEDBACK = {
+    "The Maple Residence": [
+        (5, "The kitchenette meant I could make dinner after the Whitefield labs closed."),
+    ],
+    "Olive Grove PG": [
+        (2, "Coming back from Electronic City after class, I often missed the dinner window."),
+        (4, "I could leave my notes on the shared study desk while my roommates used the dining room."),
+    ],
+    "Campus Corner": [
+        (5, "The short Peenya commute kept my travel costs low even on six-day weeks."),
+        (3, "In the triple room the middle desk is tight when all three chairs are pulled out."),
+        (4, "Breakfast was ready before my first bus, although the same dishes came around often."),
+    ],
+    "Cedar House": [
+        (4, "I could reach the Yeshwanthpur station without changing buses."),
+        (5, "Afternoon light at the window desk made it a good spot for drawing assignments."),
+        (2, "The quiet-hour rule helped inside, but traffic still carried up from the road."),
+        (4, "The caretaker explained the visitor register before my parents came over."),
+    ],
+    "Juniper Courtyard": [
+        (5, "My Koramangala single room had enough space for a drafting board beside the bed."),
+        (4, "The courtyard breakfast tables stayed shaded until my first class."),
+        (3, "Laundry pickup worked on weekdays; I had to wait until Monday after a weekend trip."),
+        (5, "Housekeeping coordinated with my timetable instead of interrupting lectures."),
+    ],
+    "Brook Lane Studios": [
+        (5, "Power backup kept the desk lamp on through my online viva in Whitefield."),
+        (3, "The kitchenette counter fits one pan comfortably, but batch cooking takes planning."),
+        (4, "Parking my scooter downstairs made the late commute easier."),
+        (5, "Having my own room made night shifts and morning sleep manageable."),
+        (2, "The laundry queue after office hours was longer than I expected."),
+        (4, "I liked cooking on weekdays and keeping leftovers in the studio."),
+    ],
+    "Metro Study House": [
+        (5, "The Yeshwanthpur metro connection saved me a change on my college route."),
+        (3, "With three desks in use, video calls worked better in the common area."),
+        (2, "I missed the vegetarian dinner after my evening practicals twice."),
+        (4, "The entry camera and staffed reception made late arrivals straightforward."),
+        (3, "Wi-Fi held up for notes but slowed when all three roommates streamed lectures."),
+        (4, "Meal costs were predictable, which helped with my internship budget."),
+        (5, "The early breakfast slot worked well on days I took the first metro."),
+    ],
+    "Fern Terrace": [
+        (4, "The packed lunch travelled well on my Electronic City shuttle."),
+        (3, "My roommate and I had to plan laundry around the busiest evening slot."),
+        (5, "Regional dinner nights were a welcome change from canteen food."),
+        (2, "I could hear the dining area from my bed during the second dinner sitting."),
+        (4, "A double room gave me enough desk space for my electronics kit."),
+        (3, "The packed lunch was handy, although the portions varied through the week."),
+        (5, "The manager kept our room together when my roommate extended her stay."),
+        (4, "Wi-Fi reached the terrace seating, so I could revise there before dinner."),
+    ],
+}
+
+
+def extend_catalogue_feedback(db, owner):
+    for name, notes in ADDITIONAL_FEEDBACK.items():
+        pg = db.execute("select id,deposit,locality from pgs where owner=? and demo=1 and name=?",
+                        (owner,name)).fetchone()
+        for index, (stars, body) in enumerate(notes):
+            # Use the recorded stay rating as the baseline for category ratings.
+            # The remaining fields describe this fictional deposit and stay.
+            delayed = stars <= 2
+            db.execute("""insert into preview_feedback(pg,source,body,overall,cleanliness,management,
+                taste,hygiene,variety,meal_quality,security,cctv,neighborhood,curfew,amount,refund,
+                dispute,experience,resident_context,created) values(?,'sample',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (pg["id"],body,stars,stars,stars,stars,min(5,stars+1),max(1,stars-1),stars,
+                 min(5,stars+1),stars,stars,stars,pg["deposit"],"Delayed" if delayed else "Returned",
+                 int(delayed),"The refund needed a follow-up." if delayed else "The listed deposit was returned.",
+                 pg["locality"]+" stay",(date.today()-timedelta(days=15+index*9)).isoformat()))

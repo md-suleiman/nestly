@@ -1,5 +1,14 @@
 # Nestly handoff
 
+## December 5 • Presentation scores and linked feedback
+
+Migration 9 adds property-specific feedback to the existing nine-home catalogue. The initial counts range from three to eleven. Later student submissions can change those counts. The migration removes the shared student's obsolete independent history while preserving authored feedback linked to stays. Verified evidence and scores remain in their original fields and tables.
+
+Presentation scoring uses five equal categories, with feedback coverage and dated stay photographs serving as the illustrative counterparts to verified review coverage and resident photo updates. Discovery uses the relevant display score. Mixed comparisons rank only verified scores, and comparisons consisting entirely of catalogue homes rank their presentation scores. Equal leaders remain tied.
+
+PostgreSQL fresh setup, upgrade from the actual f8541a5 build, and repeated migration were exercised in isolated schemas. For the next release run the unit suite, browser_check.py, browser_workflow.py and build.py. Check the deployment SHA and verify Explore score sorting, Trust priority and the student's Review history on the public alias.
+
+
 ## December 5 • Catalogue galleries and residency requests
 
 Migration 8 installs curated stock galleries on the nine catalogue homes and adds separate illustrative feedback to the original private owner listing. Each listing has one cover and two additional gallery images; uploaded contributions remain separate. Shared owner access to a workspace detail page is owner-scoped. Genuine verification requests record the submission date on each submission, including resubmission. Older requests without a recorded date retain that distinction. Evidence downloads require administrator access.

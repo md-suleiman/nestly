@@ -43,18 +43,10 @@ with sync_playwright() as pw:
                 "(els)=>els.every(e=>!e.complete||e.naturalWidth>0)"
             ), (width, route, "broken image")
             if route == "/":
-                for name in (
-                    "Aster House",
-                    "The Maple Residence",
-                    "Olive Grove PG",
-                    "Campus Corner",
-                    "Cedar House",
-                ):
-                    assert page.get_by_role("heading", name=name, exact=True).is_visible(), (
-                        width,
-                        "missing homepage listing",
-                        name,
-                    )
+                cards=page.locator("#recommended .pgcard")
+                assert cards.count()==5
+                scores=[int(text.split("/100")[0].strip()) for text in cards.locator(".trustpill").all_inner_texts()]
+                assert scores==sorted(scores,reverse=True)
         for route in ("/login", "/register"):
             page.goto(root + route)
             box = page.locator(".auth").bounding_box()
@@ -95,7 +87,7 @@ with sync_playwright() as pw:
         assert page.locator("select[name=pg]").count()==0
         assert page.locator("#comparison-data table th[scope=col]").count()==4
         change("select[name=priority]","trust")
-        assert "trust-based recommendation is unavailable" in page.locator(".match-panel").inner_text()
+        assert "Highest presentation score" in page.locator(".match-panel").inner_text()
         change("select[name=priority]","location")
         change("select[name=preferred]","Peenya")
         change("select[name=replacement]","4")
@@ -137,6 +129,7 @@ with sync_playwright() as pw:
         assert "Peenya" in page.locator(".applied").inner_text()
         page.locator(".applied").get_by_role("link",name="Clear all").click()
         assert page.locator(".pgcard").count()==9
+        page.wait_for_selector("html.js",state="attached")
         page.get_by_role("button", name="Use my location").click()
         page.wait_for_url("**/explore?**lat=**")
         assert page.locator(".pgcard").first.locator("h3").inner_text() == "Aster House"

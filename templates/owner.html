@@ -25,7 +25,8 @@
         </div>
         <div class="metrics owner-analytics" aria-label="Listing analytics"><span><b>{{p.views}}</b> views</span><span><b>{{p.enquiries}}</b> contact clicks</span><span><b>{{p.saves}}</b> saves</span></div>
         <section class="owner-feedback"><h3>{{icon("star",18)}} {{'Illustrative feedback' if p.demo else 'Resident feedback'}}</h3>
-        {% for r in (p.sample_reviews if p.demo else p.reviews) %}<article class="entry"><small>{{r.created}} · {{r.overall}}/5</small><p>{{r.body}}</p></article>
+        {% if p.feedback %}<p>{{p.feedback|length}} reviews · {{'%.1f'|format(p.display_stats.overall)}}/5 overall · Food {{p.display_food_score}}/5 · Safety {{p.display_safety_score}}/5</p>{% endif %}
+        {% for r in p.feedback %}<article class="entry"><small>{{r.created}} · {{r.overall}}/5</small><p>{{r.body}}</p></article>
         {% else %}<p>No feedback for this listing yet.</p>{% endfor %}</section>
         <div class="actions"><a class="outline" href="/owner/{{ p.id }}/edit">Edit listing</a><a class="button" href="/owner/{{p.id}}/edit#gallery">Manage photographs</a></div>
 

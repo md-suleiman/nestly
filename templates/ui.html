@@ -46,7 +46,6 @@
     {% if p.featured %}
       <b class="feature">{{ icon('spark', 13) }} Featured</b>
     {% endif %}
-    {% if p.demo %}<span class="preview-badge card-preview-badge">Concept home</span>{% endif %}
     </a>
     <div class="cardbody">
       <div class="line">
@@ -54,7 +53,7 @@
         {% if p.demo %}
           <span class="rating">{{ icon('star', 14) }} {{ '%.1f'|format(p.sample_stats.overall) if p.sample_stats.overall is not none else 'Not rated' }} <small>({{ p.sample_count }})</small></span>
         {% else %}
-          <span class="rating">{{ icon('star', 14) }} {{ '%.1f'|format(p.stats.overall) if p.stats.overall is not none else 'Not rated' }}</span>
+          <span class="rating">{{ icon('star', 14) }} {{ '%.1f'|format(p.stats.overall) if p.stats.overall is not none else 'Not rated' }} <small>({{p.feedback|length}})</small></span>
         {% endif %}
       </div>
       <h3>
@@ -63,12 +62,12 @@
       <div class="metrics">
         <span>{{ icon('food', 15) }} Food <b>{{ p.display_food_score if p.display_food_score is not none else 'Not rated' }}</b></span><span>{{ icon('shield', 15) }} Safety <b>{{ p.display_safety_score if p.display_safety_score is not none else 'Not rated' }}</b></span>
       </div>
-      {% if p.demo %}<small class="sample-label">Illustrative feedback · {{ p.sample_count }} reviews</small>{% endif %}
+
       <div class="cardfoot">
         <div>
           <b class="price">₹{{ '{:,}'.format(p.rent) }}</b><small> / month</small><small class="block">Deposit ₹{{ '{:,}'.format(p.deposit) }}</small>
-        </div><a href="/pg/{{p.id}}#trust-score" class="trustpill">{{ icon('shield', 16) }} {% if p.score is not none %}
-          {{ p.score }}/100 Trust{% else %}{{ score_status(p) }}{% endif %}
+        </div><a href="/pg/{{p.id}}#trust-score" class="trustpill">{{ icon('shield', 16) }} {% if p.display_score is not none %}
+          {{ p.display_score }}/100 {{ "Presentation" if p.demo else "Trust" }}{% else %}{{ score_status(p) }}{% endif %}
       </a>
     </div>
     {% if p.distance is defined and p.distance is not none %}

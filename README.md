@@ -1,7 +1,7 @@
 # Nestly
 
 [Open Nestly](https://nestlypg.vercel.app) · [Source repository](https://github.com/md-suleiman/nestly)
-Real Reviews, Real Residents, Real Homes.
+Explore the presentation catalogue with illustrative feedback and simulated scores.
 
 Nestly is a locally runnable student accommodation directory with persistent authentication, owner-managed listings, residency evidence, moderated reviews and evidence-based Trust Scores.
 
@@ -16,7 +16,7 @@ python -m venv .venv
 
 Open http://127.0.0.1:5128. On Linux/macOS use `.venv/bin/python` in place of the Windows interpreter path. If the dependencies are already installed, `python app.py` is sufficient.
 
-First startup applies schema.sql, creates a local session signing key and seeds nine Bangalore Preview listings. Subsequent runs reuse the same database. These fictional properties, sample feedback and photos are not accommodation offers or genuine resident evidence. All nine listings have Illustrative feedback, but no genuine resident reviews, resident evidence or Trust Scores. Real users cannot submit to Preview listings; the shared practice student has a separate, isolated practice stay/review/photo workflow. Images, fonts and CSS are bundled for offline browsing. The server must remain running while you use the application.
+First startup applies schema.sql, creates a local session signing key and seeds nine Bangalore Preview listings. Subsequent runs reuse the same database. These fictional properties, sample feedback and photos are not accommodation offers or genuine resident evidence. All nine listings have Illustrative feedback, but no genuine resident reviews, resident evidence or verified Trust Scores. Real users cannot submit to Preview listings; the shared practice student has a separate, isolated practice stay/review/photo workflow. Images, fonts and CSS are bundled for offline browsing. The server must remain running while you use the application.
 
 ## Demo logins
 | Role | Email | Password |
@@ -38,13 +38,13 @@ The password for these local demo accounts is generated on first startup and sto
 8. Log in as the shared `pgowner` practice account to edit its private listing and add, choose the cover, or remove owner photographs. Resident photographs are not manageable by listing owners.
 
 ## Trust and verification
-The five categories each contribute 20% of the final score. Food and safety average their four numeric subratings. Deposit transparency measures the percentage of verified deposit reports matching the listed amount without a dispute, delay or denial. Two distinct approved resident reviews earn full review-coverage points. A verified resident photo uploaded in the last 30 days earns full recency points. The score appears only after two distinct active, approved residents have complete published reviews. Homes without published scores are labelled “Not rated yet” or “Awaiting verified resident feedback”; Preview homes show “Trust score unavailable”.
+The five categories each contribute 20% of the final score. Food and safety average their four numeric subratings. Deposit transparency measures the percentage of verified deposit reports matching the listed amount without a dispute, delay or denial. Two distinct approved resident reviews earn full review-coverage points. A verified resident photo uploaded in the last 30 days earns full recency points. The score appears only after two distinct active, approved residents have complete published reviews. Homes without published scores are labelled “Not rated yet” or “Awaiting verified resident feedback”; presentation homes show a separate simulated score.
 
 Visit /trust for the user-facing explanation. Removing residency approval, moderating a review, hiding a photo or disabling its author affects the next calculation. Preview photographs are distinct from resident updates and owner galleries. Real upload provenance is assigned by the server. Verification is a human decision based on the submitted evidence. The upload date records submission time.
 
-Comparison updates in place and preserves position and selections. Budget ranks first-month rent plus deposit, with monthly rent breaking ties. Location prefers an exact locality, then the closest known coordinates. Trust compares published scores only. Equal matches are shown together.
+Comparison updates in place and preserves position and selections. Budget ranks first-month rent plus deposit, with monthly rent breaking ties. Location prefers an exact locality, then the closest known coordinates. Trust compares presentation scores for an all-catalogue selection. If a genuine home is selected, only published verified scores qualify. Equal matches are shown together.
 
-The shared student and owner accounts have separate private practice records. The student has three illustrated reviews and two saved homes. The owner has an editable private listing and example performance totals. Contact clicks count use of the email link. They do not confirm an email was sent.
+The shared student and owner accounts have separate private practice records. The student has one seeded stay-linked review and two saved homes. The owner has an editable private listing and example performance totals. Contact clicks count use of the email link. They do not confirm an email was sent.
 
 ## Architecture and persistence
 - app.py contains HTTP routes, validation, authentication, role and ownership checks, moderation and image processing.

@@ -231,7 +231,7 @@ def coordinate(s, limit):
 @app.route("/")
 def home():
     ps = visible()
-    rec = sorted(ps, key=lambda p: p["score"] or -1, reverse=True)
+    rec = sorted(ps, key=lambda p: p["display_score"] if p["display_score"] is not None else -1, reverse=True)
     bangalore = rec
     return view(
         "home",
@@ -282,7 +282,7 @@ def explore():
             continue
         if rent is not None and p["rent"] > rent:
             continue
-        if score is not None and (p["score"] is None or p["score"] < score):
+        if score is not None and (p["display_score"] is None or p["display_score"] < score):
             continue
         if (
             dist is not None
@@ -302,7 +302,7 @@ def explore():
         "price_desc": lambda p: -p["rent"],
         "distance": lambda p: p["distance"] if p["distance"] is not None else math.inf,
     }
-    result.sort(key=sorts.get(a.get("sort"), lambda p: -(p["score"] or -1)))
+    result.sort(key=sorts.get(a.get("sort"), lambda p: -(p["display_score"] if p["display_score"] is not None else -1)))
     active = [label for label in (
         a.get("q") or area, f"Rent up to ₹{rent:,.0f}" if rent is not None else None,
         f"Trust Score ≥ {score:g}" if score is not None else None,
@@ -344,7 +344,7 @@ def detail(pid):
                       f.meal_quality,f.security,f.cctv,f.neighborhood,f.curfew,
                       f.amount,f.refund,f.dispute,f.experience,f.residency_status
                from practice_stays s
-               left join preview_feedback f on f.practice_stay=s.id
+               left join preview_feedback f on f.practice_stay=s.id and f.pg=s.pg
                where s.pg=? and s.student=?""",
             pid,
             g.user["id"],
@@ -392,10 +392,13 @@ def recommendation(items, priority, preferred):
         ranked = [(p["rent"] + p["deposit"], p["rent"], p) for p in items]
         reason = "Lowest upfront cost including the first month’s rent and deposit. Lower monthly rent breaks an upfront-cost tie."
     elif priority == "trust":
-        ranked = [(-p["score"], 0, p) for p in items if not p["demo"] and p["score"] is not None]
+        presentation = all(p["demo"] for p in items)
+        key = "presentation_score" if presentation else "score"
+        ranked = [(-p[key], 0, p) for p in items if p[key] is not None]
         if not ranked:
-            return [], "A trust-based recommendation is unavailable until a selected home has sufficient verified evidence."
-        reason = "Highest available Trust Score among the selected homes with verified resident evidence."
+            return [], "A trust-based recommendation is unavailable until a selected home has sufficient verified evidence." if not presentation else "More illustrative feedback is needed for a presentation ranking."
+        reason = ("Highest presentation score from the selected homes’ illustrative feedback."
+                  if presentation else "Highest available Trust Score among the selected homes with verified resident evidence.")
     else:
         if not preferred:
             return [], "Choose your preferred locality to find the closest match."
@@ -564,19 +567,18 @@ def dashboard():
     return view(
         "student",
         items=sorted(
-            (p for p in visible() if p["score"] is not None),
-            key=lambda p: p["score"],
+            (p for p in visible() if p["display_score"] is not None),
+            key=lambda p: p["display_score"],
             reverse=True,
         )[:3],
         saved=[details(g.db,p) for p in rows("""select p.* from favourites f join pgs p on p.id=f.pg join users u on u.id=p.owner
                     where f.student=? and p.status='approved' and
                     (u.active=1 or (p.demo=1 and u.demo=1 and u.role='owner')) order by p.name""",uid)],
-        practice_reviews=rows("select p.name,r.* from practice_reviews r join pgs p on p.id=r.pg where r.student=? order by r.created desc",uid) if shared_account(g.user) else [],
         practice_stays=rows(
             """select s.*,p.name,p.locality,p.city,f.id feedback_id,f.body,f.overall,
                       f.created feedback_created
                from practice_stays s join pgs p on p.id=s.pg
-               left join preview_feedback f on f.practice_stay=s.id
+               left join preview_feedback f on f.practice_stay=s.id and f.pg=s.pg
                where s.student=? order by s.start_date desc""",
             uid,
         ) if shared_account(g.user) else [],
@@ -953,7 +955,7 @@ def practice_review(pid):
         abort(403, "Feedback is available only for an assigned stay.")
     stay = one(
         """select s.id,s.status,f.id feedback_id from practice_stays s
-           left join preview_feedback f on f.practice_stay=s.id
+           left join preview_feedback f on f.practice_stay=s.id and f.pg=s.pg
            where s.pg=? and s.student=? and s.practice_verified=1""",
         pid,
         g.user["id"],

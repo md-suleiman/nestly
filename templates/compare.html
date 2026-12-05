@@ -34,26 +34,24 @@
                 {% for p in items %}
                   <th scope="col">
                     <a href="/pg/{{ p.id }}">{{ p.name }}</a>
-                    {% if p.demo %}<small class="block"><span class="preview-badge">Concept home</span></small>{% endif %}
                   </th>
                 {% endfor %}
               </tr>
             </thead>
             <tbody>
-              {% for label,key in [('Location','locality'),('Monthly rent','rent'),('Owner-listed deposit','deposit'),('Trust Score','score'),('Food rating / 5','food_score'),('Safety rating / 5','safety_score'),('Facilities','facilities'),('Resident reviews','reviews'),('Available rooms','rooms')] %}
+              {% for label,key in [('Location','locality'),('Monthly rent','rent'),('Owner-listed deposit','deposit'),('Trust Score','score'),('Food rating / 5','food_score'),('Safety rating / 5','safety_score'),('Facilities','facilities'),('Feedback','reviews'),('Available rooms','rooms')] %}
                 <tr>
                   <th scope="row">{{ label }}</th>
                   {% for p in items %}
                     <td data-home="{{ p.name }}">
                       {% if key in ['rent','deposit'] %}₹{{ '{:,}'.format(p[key]) }}
-                      {% elif key == 'score' %}{{ p.score ~ '/100' if p.score is not none else score_status(p) }}
+                      {% elif key == 'score' %}{{ p.display_score ~ '/100' if p.display_score is not none else score_status(p) }}{% if p.demo and p.display_score is not none %} · Presentation{% endif %}
                       {% elif key == 'reviews' %}
-                        {{ p.reviews|length }} approved
-                        {% if p.reviews %}<p>“{{ p.reviews[0].body }}”</p>{% endif %}
+                        {{ p.feedback|length }} {{'illustrative' if p.demo else 'approved'}}{% if p.feedback %} · {{'%.1f'|format(p.display_stats.overall)}}/5<p>“{{p.feedback[0].body}}”</p>{% endif %}
                       {% elif key == 'rooms' %}{{ p.rooms }}
                       {% elif key == 'locality' %}{{ p.locality }}, {{ p.city }}
                       {% elif key == 'facilities' %}{{ p.amenities|join(', ') }}
-                      {% elif key in ['food_score','safety_score'] %}{{ p[key] if p[key] is not none else 'Not rated' }}
+                      {% elif key in ['food_score','safety_score'] %}{{ p['display_' ~ key] if p['display_' ~ key] is not none else 'Not rated' }}
                       {% else %}{{ p[key] or '—' }}{% endif %}
                     </td>
                   {% endfor %}
@@ -94,7 +92,7 @@
           </form>
           <div aria-live="polite">
             {% if winners|length>1 %}<strong>Equally matched homes</strong>{% endif %}
-            {% for p in winners %}<h3>{{p.name}}</h3><small>{{p.locality}} · ₹{{'{:,}'.format(p.rent)}} / month · ₹{{'{:,}'.format(p.deposit)}} deposit{% if p.score is not none %} · Trust {{p.score}}/100{% endif %}</small>{% endfor %}
+            {% for p in winners %}<h3>{{p.name}}</h3><small>{{p.locality}} · ₹{{'{:,}'.format(p.rent)}} / month · ₹{{'{:,}'.format(p.deposit)}} deposit{% if p.display_score is not none %} · {{ "Presentation" if p.demo else "Trust" }} {{p.display_score}}/100{% endif %}</small>{% endfor %}
             <p>{{reason}}</p>
           </div>
         </section>

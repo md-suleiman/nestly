@@ -1,6 +1,8 @@
 """Integration tests run against an isolated, freshly seeded temporary directory."""
 
 import io
+import sqlite3
+from statistics import mean
 import os
 import tempfile
 import unittest
@@ -19,6 +21,8 @@ from summaries import summary, generate
 from test_fixtures import add_evidence, TEST_PG_NAMES
 with connect(DATA/"nestly.sqlite3") as setup_db:
     TEST_PG_ID, TEST_PG_SECOND_ID = add_evidence(setup_db)
+    baseline = sqlite3.connect(":memory:")
+    setup_db.backup(baseline)
 setup_db.close()
 
 def picture():
@@ -33,6 +37,7 @@ class Workflows(unittest.TestCase):
         app.config["TESTING"] = True
         self.client = app.test_client()
         self.db = connect(DATA / "nestly.sqlite3")
+        baseline.backup(self.db)
         self.addCleanup(self.db.close)
 
     def post(self, client, url, code=302, **fields):
@@ -55,7 +60,12 @@ class Workflows(unittest.TestCase):
             self.post(c,"/login",email=alias,password=alias)
             page=c.get("/dashboard").text
             if alias=="student":
-                self.assertIn("My desk had room",page)
+                history=page.split('id="review-history"')[1].split("</section>")[0]
+                self.assertIn("Juniper Courtyard",history)
+                self.assertEqual(history.count("<article"),1)
+                self.assertIn("The courtyard was a comfortable place", history)
+                self.assertNotIn("Metro Study House",history)
+                self.assertNotIn("My desk had room",history)
                 self.post(c,f"/pg/{TEST_PG_ID}/save",403)
                 self.post(c,f"/pg/{TEST_PG_ID}/verify",403,note="Test")
             else:
@@ -115,15 +125,10 @@ class Workflows(unittest.TestCase):
         home_html = c.get("/").text
         explore_html = c.get("/explore").text
         preview_detail = c.get("/pg/1").text
-        self.assertEqual(home_html.count('class="preview-badge card-preview-badge"'), 5)
-        self.assertEqual(explore_html.count('class="preview-badge card-preview-badge"'), 9)
-        for html in (home_html, explore_html):
-            self.assertNotIn("Illustrative listings are examples", html)
-        self.assertIn('<span class="preview-badge">Concept home</span>', preview_detail)
-        self.assertIn("Trust score unavailable", preview_detail)
-        self.assertNotIn("ILLUSTRATED LISTING", preview_detail)
-        self.assertNotIn("Illustrative photograph", preview_detail)
-        self.assertNotIn("<progress", preview_detail)
+        for html in (home_html,explore_html,preview_detail):
+            self.assertNotIn("Concept home",html)
+        self.assertIn("Presentation Trust Score",preview_detail)
+        self.assertEqual(preview_detail.count("<progress"),5)
         self.assertNotIn("Log in to verify residency", preview_detail)
         previews = self.db.execute(
             "select * from pgs where demo=1 and status='approved' order by id"
@@ -151,7 +156,7 @@ class Workflows(unittest.TestCase):
             self.assertIn("Illustrative feedback", detail_html)
             self.assertNotIn("Verified resident", detail_html)
         self.assertEqual(len(covers), 9)
-        self.assertEqual(feedback_count, 28)
+        self.assertEqual(feedback_count, sum(range(3,12)))
         self.assertEqual(
             self.db.execute(
                 "select count(*) from reviews r join pgs p on p.id=r.pg where p.demo=1"
@@ -196,12 +201,61 @@ class Workflows(unittest.TestCase):
         self.assertIn("Best match for your preference", compared)
         self.assertIn("Lowest upfront cost", compared)
         self.post(c, "/compare", action="preference", priority="trust")
-        self.assertIn("trust-based recommendation is unavailable", c.get("/compare").text)
+        self.assertIn("Highest presentation score", c.get("/compare").text)
         self.assertIn("<noscript>", compared)
         self.assertNotIn("Index =", compared)
         self.assertNotIn("Trust Score points per", compared)
         self.post(c,"/compare",pg=2,action="remove")
         self.assertNotIn('data-home="The Maple Residence"',c.get("/compare").text)
+
+    def test_presentation_filters_sorting_and_ranking(self):
+        from app import recommendation
+        homes=[details(self.db,p) for p in self.db.execute("select * from pgs where demo=1 and status='approved'")]
+        self.assertEqual(sorted(p["sample_count"] for p in homes),list(range(3,12)))
+        distributions={tuple(sum(r["overall"]==star for r in p["feedback"]) for star in range(1,6)) for p in homes}
+        self.assertEqual(len(distributions),9)
+        for p in homes:
+            parts=p["presentation_parts"]
+            self.assertEqual(len(parts),5)
+            self.assertEqual(parts["Food quality"],round(20*mean(r[k] for r in p["feedback"] for k in FOOD),1))
+            self.assertEqual(parts["Safety"],round(20*mean(r[k] for r in p["feedback"] for k in SAFETY),1))
+            self.assertEqual(p["display_score"],round(mean(parts.values())))
+            self.assertIsNone(p["score"])
+            self.assertEqual(p["display_stats"]["overall"],round(mean(r["overall"] for r in p["feedback"]),1))
+        homes.sort(key=lambda p:p["display_score"])
+        low,high=homes[0],homes[-1]
+        self.assertGreater(high["display_score"],low["display_score"])
+        self.assertEqual([p["id"] for p in recommendation([low,high],"trust","")[0]],[high["id"]])
+        listing=self.client.get("/explore?sort=trust&score="+str(low["display_score"]+1)).text
+        positions=[]
+        for p in reversed(homes):
+            card='aria-label="View '+p["name"]+'"'
+            if p["display_score"]>low["display_score"]:
+                positions.append((listing.index(card),p["display_score"]))
+            else: self.assertNotIn(card,listing)
+        ordered=[score for _,score in sorted(positions)]
+        self.assertEqual(ordered,sorted(ordered,reverse=True))
+
+    def test_upgrade_existing_v8_catalogue(self):
+        with tempfile.TemporaryDirectory() as folder:
+            db=connect(Path(folder)/"old.db")
+            try:
+                db.executescript((Path(__file__).parent/"schema.sql").read_text())
+                with patch("preview_data.migrate_presentation_feedback"):
+                    seed_production_sample_catalogue(db)
+                self.assertEqual(db.execute("select count(*) from practice_reviews").fetchone()[0],3)
+                old=db.execute("select id,body from preview_feedback where practice_stay is not null").fetchall()
+                self.assertEqual(len(old),1)
+                db.commit()
+                seed_production_sample_catalogue(db)
+                seed_production_sample_catalogue(db)
+                self.assertEqual(db.execute("select count(*) from practice_reviews").fetchone()[0],0)
+                self.assertEqual(db.execute("select id,body from preview_feedback where practice_stay is not null").fetchall(),old)
+                counts=db.execute("select count(*) from preview_feedback f join pgs p on p.id=f.pg where p.status='approved' group by f.pg order by count(*)").fetchall()
+                self.assertEqual([r[0] for r in counts],list(range(3,12)))
+                self.assertEqual(db.execute("select count(*) from reviews").fetchone()[0],0)
+            finally:
+                db.close()
 
     def test_value_for_money_locality_changes_unique_winner(self):
         with self.client.session_transaction() as sess:
@@ -330,7 +384,7 @@ class Workflows(unittest.TestCase):
             password="local-test-password",
         )
         preview_html = self.client.get("/pg/1").text
-        self.assertIn("Trust score unavailable", preview_html)
+        self.assertIn("Presentation Trust Score", preview_html)
         self.assertNotIn('action="/pg/1/verify"', preview_html)
         self.assertNotIn('action="/pg/1/review"', preview_html)
         self.assertNotIn('action="/pg/1/photo"', preview_html)

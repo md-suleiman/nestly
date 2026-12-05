@@ -332,6 +332,21 @@ def details(db, row):
         if p["demo"]
         else []
     )
+    p["presentation_parts"] = {}
+    p["presentation_score"] = None
+    if p["demo"] and p["sample_count"] >= 2:
+        feedback = p["sample_reviews"]
+        recent_limit = (date.today() - timedelta(days=30)).isoformat()
+        p["presentation_parts"] = {
+            "Food quality": round(20 * mean(r[k] for r in feedback for k in FOOD), 1),
+            "Safety": round(20 * mean(r[k] for r in feedback for k in SAFETY), 1),
+            "Deposit transparency": round(100 * mean(r["amount"] == p["deposit"] and not r["dispute"]
+                and r["refund"] not in ("Delayed","Denied") for r in feedback), 1),
+            "Feedback coverage": min(100, 50 * len(feedback)),
+            "Recent stay photos": 100 if any(recent_limit <= ph["created"] <= date.today().isoformat()
+                for ph in p["sample_photos"]) else 0,
+        }
+        p["presentation_score"] = round(mean(p["presentation_parts"].values()))
     used = {p["cover"]}
     p["gallery"] = []
     for photo in p["photos"]:
@@ -379,6 +394,8 @@ def details(db, row):
         if len(rs) >= 2
         else None
     )
+    p["display_score"] = p["presentation_score"] if p["demo"] else p["score"]
+    p["feedback"] = p["sample_reviews"] if p["demo"] else rs
     p["last_review"] = max((r["created"] for r in rs), default=None)
     p["last_photo"] = max((ph["created"] for ph in p["photos"] if ph["source"]=="resident"), default=None)
     return p
