@@ -45,7 +45,7 @@
                   {% for p in items %}
                     <td data-home="{{ p.name }}">
                       {% if key in ['rent','deposit'] %}₹{{ '{:,}'.format(p[key]) }}
-                      {% elif key == 'score' %}{{ p.display_score ~ '/100' if p.display_score is not none else score_status(p) }}{% if p.demo and p.display_score is not none %} · Presentation{% endif %}
+                      {% elif key == 'score' %}{{ p.display_score ~ '/100' if p.display_score is not none else score_status(p) }}
                       {% elif key == 'reviews' %}
                         {{ p.feedback|length }} {{'illustrative' if p.demo else 'approved'}}{% if p.feedback %} · {{'%.1f'|format(p.display_stats.overall)}}/5<p>“{{p.feedback[0].body}}”</p>{% endif %}
                       {% elif key == 'rooms' %}{{ p.rooms }}
@@ -92,7 +92,7 @@
           </form>
           <div aria-live="polite">
             {% if winners|length>1 %}<strong>Equally matched homes</strong>{% endif %}
-            {% for p in winners %}<h3>{{p.name}}</h3><small>{{p.locality}} · ₹{{'{:,}'.format(p.rent)}} / month · ₹{{'{:,}'.format(p.deposit)}} deposit{% if p.display_score is not none %} · {{ "Presentation" if p.demo else "Trust" }} {{p.display_score}}/100{% endif %}</small>{% endfor %}
+            {% for p in winners %}<h3>{{p.name}}</h3><small>{{p.locality}} · ₹{{'{:,}'.format(p.rent)}} / month · ₹{{'{:,}'.format(p.deposit)}} deposit{% if p.display_score is not none %} · Trust Score {{p.display_score}}/100{% endif %}</small>{% endfor %}
             <p>{{reason}}</p>
           </div>
         </section>

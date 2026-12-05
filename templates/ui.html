@@ -16,7 +16,7 @@
   <input type="hidden" name="csrf" value="{{ session.csrf }}">
 {% endmacro %}
 {% macro score_status(p) -%}
-  {%- if p.demo -%}Trust score unavailable
+  {%- if p.demo -%}Trust Score unavailable
   {%- elif p.reviews -%}Awaiting verified resident feedback
   {%- else -%}Not rated yet
   {%- endif -%}
@@ -67,7 +67,7 @@
         <div>
           <b class="price">₹{{ '{:,}'.format(p.rent) }}</b><small> / month</small><small class="block">Deposit ₹{{ '{:,}'.format(p.deposit) }}</small>
         </div><a href="/pg/{{p.id}}#trust-score" class="trustpill">{{ icon('shield', 16) }} {% if p.display_score is not none %}
-          {{ p.display_score }}/100 {{ "Presentation" if p.demo else "Trust" }}{% else %}{{ score_status(p) }}{% endif %}
+          {{ p.display_score }}/100 Trust Score{% else %}{{ score_status(p) }}{% endif %}
       </a>
     </div>
     {% if p.distance is defined and p.distance is not none %}

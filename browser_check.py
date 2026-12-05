@@ -87,7 +87,7 @@ with sync_playwright() as pw:
         assert page.locator("select[name=pg]").count()==0
         assert page.locator("#comparison-data table th[scope=col]").count()==4
         change("select[name=priority]","trust")
-        assert "Highest presentation score" in page.locator(".match-panel").inner_text()
+        assert "Highest Trust Score among the selected catalogue homes" in page.locator(".match-panel").inner_text()
         change("select[name=priority]","location")
         change("select[name=preferred]","Peenya")
         change("select[name=replacement]","4")

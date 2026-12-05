@@ -127,7 +127,8 @@ class Workflows(unittest.TestCase):
         preview_detail = c.get("/pg/1").text
         for html in (home_html,explore_html,preview_detail):
             self.assertNotIn("Concept home",html)
-        self.assertIn("Presentation Trust Score",preview_detail)
+        self.assertNotIn("Presentation Trust Score",preview_detail)
+        self.assertIn(" Trust Score</h3>",preview_detail)
         self.assertEqual(preview_detail.count("<progress"),5)
         self.assertNotIn("Log in to verify residency", preview_detail)
         previews = self.db.execute(
@@ -201,7 +202,7 @@ class Workflows(unittest.TestCase):
         self.assertIn("Best match for your preference", compared)
         self.assertIn("Lowest upfront cost", compared)
         self.post(c, "/compare", action="preference", priority="trust")
-        self.assertIn("Highest presentation score", c.get("/compare").text)
+        self.assertIn("Highest Trust Score among the selected catalogue homes", c.get("/compare").text)
         self.assertIn("<noscript>", compared)
         self.assertNotIn("Index =", compared)
         self.assertNotIn("Trust Score points per", compared)
@@ -384,7 +385,7 @@ class Workflows(unittest.TestCase):
             password="local-test-password",
         )
         preview_html = self.client.get("/pg/1").text
-        self.assertIn("Presentation Trust Score", preview_html)
+        self.assertIn(" Trust Score</h3>", preview_html)
         self.assertNotIn('action="/pg/1/verify"', preview_html)
         self.assertNotIn('action="/pg/1/review"', preview_html)
         self.assertNotIn('action="/pg/1/photo"', preview_html)

@@ -396,8 +396,8 @@ def recommendation(items, priority, preferred):
         key = "presentation_score" if presentation else "score"
         ranked = [(-p[key], 0, p) for p in items if p[key] is not None]
         if not ranked:
-            return [], "A trust-based recommendation is unavailable until a selected home has sufficient verified evidence." if not presentation else "More illustrative feedback is needed for a presentation ranking."
-        reason = ("Highest presentation score from the selected homes’ illustrative feedback."
+            return [], "A trust-based recommendation is unavailable until a selected home has sufficient verified evidence." if not presentation else "More illustrative feedback is needed to calculate a Trust Score."
+        reason = ("Highest Trust Score among the selected catalogue homes."
                   if presentation else "Highest available Trust Score among the selected homes with verified resident evidence.")
     else:
         if not preferred:

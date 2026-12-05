@@ -8,7 +8,7 @@
     <a class="back" href="/explore">Explore PGs / {{ p.locality }}</a>
     <div class="line sectiontitle">
       <div>
-        <div class="eyebrow green">{% if p.demo %}PRESENTATION CATALOGUE{% else %}{{p.status|title}} listing{% endif %}</div>
+        <div class="eyebrow green">{% if p.demo %}ILLUSTRATIVE CATALOGUE{% else %}{{p.status|title}} listing{% endif %}</div>
         <h1>{{ p.name }}</h1>
         <p>{{ icon('pin', 16) }} {{ p.address }}, {{ p.locality }}, {{ p.city }}</p>
         {% if p.demo and p.sample_count %}<p class="sample-rating">{{ icon('star',15) }} <b>{{ '%.1f'|format(p.sample_stats.overall) }}/5</b> · {{ p.sample_count }} illustrative ratings</p>{% endif %}
@@ -58,7 +58,7 @@
           {% if p.demo %}<small class="block">Contact details unavailable.</small>{% else %}<a class="button" {% if not practice_account %}data-contact="{{p.id}}" data-csrf="{{session.csrf}}"{% endif %} href="mailto:{{p.contact}}">{{icon('mail',16)}} Contact owner</a><small class="block">{{p.contact}}</small>{% endif %}
         </div>
         <div class="panel trustbox" id="trust-score">
-          <h3>{{ icon("shield") }} {{ "Presentation Trust Score" if p.demo else "Nestly Trust Score" }}</h3>
+          <h3>{{ icon("shield") }} Trust Score</h3>
           {% if p.display_score is not none %}
             <strong class="score">{{ p.display_score }}</strong> / 100
             {% for k,v in (p.presentation_parts if p.demo else p.parts).items() %}
@@ -68,7 +68,7 @@
               {% endif %}
             {% endfor %}
             <p>Each of the five categories contributes 20% of the final score.</p>
-            {% if p.demo %}<p>Simulated from {{p.sample_count}} illustrative reviews and dated stay photos. This score is separate from verified resident evidence.</p>{% else %}<details><summary>Evidence behind this score</summary>
+            {% if not p.demo %}<details><summary>Evidence behind this score</summary>
               <p>{{p.reviews|length}} approved resident reviews. Latest review: {{p.last_review or "none recorded"}}. Latest resident photograph: {{p.last_photo or "none recorded"}}.</p>
               <p>Food {{p.food_score if p.food_score is not none else "Not rated"}}/5 · Safety {{p.safety_score if p.safety_score is not none else "Not rated"}}/5. Deposit transparency counts matching, undisputed reports without a delayed or denied refund.</p>
             </details>{% endif %}
