@@ -17,7 +17,7 @@
       {% elif b.status=='confirmed' %}<p>The owner can record check-in from the move-in date once the student arrives.</p>{% endif %}
       <div class="actions">
         {% for key,label in actions.items() %}
-          <form method="post" action="/bookings/{{b.id}}/change">{{token()}}
+          <form method="post" action="/bookings/{{b.id}}/change" {% if key in ('cancel','reject','complete','checkin') %}data-confirm="{{label}} for booking #{{b.id}}?"{% endif %}>{{token()}}
             <button name="action" value="{{key}}" class="{{'outline' if key in ('cancel','reject')}}">{{label}}</button>
           </form>
         {% endfor %}

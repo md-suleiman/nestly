@@ -44,7 +44,7 @@
                   <th scope="row">{{ label }}</th>
                   {% for p in items %}
                     <td data-home="{{ p.name }}">
-                      {% if key=='distance' %}{{'%.1f km from '%p.distance ~ preferred if p.distance is not none else ('No coordinates' if preferred else 'Select a locality below')}}
+                      {% if key=='distance' %}{{('%.1f km from '|format(p.distance)) ~ preferred if p.distance is not none else ('No coordinates' if preferred else 'Select a locality below')}}
                       {% elif key=='types' %}{{p.types or p.sharing}}
                       {% elif key=='hygiene' %}{{p.display_stats.hygiene if p.display_stats.hygiene is not none else 'Not rated'}}
                       {% elif key=='fees' and not p.bookable %}Not listed
@@ -58,7 +58,7 @@
                       {% elif key in ['food_score','safety_score'] %}{{ p['display_' ~ key] if p['display_' ~ key] is not none else 'Not rated' }}
                       {% else %}{{ p[key] or '—' }}{% endif %}
                       {% if key=='initial' and not p.bookable %}<small class="block">Rent + deposit estimate</small>{% endif %}
-                      {% for metric,title in [('budget','Lowest initial cost'),('location','Closest match'),('trust','Top Trust Score')] %}
+                      {% for metric,title in [('budget','Budget match'),('location','Closest match'),('trust','Top Trust Score')] %}
                         {% if key=={'budget':'initial','location':'locality','trust':'score'}[metric] and p.id in leaders[metric] and leaders[metric]|length<items|length %}<span class="best">{{title}}</span>{% endif %}
                       {% endfor %}
                     </td>

@@ -87,6 +87,8 @@ def prepare():
         session["csrf"].encode(), request.form.get("csrf", "").encode()
     ):
         abort(400, "This form expired. Reload the page and try again.")
+    if request.method=="POST" and any("\x00" in v for _,v in request.form.items(multi=True)):
+        abort(400,"Remove invalid characters and try again.")
     g.db = database()
     write = request.method == "POST"
     sweep = not write and (request.endpoint == "dashboard" or request.blueprint=="stay") and one(
@@ -100,9 +102,32 @@ def prepare():
         left join session_epochs e on e.account=u.id
         where u.id=? and u.active=1 and coalesce(e.epoch,0)=?""",
         session.get("uid"),session.get("epoch",0))
+    if write and g.user:
+        if request.files:
+            throttle("upload",g.user["id"],30)
+        if request.endpoint=="report":
+            throttle("report",g.user["id"],10)
     if not g.user and "uid" in session:
         session.pop("uid",None)
         session.pop("epoch",None)
+
+
+def opaque_key(value):
+    return hmac.new(app.secret_key.encode(), value.encode(), "sha256").hexdigest()
+
+
+def throttle(category, identity, maximum, seconds=3600):
+    """Reserve a slot in the caller's transaction. Invalid writes roll back."""
+    key = opaque_key(f"{category}:{identity}")
+    now = int(time.time())
+    usage = one("select * from login_attempts where key=?", key)
+    if not usage or now - usage["started"] >= seconds:
+        run("""insert into login_attempts values(?,?,1)
+               on conflict(key) do update set started=excluded.started,attempts=1""",key,now)
+    elif usage["attempts"] >= maximum:
+        abort(429, "This activity is temporarily limited. Please try again later.")
+    else:
+        run("update login_attempts set attempts=attempts+1 where key=?",key)
 
 
 def invalidate(uid):
@@ -121,6 +146,8 @@ def headers(r):
     r.headers["X-Content-Type-Options"] = "nosniff"
     r.headers["X-Frame-Options"] = "DENY"
     r.headers["Referrer-Policy"] = "same-origin"
+    r.headers["Content-Security-Policy"] = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    r.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(self)"
     if request.endpoint != "static":
         r.headers["Cache-Control"] = "private, no-store"
     return r
@@ -317,7 +344,8 @@ def detail(pid):
         else None
     )
     return view(
-        "detail", p=p, saved=bool(g.user and one("select 1 from favourites where student=? and pg=?",g.user["id"],pid)), verification=verification, mine=mine, practice_stay=practice_stay, ai_summary=summary(p)
+        "detail", p=p, stays=checked_stays(pid) if verification and verification["status"]=="approved" else [],
+        saved=bool(g.user and one("select 1 from favourites where student=? and pg=?",g.user["id"],pid)), verification=verification, mine=mine, practice_stay=practice_stay, ai_summary=summary(p)
     )
 
 
@@ -353,8 +381,15 @@ def recommendation(items, priority, preferred):
     if len(items) < 2:
         return [], "Select at least two homes to compare."
     if priority == "budget":
+        # A confirmed inventory price takes precedence over a historical listing estimate.
+        open_homes = [p for p in items if p.get("bookable")]
+        items = open_homes or [p for p in items if not p.get("managed")]
+        if not items:
+            return [], "No selected home has an open bed."
         ranked = [(p["rent"] + p["deposit"] + p.get("fees",0), p["rent"], p) for p in items]
         reason = "Lowest upfront cost including the first month’s rent, deposit and disclosed charges. Lower monthly rent breaks an upfront-cost tie."
+        reason += (" Only homes with open beds are included." if open_homes
+                   else " These are estimates before any unlisted charges.")
     elif priority == "trust":
         presentation = all(p["demo"] for p in items)
         key = "presentation_score" if presentation else "score"
@@ -436,6 +471,7 @@ def register():
         if account not in ("owner","student"): return invalid("Choose a student or PG owner account.")
         if one("select id from users where email=?", email):
             return invalid("This email already has an account.", 409)
+        throttle("register",request.remote_addr,20)
         uid = insert_id(
             "insert into users(name,email,password,role) values(?,?,?,?)",
             name,
@@ -467,13 +503,14 @@ def login():
         if len(identity)>254 or len(password)>256 or ("@" in identity and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",identity)):
             return view("auth", signup=False, error="Enter a valid email address or username."), 400
         email = identity + DOMAIN if identity in ALIASES else identity
-        key = (request.remote_addr or "") + "|" + email
+        key = opaque_key((request.remote_addr or "") + "|" + email)
         now = int(time.time())
         attempt = one("select * from login_attempts where key=?", key)
         if attempt and now - attempt["started"] < 600 and attempt["attempts"] >= 10:
             return view("auth", signup=False, error="Too many attempts. Try again in ten minutes."), 429
         u = one("select * from users where email=? and active=1", email)
         if not u or not check_password_hash(u["password"], password):
+            throttle("failed-login",request.remote_addr,60,600)
             if not attempt or now - attempt["started"] >= 600:
                 run("insert into login_attempts values(?,?,1) on conflict(key) do update set started=excluded.started,attempts=1", key, now)
             else:
@@ -606,7 +643,11 @@ def media(name):
         if g.user and g.user["role"] == "owner"
         else None
     )
-    if not public_photo and not owner_photo:
+    workspace_photo = shared_account(g.user) and one(
+        """select ph.id from room_photos rp join photos ph on ph.id=rp.photo
+           join pgs p on p.id=ph.pg where ph.path=? and ph.status='published'
+           and p.demo=1 and p.status='workspace' and ph.source='owner'""","/media/"+name)
+    if not public_photo and not owner_photo and not workspace_photo:
         if not g.user or g.user["role"] != "admin":
             abort(404)
     return stored_image("media", name)
@@ -720,7 +761,7 @@ def edit(pid=None):
         return done("dashboard", "Listing saved." if data["demo"] else "Listing submitted for admin verification.")
     owner_photos = (
         rows(
-            """select * from photos where pg=? and source='owner' and uploader=?
+            """select * from photos where pg=? and source='owner' and uploader=? and status='published'
                order by is_cover desc,id""",
             pid,
             g.user["id"],
@@ -781,6 +822,8 @@ def manage_owner_photos(pid):
     )
     if not photo:
         abort(404)
+    if action == "cover" and not one("select id from photos where id=? and status='published'",photo_id):
+        abort(409,"A hidden photo cannot be the cover.")
     if action == "cover":
         run("update photos set is_cover=0 where pg=? and source='owner'", pid)
         run("update photos set is_cover=1 where id=?", photo_id)
@@ -788,7 +831,7 @@ def manage_owner_photos(pid):
     if action != "remove":
         abort(400, "Choose a valid gallery action.")
     owner_photo_count = one(
-        "select count(*) as count from photos where pg=? and source='owner' and uploader=?",
+        "select count(*) as count from photos where pg=? and source='owner' and uploader=? and status='published'",
         pid,
         g.user["id"],
     )["count"]
@@ -799,7 +842,7 @@ def manage_owner_photos(pid):
     run("delete from photos where id=? and source='owner' and uploader=?", photo_id, g.user["id"])
     if photo["is_cover"]:
         next_photo = one(
-            """select id from photos where pg=? and source='owner' and uploader=?
+            """select id from photos where pg=? and source='owner' and uploader=? and status='published'
                order by id limit 1""",
             pid,
             g.user["id"],
@@ -847,6 +890,14 @@ def verify(pid):
     )
     housing.alert_admins("Residency evidence awaiting review","/dashboard#residency")
     return done("detail", "Evidence submitted for private admin review.", pid=pid)
+
+
+def checked_stays(pid):
+    # This lookup supplies deposit terms only. It never authorizes resident feedback.
+    return rows("""select k.id,k.unit,k.deposit,k.checked_in from bookings k
+                   join beds b on b.id=k.bed join rooms r on r.id=b.room
+                   where k.student=? and r.pg=? and k.checked_in is not null order by k.id desc""",
+                g.user["id"],pid)
 
 
 @app.post("/pg/<int:pid>/review")
@@ -908,6 +959,13 @@ def review(pid):
         int("dispute" in request.form),
         experience,
     )
+    stays = checked_stays(pid)
+    if stays or request.form.get("stay"):
+        stay = number("stay", 1, 2**31-1)
+        if not any(s["id"]==stay for s in stays):
+            abort(400, "Select your own checked-in stay at this home.")
+        run("""insert into review_stays(review,booking) values(?,?)
+               on conflict(review) do update set booking=excluded.booking""",rid,stay)
     housing.alert_admins("Resident review awaiting moderation","/dashboard#reviews")
     return done(
         "detail", "Review and deposit report submitted for moderation.", pid=pid
@@ -1073,7 +1131,7 @@ def practice_media(name):
 @role()
 def report(pid):
     genuine_pg(pid)
-    photoid = request.form.get("photo") or None
+    photoid = number("photo",1,2**31-1) if request.form.get("photo") else None
     if photoid and not one(
         "select id from photos where id=? and pg=? and status='published'", photoid, pid
     ):
@@ -1137,7 +1195,10 @@ def moderate(kind, oid):
     if kind == "report" and action == "hide photo":
         if not row["photo"]:
             abort(400)
-        run("update photos set status='hidden' where id=?", row["photo"])
+        run("update photos set status='hidden',is_cover=0 where id=?", row["photo"])
+        run("""update photos set is_cover=1
+               where id=(select min(id) from photos where pg=? and source='owner' and status='published')
+               and not exists(select 1 from photos where pg=? and is_cover=1)""",row["pg"],row["pg"])
         action = "resolved"
     if kind == "report" and action == "deactivate listing":
         run("update pgs set status='inactive' where id=?", row["pg"])

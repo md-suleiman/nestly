@@ -251,6 +251,9 @@
           {% endfor %}
           <label>Residency status<select name="residency_status" required><option value="currently">Currently staying</option><option value="previously" selected>Stayed previously</option></select></label>
           <h3>Deposit report</h3>
+          {% if stays %}<label>Checked-in stay<select name="stay" required>
+            {% for stay in stays %}<option value="{{stay.id}}">{{stay.checked_in}} · {{stay.unit}} · Agreed deposit ₹{{stay.deposit}}</option>{% endfor %}
+          </select></label>{% endif %}
           <div class="fields">
             <label>
               Deposit paid (₹)<input type="number" name="amount" required min="0" max="10000000">

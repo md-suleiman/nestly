@@ -103,8 +103,8 @@ def init_catalogue(db, demo, preview_password=None):
                    default 'previously' check(residency_status in ('currently','previously'))"""
             )
         db.execute(
-            """update photos set is_cover=1 where source='owner'
-               and id in (select min(id) from photos where source='owner' group by pg)
+            """update photos set is_cover=1 where source='owner' and status='published'
+               and id in (select min(id) from photos where source='owner' and status='published' group by pg)
                and not exists(select 1 from photos cover where cover.pg=photos.pg
                               and cover.source='owner' and cover.is_cover=1)"""
         )
@@ -280,10 +280,14 @@ def seed_production_sample_catalogue(db):
 
 def reviews(db, pg):
     return db.execute(
-        """select r.*,u.name,f.taste,f.hygiene,f.variety,f.meal_quality,s.security,s.cctv,s.neighborhood,s.curfew,d.amount,d.refund,d.dispute,d.experience
+        """select r.*,u.name,f.taste,f.hygiene,f.variety,f.meal_quality,s.security,s.cctv,s.neighborhood,s.curfew,d.amount,d.refund,d.dispute,d.experience,
+           k.deposit agreed_deposit
     from reviews r join users u on u.id=r.student and u.active=1 and u.demo=0 join verifications v on v.student=r.student and v.pg=r.pg and v.status='approved'
     join food_ratings f on f.review=r.id join safety_ratings s on s.review=r.id join deposits d on d.review=r.id
     join pgs p on p.id=r.pg
+    left join review_stays link on link.review=r.id
+    left join bookings k on k.id=link.booking and k.student=r.student and k.checked_in is not null
+         and exists(select 1 from beds bed join rooms room on room.id=bed.room where bed.id=k.bed and room.pg=r.pg)
     where r.pg=? and r.status='approved' and p.demo=0 order by r.id desc""",
         (pg,),
     ).fetchall()
@@ -291,7 +295,7 @@ def reviews(db, pg):
 
 def details(db, row):
     p = dict(row)
-    p["reviews"] = rs = reviews(db, p["id"])
+    p["reviews"] = rs = [] if p["demo"] else reviews(db, p["id"])
     p["photos"] = [
         dict(r)
         for r in db.execute(
@@ -400,7 +404,7 @@ def details(db, row):
             round(
                 100
                 * mean(
-                    r["amount"] == p["deposit"]
+                    r["amount"] == (r["agreed_deposit"] if r["agreed_deposit"] is not None else p["deposit"])
                     and not r["dispute"]
                     and r["refund"] not in ("Delayed", "Denied")
                     for r in rs
