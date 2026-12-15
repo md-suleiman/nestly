@@ -2,6 +2,8 @@
 
 ## Accommodation journey · feature branch from fba5300
 
+- Final local QA passed 29 tests plus browser_check.py, browser_workflow.py and browser_housing.py across 320, 360, 390, 768, 1024, 1440 and 1920 px. The photo check now waits for the decoded image. Desktop room layout and price alignment were corrected after screenshot review.
+- PostgreSQL in disposable local schemas passed fresh initialization, fba5300 upgrade, repeat production-mode builds, three-role Chrome flow and record preservation after rebuild. Three concurrent PostgreSQL requests for one bed returned 302, 409 and 409. No hosted database was touched.
 - Linked approved resident reports to checked-in booking prices, required independent contact checks and consent, added session revocation, security headers and rate limits. Fixed an isolated catalogue test by keeping the verified evidence query out of fictional listings entirely.
 - Integrated room management, booking state changes, visit replies, receipts, disputes, dashboard records and notifications. Local Chrome, PostgreSQL and SQLite flows reached check-out.
 - Added housing.sql for both databases, isolated workspace inventory and shared web helpers. Existing 19 SQLite tests passed. No production migration applied.
