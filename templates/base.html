@@ -6,9 +6,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#164b3d">
     <title>
-      {% block title %}Find your student home{% endblock %} · Nestly</title><link rel="icon" href="/static/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/style.css"><script defer src="/static/app.js"></script>
+      {% block title %}Find your student home{% endblock %} · Nestly</title><link rel="icon" href="/static/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/product.css"><script defer src="/static/product.js"></script><script defer src="/static/app.js"></script>
   </head>
-  <body>
+  <body data-user="{{me.id if me else ''}}">
     <header>
       <div class="navwrap">
         <a href="/" class="brand" aria-label="Nestly home">
@@ -21,13 +21,14 @@
             <path d="m8 19 12-10 12 10M12 18v12h6v-8h5v8h5V18" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
             <path d="m26 10 4 3" stroke="#ffbe77" stroke-width="3" stroke-linecap="round" />
           </svg>Nestly<span>.</span></a>
-          <nav aria-label="Primary navigation"><a href="/" class="{{'active' if request.endpoint=='home'}}">{{icon('home',17)}} Home</a><a class="{{'active' if request.endpoint in ('explore','detail')}}"
-                                                  href="/explore">{{ icon('compass', 17) }} Explore PGs</a><a class="{{'active' if request.endpoint=='compare'}}" href="/compare">{{ icon('compare', 17) }} Compare{% if comparison %} ({{ comparison|length }}){% endif %}
+          <nav aria-label="Primary navigation"><a href="/" class="{{'active' if request.endpoint=='home'}}">{{icon('home',17)}} Home</a><a class="{{'active' if request.endpoint in ('explore','detail','stay.rooms','stay.checkout')}}"
+                                                  href="/explore">{{ icon('compass', 17) }} Explore PGs</a><a class="{{'active' if request.endpoint=='compare'}}" href="/compare">{{ icon('compare', 17) }} Compare<span data-count>{{" (" ~ comparison|length ~ ")" if comparison}}</span>
             </a>
           </nav>
           <div class="account">
             {% if me %}
-              <a class="button" href="/dashboard">Dashboard{% if unread %}<span class="unread" aria-label="{{unread}} unread">{{unread if unread<10 else '9+'}}</span>{% endif %}</a>
+              <a class="bell" href="/notifications" aria-label="Notifications, {{unread}} unread">{{icon('bell',21)}}{% if unread %}<span class="unread">{{unread if unread<10 else '9+'}}</span>{% endif %}</a>
+              <a class="button" href="/dashboard">Dashboard</a>
               <details class="account-menu">
                 <summary aria-label="Profile menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.7 20a7.4 7.4 0 0 1 14.6 0" stroke-linecap="round"/></svg></summary>
                 <div class="menu-items">
@@ -44,15 +45,34 @@
           </div>
         </div>
       </header>
+      {% if me or trial_active %}
+        <div class="shortcuts"><div class="wrap">
+          {% if me %}
+          {% if me.role=="student" %}<a href="/dashboard#saved">{{icon('heart',16)}} Saved</a>
+          {% elif me.role=="owner" %}<a href="/dashboard#properties">Properties &amp; rooms</a>
+          {% else %}<a href="/dashboard#listings">Moderation</a><a href="/dashboard#accounts">Accounts</a>{% endif %}
+          <a href="/dashboard#bookings" {{'aria-current=page' if request.endpoint=='stay.booking'}}>{{icon('calendar',16)}} {{'My bookings' if me.role=='student' else 'Bookings'}}</a>
+          {% if me.role!='admin' %}<a href="/enquiries" {{'aria-current=page' if request.endpoint=='stay.enquiries'}}>{{icon('mail',16)}} Enquiries &amp; visits</a>{% endif %}
+          <a href="/profile" {{'aria-current=page' if request.endpoint=='profile'}}>Settings</a>
+          {% endif %}
+          {% if trial_active %}<a href="/simulation" {{'aria-current=page' if request.blueprint=='catalogue'}}>Simulated bookings</a>{% endif %}
+        </div></div>
+      {% endif %}
       <main>
         {% for m in get_flashed_messages() %}
           <p role="status" class="notice">{{ m }}</p>
         {% endfor %}
         {% block content %}{% endblock %}
       </main>
+      <div id="feedback" role="status" hidden></div>
+      <dialog id="viewer" aria-label="Accommodation photos">
+        <button type="button" class="close-photo" aria-label="Close gallery">×</button>
+        <div class="viewer-content"></div>
+        <div class="viewer-tools"><button data-step="-1" aria-label="Previous photo">←</button><span aria-live="polite"></span><button data-step="1" aria-label="Next photo">→</button></div>
+      </dialog>
       <footer>
         <div class="wrap line">
-          <b>Nestly.</b><span>Student accommodation discovery and comparison.</span><a href="/trust">How trust works</a>
+          <b>Nestly.</b><span>Discover, compare and request student accommodation.</span><a href="/trust">How trust works</a>{% if not me %}<a href="/register?role=owner">List your PG</a>{% endif %}
         </div>
       </footer>
     </body>

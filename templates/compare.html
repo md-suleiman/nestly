@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% from 'ui.html' import score_status with context %}
+{% from 'ui.html' import score_status, booking_link with context %}
 {% block title %}Compare PGs{% endblock %}
 {% block content %}
   <div class="wrap page" id="comparison-view">
     <p id="comparison-error" role="alert" hidden>Could not update your comparison. Please try again.</p>
     <div class="eyebrow green">{{ icon('compare', 17) }} SIDE BY SIDE</div>
     <h1>Compare homes</h1>
-    <p class="intro">Compare up to three PGs. Costs use the lowest-rent open bed at each home or listing estimates when beds are unavailable. Illustrative homes cannot be booked.</p>
+    <p class="intro">Compare up to three PGs. Compare the selected beds or listing estimates. Mixed comparisons recommend genuine homes only. Illustrative homes cannot be booked.</p>
     {% for id in unavailable %}
       <form class="inlineform" method="post">
         {{ token() }}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{ id }}">
@@ -23,6 +23,25 @@
         </select></label>
         <button class="fallback-submit">Add to comparison</button>
       </form>
+    {% endif %}
+    {% if items %}
+    <div class="compare-heads">
+      {% for p in items %}<article>
+        {% if p.cover %}<img src="{{p.cover}}" alt="Accommodation at {{p.name}}">{% endif %}
+        <div>
+        <small>{{'Illustrative · ' if p.demo}}{{p.locality}}</small>
+        <h2><a href="/pg/{{p.id}}">{{p.name}}</a></h2>
+        {% if p.offers and p.bookable %}
+        <form method="post">{{token()}}<input type="hidden" name="action" value="offer"><input type="hidden" name="pg" value="{{p.id}}">
+          <label>Room to compare<select name="unit" data-autosubmit>{% for r in p.offers if r.open %}<option value="{{r.id}}" {{'selected' if r.id==p.offer_id}}>{{r.number}} · {{r.sharing}} · ₹{{r.rent}}</option>{% endfor %}</select></label>
+          <button class="fallback-submit">Compare room</button>
+        </form>
+        {% endif %}
+        <div class="actions">{{booking_link(p)}}<a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none)}}">View details</a>
+        {% if not p.demo %}<a href="/pg/{{p.id}}/rooms#enquiry">Ask a question</a>{% endif %}
+        <form method="post">{{token()}}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{p.id}}"><button class="textbtn" aria-label="Remove {{p.name}}">Remove</button></form></div>
+        </div></article>{% endfor %}
+    </div>
     {% endif %}
     <section id="comparison-data" aria-label="Selected homes">
       {% if items %}
@@ -44,20 +63,20 @@
                   <th scope="row">{{ label }}</th>
                   {% for p in items %}
                     <td data-home="{{ p.name }}">
-                      {% if key=='distance' %}{{('%.1f km from '|format(p.distance)) ~ preferred if p.distance is not none else ('No coordinates' if preferred else 'Select a locality below')}}
-                      {% elif key=='types' %}{{p.types or p.sharing}}
+                      {% if key=='distance' %}{{('%.1f km from '|format(p.distance)) ~ preferred if p.distance is not none else ('No coordinates' if preferred else 'Choose Location priority below')}}
+                      {% elif key=='types' %}{{p.sharing}}{% if p.types and p.types!=p.sharing %} · All types: {{p.types}}{% endif %}
                       {% elif key=='hygiene' %}{{p.display_stats.hygiene if p.display_stats.hygiene is not none else 'Not rated'}}
-                      {% elif key=='fees' and not p.bookable %}Not listed
+                      {% elif key=='fees' and not p.bookable and not p.simulated %}Not listed
                       {% elif key in ['rent','deposit','fees','initial'] %}₹{{ '{:,}'.format(p[key]) }}
                       {% elif key == 'score' %}{{ p.display_score ~ '/100' if p.display_score is not none else score_status(p) }}
                       {% elif key == 'reviews' %}
                         {{ p.feedback|length }} {{'illustrative' if p.demo else 'approved'}}{% if p.feedback %} · {{'%.1f'|format(p.display_stats.overall)}}/5<p>“{{p.feedback[0].body}}”</p>{% endif %}
-                      {% elif key == 'rooms' %}{{ p.rooms }}{% if p.managed %} · {{p.free_beds}} beds open{% endif %}
+                      {% elif key == 'rooms' %}{{ p.rooms }}{% if p.managed or p.simulated %} · {{p.free_beds}} {{'simulated' if p.simulated}} beds open{% else %} reported by owner{% endif %}
                       {% elif key == 'locality' %}{{ p.locality }}, {{ p.city }}
                       {% elif key == 'facilities' %}{{ p.amenities|join(', ') }}
                       {% elif key in ['food_score','safety_score'] %}{{ p['display_' ~ key] if p['display_' ~ key] is not none else 'Not rated' }}
                       {% else %}{{ p[key] or '—' }}{% endif %}
-                      {% if key=='initial' and not p.bookable %}<small class="block">Rent + deposit estimate</small>{% endif %}
+                      {% if key=='initial' and not p.bookable and not p.simulated %}<small class="block">Rent + deposit estimate</small>{% endif %}
                       {% for metric,title in [('budget','Budget match'),('location','Closest match'),('trust','Top Trust Score')] %}
                         {% if key=={'budget':'initial','location':'locality','trust':'score'}[metric] and p.id in leaders[metric] and leaders[metric]|length<items|length %}<span class="best">{{title}}</span>{% endif %}
                       {% endfor %}
@@ -69,7 +88,7 @@
                 <th scope="row">Selection</th>
                 {% for p in items %}
                   <td data-home="{{ p.name }}">
-                    {% if not p.demo %}<a class="button" href="/pg/{{p.id}}/rooms">Rooms &amp; enquiries</a>{% else %}<a href="/pg/{{p.id}}">View catalogue home</a>{% endif %}
+
                     {% if options %}<form method="post">{{token()}}
                       <input type="hidden" name="action" value="replace"><input type="hidden" name="pg" value="{{p.id}}">
                       <label>Replace home<select name="replacement" data-autosubmit required>

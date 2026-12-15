@@ -1,5 +1,11 @@
 # Nestly handoff
 
+## Customer journey overhaul
+
+- Started from 72557a9 after a live navigation audit. Added a signed-session simulation, price review and authentication return path. A test restore of the encrypted backup and two PostgreSQL builds preserved the original 30 tables. The new simulations table is independent of the payments, reviews and inventory tables.
+- Connected discovery, comparison, saved state, room selection, galleries and review distribution to the existing data. Existing 29 unit tests passed. Browser and release verification continue below in the release notes.
+
+
 ## December 15 · Accommodation release
 
 Start from the current main branch. [PR #1](https://github.com/md-suleiman/nestly/pull/1) merged as 3ba432e. Vercel built that commit for Production and assigned nestlypg.vercel.app. Older sections below describe previous releases.

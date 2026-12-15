@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block title %}Simulated bookings{% endblock %}
+{% block content %}
+<div class="wrap page journey checkout">
+  <a class="back" href="{{'/simulation' if b else '/explore'}}">← {{'Simulated bookings' if b else 'Explore PGs'}}</a>
+  <h1>{{b.name if b else 'Simulated bookings'}}</h1>
+  <p class="fiction-note">Fictional accommodation · No payments · Private to this browser session</p>
+  {% if b %}
+    <div class="profile-grid">
+      <section class="panel">
+        <div class="line"><b>Simulated {{actor}} view</b><span class="state" data-state="{{b.status}}">{{'Checked in' if b.checked_in and not b.checked_out else b.status|title}}</span></div>
+        <h2>Room 101 · Bed {{'ABCD'[b.bed-1]}}</h2>
+        <p>Move-in {{b.move_in}} · {{b.locality}}</p>
+        {% set next_role='owner' if b.status in ['pending','confirmed'] else 'student' %}
+        {% if b.status=='pending' %}<p>The request is awaiting owner approval. A bed is held for 24 hours.</p>
+        {% elif b.status=='accepted' %}<p>Owner accepted. The student has 48 hours to confirm.</p>
+        {% elif b.status=='confirmed' and not b.checked_in %}<p>Confirmed. The simulated owner can advance to move-in day and check the student in.</p>
+        {% elif b.checked_in and not b.checked_out %}<p>Simulated check-in recorded. Check out to release the bed.</p>
+        {% else %}<p>This simulation has ended. The bed is available again.</p>{% endif %}
+        {% if b.expires %}<p><b>Respond by {{b.expires|localtime}}</b></p>{% endif %}
+        {% if actions or next_role!=actor and b.status in ('pending','accepted','confirmed') %}
+          <form method="post">{{token()}}
+            {% if next_role!=actor %}<button name="action" value="switch">Switch to simulated {{next_role}}</button>{% endif %}
+            {% for action,label in actions.items() %}
+            <button name="action" value="{{action}}" class="{{'outline' if action in ['reject','cancel']}}">{{label}}</button>
+            {% endfor %}
+          </form>
+        {% endif %}
+        <div class="actions"><a href="/pg/{{b.pg}}">View property</a><a href="/pg/{{b.pg}}/rooms">Check availability</a></div>
+      </section>
+      <section class="panel"><h2>Simulated costs</h2>
+        {% with cost=dict(rent=b.rent,deposit=b.deposit,fees=0,terms='Refundable in this simulation. No real funds are involved.',cancellation='Cancel before simulated check-in at no charge.') %}{% include 'cost.html' %}{% endwith %}
+      </section>
+    </div>
+  {% else %}
+    {% for item in records %}<section class="panel line"><div><b>{{item.name}}</b> · {{item.move_in}} <span class="state">{{item.status|title}}</span></div><a class="outline" href="/simulation/{{item.id}}">View simulation</a></section>
+    {% else %}<p>Choose a catalogue home in Explore to start a private simulation.</p>{% endfor %}
+    <a class="button" href="/explore">Explore PGs</a>
+  {% endif %}
+</div>
+{% endblock %}

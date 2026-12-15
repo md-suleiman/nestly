@@ -1,0 +1,49 @@
+{% set trial=p.demo and p.status=='approved' %}
+{% if trial %}<p class="fiction-note">Fictional home · Simulated prices and beds are private to this session.</p>{% endif %}
+<p>Choose a bed and move-in date. Review the costs before sending a request.</p>
+{% if not trial %}
+<div class="actions"><a class="outline" href="#enquiry" data-intent="question">{{icon('mail',17)}} Ask a question</a><a class="outline" href="#enquiry" data-intent="visit">{{icon('calendar',17)}} Request a visit</a></div>
+{% endif %}
+{% for r in units %}
+<article class="panel choice unit" id="room-{{r.id}}">
+  <div class="unit-description">
+    {% set photo=r.photos[0].path if r.photos else p.cover %}
+    {% if photo %}<button class="photo-open unit-photos" data-photo="{{photo}}" aria-label="Open accommodation photograph"><img src="{{photo}}" alt="{{r.category if r.photos else 'Property photo'}}"><small>{{'Room photo' if r.photos else 'Property photo'}}</small></button>{% endif %}
+    {% for ph in r.photos[1:] %}<button class="outline" data-photo="{{ph.path}}">Photo {{loop.index+1}}</button>{% endfor %}
+    <h2>{{r.category}}</h2>
+    <p>Room {{r.number}} · {{r.sharing}} sharing</p>
+    <div class="amenities">{% for f in r.facilities.split(',') if f %}<span>{{icon('check',15)}} {{f}}</span>{% endfor %}</div>
+  </div>
+  <div>
+    <h3>Cost per bed</h3>
+    {% with cost=r %}{% include "cost.html" %}{% endwith %}
+  </div>
+  <div>
+    <div class="line"><h3>Select a bed</h3><span class="state" data-state="{{'approved' if r.open}}">{{r.open}} of {{r.beds|length}} beds open</span></div>
+    {% if r.current %}
+      <p>You have an active simulation here.</p><a class="button" href="/simulation/{{r.current.id}}">Continue simulation</a>
+    {% else %}
+      <form method="post" action="/pg/{{p.id}}/choose" class="choose-bed">
+        {{token()}}<input type="hidden" name="room" value="{{r.id}}"><input type="hidden" name="version" value="{{r.version}}">
+        <fieldset><legend class="sr">Available beds</legend>
+          {% for bed in r.beds %}
+          <label class="bed-option">
+            <input type="radio" name="bed" required value="{{bed.id}}" data-start="{{[bed.available_from,today]|max}}" {{'disabled' if bed.state!='available'}}>
+            <b>Bed {{bed.label}}</b>
+            <small>{{('From ' ~ bed.available_from if bed.available_from>today else 'Available') if bed.state=='available' else bed.state|title}}</small>
+          </label>
+          {% endfor %}
+        </fieldset>
+        {% if r.open %}
+        <label>Move-in date<input name="move_in" type="date" required min="{{today}}" value="{{move_date if move_date>=today else ''}}"></label>
+        {% if trial %}
+          <button>Continue as demo student</button><small class="block">Start a private simulation. No account required.</small>
+        {% elif not me or (me.role=='student' and practice_account==p.demo) %}
+          <button>{{'Review booking' if me else 'Sign in to continue'}}</button><small class="block">No charge to request a bed.</small>
+        {% else %}<p>Sign in as a student to request a bed here.</p>{% endif %}
+        {% endif %}
+      </form>
+    {% endif %}
+  </div>
+</article>
+{% else %}<p class="panel">The owner hasn’t listed individual beds yet. Ask about availability below.</p>{% endfor %}

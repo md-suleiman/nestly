@@ -5,15 +5,15 @@
     <div class="wrap herocontent">
       <div class="eyebrow"><span class="rule"></span> STUDENT LIVING IN BANGALORE</div>
       <h1>
-        Find a PG you
-        <br>
-        can <em>trust.</em>
+        Find a PG you can <em>trust.</em>
       </h1>
-      <p>Compare Bangalore homes, check bed availability and plan your move.</p>
+      <p>Compare student homes, check availability and book a bed in Bangalore.</p>
       <form class="mainsearch" action="/explore">
-        {{ icon('search', 21) }}<input name="q" list="places" autocomplete="off"
-                                       aria-label="City, locality or PG name"
-                                       placeholder="Search city, locality or PG name"><button>Search PGs</button>
+        <label>{{icon('pin',16)}} Location<input name="q" list="places" autocomplete="off" aria-label="City, locality or PG name" placeholder="City, locality or PG"></label>
+        <label>Monthly budget<input type="number" name="rent" min="1" max="10000000" placeholder="Any budget (₹)"></label>
+        <label>Move-in date<input type="date" name="move_in" min="{{today}}"></label>
+        <label>Sharing<select name="sharing"><option value="">Any room</option>{% for v in preferences.sharing %}<option>{{v}}</option>{% endfor %}</select></label>
+        <button>{{icon('search',18)}} Search PGs</button>
       </form>
       {% include "places.html" %}<div class="popular">
         <b>Popular</b>
@@ -22,15 +22,16 @@
         {% endfor %}
       </div>
     </div>
-    <span class="herocaption">{{ icon('pin', 14) }} Vidhana Soudha, Bengaluru</span>
+
   </section>
   <div class="wrap discover">
-    <div class="eyebrow green"><span class="rule"></span> ACCOMMODATION DIRECTORY</div>
+
     <div class="line sectiontitle">
       <div>
         <h2>Explore student homes</h2>
-        <p>{{ available_count }} homes available in the directory. Compare monthly costs, facilities and resident feedback.</p>
+        <p>{{ available_count }} listings · Browse room costs and reviews. <a href="/trust">How Trust Scores work</a></p>
       </div>
+      {% if not me %}<a class="owner-start" href="/register?role=owner">List your PG</a>{% endif %}
       <a class="outline" href="/explore?filters=open">{{ icon('filter', 17) }} Filter PGs</a>
     </div>
     {% if not items %}

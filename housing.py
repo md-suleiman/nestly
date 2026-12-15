@@ -2,6 +2,8 @@
 
 from datetime import date, timedelta
 import time
+import catalogue
+from flask import redirect, url_for
 
 from flask import Blueprint, Response, abort, g, request, session
 from inventory import property_for, room_data, today, timestamp
@@ -65,6 +67,7 @@ def booking_notice(bid, student, owner, text, demo, system=False):
 
 
 def expire():
+    run("update simulations set status='expired', expires=null where expires<=?",now())
     # Writers are serialized. Reads also exclude elapsed holds in the live inventory join.
     for b in rows(
         """select k.id,k.student,p.owner,p.demo from bookings k join beds b on b.id=k.bed
@@ -249,12 +252,70 @@ def live_room(rid):
     )
 
 
+def units_for(p):
+    if catalogue.example(p):
+        return [catalogue.simulated_room(p)]
+    return room_data(p["id"],photos=True).get(p["id"],[])
+
+
 @bp.get("/pg/<int:pid>/rooms")
 def rooms(pid):
-    p = property_for(pid)
-    return view(
-        "rooms", p=p, units=room_data(pid, photos=True).get(pid, []), manage=False
-    )
+    p=dict(property_for(pid))
+    p["cover"]=one("""select path from photos where pg=? and source='owner'
+        and status='published' order by is_cover desc,id limit 1""",pid)
+    p["cover"]=p["cover"]["path"] if p["cover"] else None
+    units=units_for(p)
+    selected=request.args.get("unit",type=int)
+    units.sort(key=lambda unit:unit["id"]!=selected)
+    return view("rooms",p=p,units=units,manage=False)
+
+
+def current_offer(draft):
+    p=property_for(draft["pg"])
+    if not catalogue.example(p) and g.user and (g.user["role"]!="student" or shared_account(g.user)!=bool(p["demo"])):
+        abort(403,"Use a student account for this home.")
+    for unit in units_for(p):
+        if unit["id"]!=draft["room"]: continue
+        for bed in unit["beds"]:
+            if bed["id"]==draft["bed"] and bed["state"]=="available" and unit["version"]==draft["version"]:
+                valid_date(draft["move_in"],max(bed["available_from"],today()))
+                if unit.get("current"):
+                    abort(409,"Continue your existing simulation from Simulated bookings.")
+                return p,unit,bed
+    abort(409,"The bed or price has changed. Choose an available bed again.")
+
+
+@bp.post("/pg/<int:pid>/choose")
+def choose(pid):
+    import secrets
+    draft=dict(pg=pid,room=number("room",1,2**31-1),bed=number("bed",1,2**31-1),
+               version=number("version",1,2**31-1),move_in=valid_date(field("move_in")),
+               nonce=secrets.token_urlsafe(18))
+    p,r,b=current_offer(draft)
+    session["draft"]=draft
+    if catalogue.example(p):
+        session.setdefault("trial_key",secrets.token_urlsafe(32))
+    elif not g.user:
+        return redirect(url_for("login",resume="booking"))
+    return redirect(url_for("stay.checkout"))
+
+
+@bp.route("/review-booking",methods=["GET","POST"])
+def checkout():
+    draft=session.get("draft")
+    if not draft:
+        abort(409,"This booking step is no longer active. Check your bookings before starting again.")
+    p,r,bed=current_offer(draft)
+    trial=catalogue.example(p)
+    if not trial and not g.user:
+        return redirect(url_for("login",resume="booking"))
+    if request.method=="POST":
+        if request.form.get("nonce")!=draft["nonce"]:
+            abort(409,"Your selection changed in another tab. Review the latest offer.")
+        if request.form.get("terms")!="yes": abort(400,"Accept the terms to continue.")
+        if trial: return catalogue.submit(p,bed["id"],draft["move_in"])
+        return reserve(p,draft["bed"],draft["version"],draft["move_in"])
+    return view("checkout",p=p,r=r,bed=bed,draft=draft,trial=trial)
 
 
 def student_home(pid):
@@ -268,8 +329,14 @@ def student_home(pid):
 @role("student")
 def book(pid):
     p = student_home(pid)
-    uid = g.user["id"]
-    bed = number("bed", 1, 2**31 - 1)
+    if request.form.get("terms")!="yes":
+        abort(400,"Read and accept the deposit and cancellation conditions.")
+    return reserve(p,number("bed",1,2**31-1),number("version",1,2**31-1),field("move_in"))
+
+
+def reserve(p, bed, version, intended):
+    pid=p["id"]
+    uid=g.user["id"]
     r = one(
         """select r.*,b.label,b.available_from,b.state from beds b join rooms r on b.room=r.id
              where b.id=? and r.pg=?""",
@@ -278,9 +345,9 @@ def book(pid):
     )
     if not r:
         abort(404)
-    if r["state"] != "available" or r["version"] != number("version", 1, 2**31 - 1):
+    if r["state"] != "available" or r["version"] != version:
         abort(409, "The room has changed. Review current availability and pricing.")
-    move_in = valid_date(field("move_in"), max(r["available_from"], today()))
+    move_in = valid_date(intended, max(r["available_from"], today()))
     if request.form.get("terms") != "yes":
         abort(400, "Read and accept the deposit and cancellation conditions.")
     if one(
@@ -321,6 +388,7 @@ def book(pid):
         r["terms"],
         r["cancellation"],
     )
+    session.pop("draft",None)
     booking_notice(bid, uid, p["owner"], "Request pending", p["demo"])
     return done(
         "stay.booking", "Request sent. The owner has 24 hours to respond.", bid=bid
@@ -348,9 +416,9 @@ def accessible(bid):
     return b
 
 
-def transitions(b):
+def transitions(b, actor=None, allow_virtual_arrival=False):
     status = b["status"]
-    who = g.user["role"]
+    who = actor or g.user["role"]
     if b["checked_in"]:
         return (
             {"complete": "Check out"}
@@ -378,11 +446,22 @@ def transitions(b):
             return {**options, "reject": "Reject request"}
         options = (
             {"checkin": "Record check-in"}
-            if active and status == "confirmed" and b["move_in"] <= today()
+            if active and status == "confirmed" and (allow_virtual_arrival or b["move_in"] <= today())
             else {}
         )
         return {**options, "cancel": "Cancel reservation"}
     return {}
+
+
+def next_status(action):
+    return {
+        "accept": "accepted",
+        "reject": "rejected",
+        "confirm": "confirmed",
+        "cancel": "cancelled",
+        "checkin": "confirmed",
+        "complete": "completed",
+    }[action]
 
 
 @bp.post("/bookings/<int:bid>/change")
@@ -392,14 +471,7 @@ def change(bid):
     action = field("action")
     if action not in transitions(b):
         abort(409, "This action is unavailable for the current booking.")
-    status = {
-        "accept": "accepted",
-        "reject": "rejected",
-        "confirm": "confirmed",
-        "cancel": "cancelled",
-        "checkin": "confirmed",
-        "complete": "completed",
-    }[action]
+    status = next_status(action)
     deadline = now() + 48 * 3600 if action == "accept" else None
     run(
         """update bookings set status=?,expires=?,checked_in=?,checked_out=? where id=?""",
@@ -437,6 +509,8 @@ def ledger(b):
     return dict(
         entries=entries,
         total=total,
+        outstanding=total-sum(received.values()) if b["status"] in ("confirmed","completed") else None,
+        refunds=sum(received.values())-net,
         net=net,
         status=status,
         balance=balance,
@@ -524,6 +598,9 @@ def statement(bid):
             f'{timestamp(e["created"])} · {e["kind"]} {e["direction"]} ₹{e["amount"]:,} · {e["reference"]}'
         )
     lines.append(f'Net recorded: ₹{data["net"]:,} · {data["status"]}')
+    lines.append(f'Refunds recorded: ₹{data["refunds"]:,}')
+    if data["outstanding"] is not None:
+        lines.append(f'Initial charges outstanding: ₹{data["outstanding"]:,}')
     return Response(
         "\n".join(lines),
         mimetype="text/plain",

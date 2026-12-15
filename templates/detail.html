@@ -1,180 +1,105 @@
-{% extends "base.html" %}
-{% from 'ui.html' import score_status with context %}
-{% from 'ui.html' import rating_input with context %}
-{% block title %}
-  {{ p.name }}{% endblock %}
+{% extends 'base.html' %}
+{% from 'ui.html' import score_status,rating_input,compare_button,save_button,booking_link with context %}
+{% block title %}{{p.name}}{% endblock %}
 {% block content %}
-  <div class="wrap page">
-    <a class="back" href="/explore">Explore PGs / {{ p.locality }}</a>
-    <div class="line sectiontitle">
-      <div>
-        <div class="eyebrow green">{% if p.demo %}ILLUSTRATIVE CATALOGUE{% else %}{{p.status|title}} listing{% endif %}</div>
-        <h1>{{ p.name }}</h1>
-        <p>{{ icon('pin', 16) }} {{ p.address }}, {{ p.locality }}, {{ p.city }}</p>
-        {% if p.demo and p.sample_count %}<p class="sample-rating">{{ icon('star',15) }} <b>{{ '%.1f'|format(p.sample_stats.overall) }}/5</b> · {{ p.sample_count }} illustrative ratings</p>{% endif %}
+<div class="wrap page listing">
+  <a class="back" href="{{'/dashboard' if p.status=='workspace' else '/explore'}}" data-back>← {{'Dashboard' if p.status=='workspace' else 'Explore PGs'}}</a>
+  <div class="line title-row">
+    <div>
+      <div class="eyebrow green">{{'ILLUSTRATIVE CATALOGUE' if p.demo else 'APPROVED LISTING'}}</div>
+      <h1>{{p.name}}</h1>
+      <div class="listing-meta">
+        <a href="#location">{{icon('pin',16)}} {{p.locality}}, {{p.city}}</a>
+        <a href="#reviews">{{icon('star',16)}} {{'%.1f'|format(p.display_stats.overall) if p.feedback else 'Not rated'}} · {{p.feedback|length}} {{'illustrative ratings' if p.demo else 'reviews'}}</a>
+        <a href="#trust-score">{{icon('shield',16)}} {{p.display_score ~ '/100 Trust Score' if p.display_score is not none else score_status(p)}}</a>
       </div>
-      {% if me and me.role=="student" and (not practice_account or p.demo) %}<form method="post" action="/pg/{{p.id}}/save">{{token()}}{% if saved %}<input type="hidden" name="remove" value="1">{% endif %}<button class="outline">{{ 'Remove saved home' if saved else 'Save home' }}</button></form>{% endif %}
-      {% if p.status=="approved" %}<form method="post" action="/compare"><input type="hidden" name="action" value="{{'remove' if p.id in comparison else 'add'}}">
-        {{ token() }}<input type="hidden" name="pg" value="{{ p.id }}"><button class="outline">{{ icon('compare', 16) }} {{'Remove from comparison' if p.id in comparison else 'Compare PG'}}</button>
-      </form>{% endif %}
     </div>
-    <div class="detailsgrid">
-      <div>
-        {% if p.cover %}
-          <img class="cover"
-               src="{{ p.cover }}"
-               alt="{{ 'Listing photograph' if p.demo else 'Accommodation photo' }} for {{ p.name }}">
-        {% endif %}
-        <div class="panel">
-          <h2>About this home</h2><p>{{p.sharing}} sharing · {{p.gender}} accommodation</p>
-          <p>{{ p.description }}</p>
-          <div class="checks">
-            {% for f in p.amenities %}
-              <span class="chip">{{ f }}</span>
-            {% endfor %}
-          </div>
-          <h3>Food &amp; safety</h3>
-          <p>
-            <b>Owner-provided food information</b>
-            <br>
-            {{ p.food }}
-          </p>
-          <p>
-            <b>Owner-provided safety information</b>
-            <br>
-            {{ p.safety }}
-          </p>
-          {% if p.demo and p.sample_count %}<p><b>Illustrative ratings</b><br>Food {{ p.sample_food_score }}/5 · Safety {{ p.sample_safety_score }}/5</p>{% endif %}
-        </div>
-      </div>
-      <aside>
-        <div class="panel">
-          <small>{{'Lowest available monthly rent per bed' if p.bookable else 'Listed monthly rent'}}</small>
-          <h2>₹{{ '{:,}'.format(p.rent) }}</h2>
-          <p>
-            Owner-listed deposit <b>₹{{ '{:,}'.format(p.deposit) }}</b>
-          </p>
-          <p>{{ p.rooms }} {{'room' if p.rooms==1 else 'rooms'}} available</p>
-          {% if p.demo %}
-            <small class="block">Fictional accommodation · Illustrative ratings only.</small>
-          {% else %}
-            {% if p.bookable %}<p>{{p.free_beds}} beds open · From ₹{{'{:,}'.format(p.initial)}} for the first month including deposit and charges for this room.</p>{% endif %}
-            <div class="actions">
-              <a class="button" href="/pg/{{p.id}}/rooms">{{icon("key",17)}} Rooms &amp; enquiries</a>
-              {% if p.publish and not practice_account %}
-                <a class="outline" data-contact="{{p.id}}" data-csrf="{{session.csrf}}" href="mailto:{{p.contact|urlencode}}">{{icon('mail',16)}} Email owner</a>
-                <small class="block">{{p.contact}} · Admin-checked address</small>
-              {% endif %}
-              <a class="outline" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/search?query={{((p.lat|string ~ ',' ~ p.lon|string) if p.lat is not none else (p.address ~ ', ' ~ p.locality ~ ', ' ~ p.city))|urlencode}}">View map ↗</a>
-            </div>
-          {% endif %}
-        </div>
-        <div class="panel trustbox" id="trust-score">
-          <h3>{{ icon("shield") }} Trust Score</h3>
-          {% if p.display_score is not none %}
-            <strong class="score">{{ p.display_score }}</strong> / 100
-            {% for k,v in (p.presentation_parts if p.demo else p.parts).items() %}
-              {% if v is not none %}
-                <div class="line"><small>{{ k }}</small><b>{{ v }}</b></div>
-                <progress value="{{ v }}" max="100"></progress>
-              {% endif %}
-            {% endfor %}
-            <p>Each of the five categories contributes 20% of the final score.</p>
-            {% if not p.demo %}<details><summary>Evidence behind this score</summary>
-              <p>{{p.reviews|length}} approved resident reviews. Latest review: {{p.last_review or "none recorded"}}. Latest resident photograph: {{p.last_photo or "none recorded"}}.</p>
-              <p>Food {{p.food_score if p.food_score is not none else "Not rated"}}/5 · Safety {{p.safety_score if p.safety_score is not none else "Not rated"}}/5. Deposit transparency counts matching, undisputed reports without a delayed or denied refund.</p>
-            </details>{% endif %}
-          {% else %}
-            <p class="trust-status">{{ score_status(p) }}</p>
-          {% endif %}
-          <a href="/trust">Full scoring method</a>
-</div>
-</aside>
-</div>
-<div class="panel">
-  <h2>{{ 'Feedback overview' if p.demo else 'Resident feedback' }}</h2>
-  {% if p.demo and p.sample_count %}
-    <p>{{ p.sample_count }} illustrative ratings average {{ '%.1f'|format(p.sample_stats.overall) }}/5 overall. Food averages {{ p.sample_food_score }}/5 and safety averages {{ p.sample_safety_score }}/5.</p>
-  {% elif ai_summary %}
-    <p class="tag">AI summary of recorded ratings</p>
-    <p>{{ ai_summary }}</p>
-  {% else %}
-    <p class="tag">Recorded-data summary</p>
-    {% if p.reviews %}
-      <p>{{ p.reviews|length }} approved resident reviews average {{ '%.1f'|format(p.stats.overall) }}/5 overall. Food averages {{ p.food_score if p.food_score is not none else "Not rated" }}/5 and safety averages {{ p.safety_score if p.safety_score is not none else "Not rated" }}/5. {{ p.reviews|selectattr("dispute")|list|length }} report a deposit dispute. {{ p.reviews|selectattr('refund', 'equalto', 'Delayed')|list|length }} report a delayed refund.</p>
-    {% else %}
-      <p>There are no approved reviews yet.</p>
+    {% if p.status=='approved' %}<div class="actions">{{save_button(p,true)}}{{compare_button(p,false)}}</div>{% endif %}
+  </div>
+  <div class="gallery-layout {{'solo' if not p.gallery and not p.sample_photos}}">
+    {% if p.cover %}<button class="gallery-main" data-photo="{{p.cover}}" aria-label="Open full-screen gallery">
+      <img class="cover" src="{{p.cover}}" alt="Accommodation at {{p.name}}">
+      <span>View {{1+p.gallery|length+p.sample_photos|length}} photos</span>
+    </button>{% else %}<p>No cover photograph available.</p>{% endif %}
+    {% if p.gallery or p.sample_photos %}
+    <div class="photogrid previews">
+      {% for ph in (p.gallery+p.sample_photos)[:2] %}
+        <figure><button data-photo="{{ph.path}}" aria-label="View photo {{loop.index+1}}"><img src="{{ph.path}}" alt="{{ph.caption or 'Accommodation photograph'}}"></button>
+        <figcaption><span>{{'Photo contribution' if ph.stay is defined else ('Illustrative photograph' if p.demo else ('Verified resident update' if ph.source=='resident' else 'Owner photograph'))}}</span> · {{ph.created}}{% if ph.caption %} · {{ph.caption}}{% endif %}</figcaption></figure>
+      {% endfor %}
+    </div>
     {% endif %}
-  {% endif %}
-  <div class="twocol">
-    {% for heading,keys in [('Food ratings',food_keys),('Safety ratings',safety_keys)] %}
-      <section>
-        <h3>{{ heading }}</h3>
-        {% for k in keys %}
-          <div class="stat">
-            <span>{{ k|replace('_', ' ')|title }}</span>                        <b>{{ p.display_stats[k] if p.display_stats[k] is not none else 'Not rated' }} / 5</b>
-          </div>
+  </div>
+  <div class="anchors">{% for id,name in [('overview','Overview'),('rooms','Rooms'),('facilities','Facilities'),('reviews','Reviews'),('trust-score','Trust Score'),('location','Location')] %}<a href="#{{id}}">{{name}}</a>{% endfor %}</div>
+  <div class="listing-columns">
+  <aside class="price-panel panel">
+    {% if p.demo %}<span class="fiction-note">Illustrative · No real accommodation</span>{% endif %}
+    <div><strong>₹{{'{:,}'.format(p.rent)}}</strong> / month</div>
+    <p>{{p.sharing if p.sharing!='Unspecified' else 'Sharing on request'}} · {{p.gender if p.gender!='Unspecified' else 'Category on request'}}</p>
+    <p>{{p.rooms}} {{'room' if p.rooms==1 else 'rooms'}} available {{'in simulation' if p.simulated else ('· Owner estimate' if not p.managed else '· ' ~ p.free_beds ~ ' beds open')}}</p>
+    <dl class="charges">
+      <div><dt>Owner-listed deposit</dt><dd>₹{{'{:,}'.format(p.deposit)}}</dd></div>
+      <div><dt>Additional charges</dt><dd>{{'₹' ~ '{:,}'.format(p.fees) if p.bookable or p.demo else 'Ask owner'}}</dd></div>
+      <div><dt>{{'First month total' if p.bookable or p.demo else 'Rent + deposit'}}</dt><dd>₹{{'{:,}'.format(p.initial)}}</dd></div>
+    </dl>
+    {{booking_link(p)}}
+    {% if not p.demo %}
+      <div class="actions"><a href="/pg/{{p.id}}/rooms?intent=question#enquiry">Ask a question</a><a href="/pg/{{p.id}}/rooms?intent=visit#enquiry">Request a visit</a></div>
+      {% if p.publish and not practice_account %}<a class="outline" data-contact="{{p.id}}" data-csrf="{{session.csrf}}" href="mailto:{{p.contact|urlencode}}">{{icon('mail',16)}} Email owner</a><small class="block">{{p.contact}} · Admin-checked address</small>{% endif %}
+    {% endif %}
+  </aside>
+  <div class="listing-main">
+    <section id="overview" class="listing-section">
+      <h2>About this home</h2><p>{{p.description}}</p>
+      <h3 id="facilities">Facilities</h3>
+      <div class="amenities">{% for f in p.amenities %}<span>{{icon(f,19)}} {{f}}</span>{% else %}<small>No facilities listed.</small>{% endfor %}</div>
+      <div class="twocol"><div><h3>{{icon('food',18)}} Meals</h3><p>{{p.food}}</p></div><div><h3>{{icon('shield',18)}} Safety</h3><p>{{p.safety}}</p></div></div>
+    </section>
+    <section id="rooms" class="listing-section">
+      <h2>{{'Simulated room options' if p.demo else 'Rooms and availability'}}</h2>
+      {% for r in units %}
+        <article class="room-teaser">
+          {% if r.photos %}<button data-photo="{{r.photos[0].path}}"><img src="{{r.photos[0].path}}" alt="Room {{r.number}}"></button>{% endif %}
+          <div><h3>{{r.category}} · {{r.open}} of {{r.beds|length}} beds open</h3>
+          <b>₹{{'{:,}'.format(r.rent)}} / month</b> · Deposit ₹{{'{:,}'.format(r.deposit)}} · Charges ₹{{'{:,}'.format(r.fees)}}
+          <p>{{r.terms}}</p><small>Cancellation · {{r.cancellation}}</small></div>
+          {% if r.open and p.status=='approved' and not r.current %}<a class="outline" href="{{url_for('stay.rooms',pid=p.id,unit=r.id,move_in=move_date or none)}}">{{'Simulate booking' if p.demo else 'Choose bed'}}</a>{% endif %}
+        </article>
+      {% else %}<p>The owner has not published individual beds or cancellation terms. Ask about availability before making plans.</p>{% endfor %}
+    </section>
+    {% include 'reviews.html' %}
+    <section class="listing-section trustbox" id="trust-score">
+      <h3>{{ icon("shield") }} Trust Score</h3>
+      {% if p.display_score is not none %}
+        <strong class="score">{{p.display_score}}</strong> / 100
+        <p>{{'Illustrative score based on seeded catalogue feedback.' if p.demo else 'Based on approved reviews and verified resident evidence.'}} Each category contributes 20%.</p>
+        {% for key,n in (p.presentation_parts if p.demo else p.parts).items() %}
+          {% if n is not none %}<div class="line"><small>{{key}}</small><b>{{n}} / 100</b></div><progress max="100" value="{{n}}" aria-label="{{key}}"></progress>{% endif %}
         {% endfor %}
-      </section>
-    {% endfor %}
-  </div>
-</div>
-<section class="panel">
-  <h2>{{ 'Illustrative feedback' if p.demo else 'Resident reviews &amp; deposit reports' }}</h2>
-  {% if p.demo %}
-    {% for r in p.sample_reviews %}
-      <article class="entry sample-review">
-        <div class="line"><b>{{ r.resident_context if r.source=="sample" else "Stay feedback" }}</b></div>
-        <small>{{ r.created }} · {{ r.overall }}/5 overall · Cleanliness {{ r.cleanliness }}/5 · Management {{ r.management }}/5</small>
-        <p>{{ r.body }}</p>
-        <p><b>Food</b> · Taste {{ r.taste }}/5 · Hygiene {{ r.hygiene }}/5 · Variety {{ r.variety }}/5 · Meal quality {{ r.meal_quality }}/5</p>
-        <p><b>Safety</b> · Security {{ r.security }}/5 · CCTV {{ r.cctv }}/5 · Neighbourhood {{ r.neighborhood }}/5 · Curfew {{ r.curfew }}/5</p>
-        <b>Deposit details · ₹{{ '{:,}'.format(r.amount) }}</b>
-        <p>{{ r.refund }} · {{ 'Dispute reported' if r.dispute else 'No dispute reported' }}. {{ r.experience }}</p>
-      </article>
-    {% else %}<p>No feedback yet.</p>{% endfor %}
-  {% else %}
-  {% for r in p.reviews %}
-    <article class="entry">
-      <div class="line">
-        <b>{{ r.name }}</b><span class="trustpill">{{ icon('check', 14) }} Verified resident</span>
+        <p>{{p.feedback|length}} {{'illustrative ratings' if p.demo else 'approved reviews'}} · Latest {{(p.feedback|sort(attribute='created')|last).created}}.</p>
+        {% set latest=(p.sample_photos|map(attribute='created')|list|max if p.sample_photos else none) if p.demo else p.last_photo %}
+        <p>{{'Latest stay photo · ' ~ latest if latest else 'No eligible stay photograph.'}} Photos earn recency points for 30 days. A missing update says nothing about room quality.</p>
+      {% else %}
+        <p class="trust-status">{{score_status(p)}} · Two approved, complete resident reviews are needed to publish a score.</p>
+      {% endif %}
+      <a href="/trust">Full scoring method</a>
+    </section>
+    <section class="listing-section" id="location">
+      <h2>Location</h2><p>{{'Illustrative address · ' if p.demo}}{{p.address}}, {{p.locality}}, {{p.city}}</p>
+      <a class="outline" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/search?query={{((p.locality ~ ', ' ~ p.city) if p.demo else (p.address ~ ', ' ~ p.locality ~ ', ' ~ p.city))|urlencode}}">View {{'locality' if p.demo else 'address'}} on map ↗</a>
+    </section>
+    {% if p.gallery or p.sample_photos %}
+    <section class="listing-section" id="photos">
+      <h2>{{'Catalogue gallery' if p.demo else 'Photo updates'}}</h2>
+      <div class="photogrid gallery-records">
+        {% for ph in (p.gallery+p.sample_photos)[2:] %}<figure>
+          <button data-photo="{{ph.path}}"><img src="{{ph.path}}" loading="lazy" alt="{{ph.caption or 'Accommodation photo'}}"></button>
+          <figcaption><span>{{'Photo contribution' if ph.stay is defined else ('Listing photograph' if p.demo else ('Verified resident update' if ph.source=='resident' else 'Owner photograph'))}}</span> · {{ph.created}} · {{ph.caption}}</figcaption>
+        </figure>{% endfor %}
+        {% if (p.gallery+p.sample_photos)|length<=2 %}<a href="#overview" data-photo="{{p.cover}}">View all photos</a>{% endif %}
       </div>
-      <small>{{ r.created }} · Overall {{ r.overall }}/5 · Cleanliness {{ r.cleanliness }}/5 · Management {{ r.management }}/5</small>
-      <p>{{ r.body }}</p>
-      <b>Resident-reported deposit · ₹{{ '{:,}'.format(r.amount) }}</b>
-      <p>{{ r.refund }} · {{'Disputed' if r.dispute else 'No dispute reported'}}. {{ r.experience }}</p>
-    </article>
-  {% else %}
-    <p>No approved reviews yet.</p>
-  {% endfor %}
-  {% endif %}
-</section>
-<section class="panel">
-  <h2>{{ 'Photo gallery' if p.demo else 'Photo updates' }}</h2>
-  <div class="photogrid">
-    {% for ph in p.gallery %}
-      <figure>
-        <img src="{{ ph.path }}"
-             loading="lazy"
-             alt="{{ 'Listing photograph' if p.demo else ph.source|title ~ ' photo' }} of {{ p.name }}">
-        <figcaption>
-              {{'Listing photograph' if p.demo else ('Verified resident update' if ph.source=='resident' else 'Owner photograph')}}
-          {% if ph.caption %}<br>{{ ph.caption }}{% endif %}
-          <br>
-          {{ ph.created }} · Photo #{{ ph.id }}
-        </figcaption>
-      </figure>
-    {% else %}
-      {% if not p.sample_photos and not p.cover %}<p>No photographs yet.</p>{% endif %}
-    {% endfor %}
-    {% for ph in p.sample_photos %}
-      <figure>
-        <img src="{{ ph.path }}" loading="lazy" alt="Gallery photograph for {{ p.name }}">
-        <figcaption><span class="sample-label">Photo contribution</span><br>{{ ph.caption }}<br>{{ ph.created }}</figcaption>
-      </figure>
-    {% endfor %}
-  </div>
-</section>
+    </section>
+    {% endif %}
 {% if me and me.role=="student" and practice_account and p.demo and practice_stay %}
   {% if practice_stay.status=="current" %}
     <section class="panel" id="practice-review">
@@ -236,7 +161,7 @@
       </form>
     </details>
     {% if not mine or mine.status=="rejected" %}
-      <details class="panel">
+      <details class="panel" id="write">
         <summary>Write a verified review</summary>
         <form method="post" action="/pg/{{ p.id }}/review">
           {{ token() }}<label>Overall experience<textarea name="body" required maxlength="2000"></textarea>
@@ -281,7 +206,7 @@
   {% elif verification and verification.status=="pending" %}
     <p class="notice">Your residency verification is pending admin review.</p>
   {% else %}
-    <details class="panel">
+    <details class="panel" id="verify">
       <summary>{{'Resubmit residency evidence' if verification else 'Verify your residency'}}</summary>
       <p>Upload a redacted rent receipt or residency letter showing your name and this PG. Hide account numbers and unrelated identifiers. Only admins can open this evidence.</p>
       <form method="post"
@@ -320,5 +245,8 @@
     </form>
   </details>
 {% endif %}
+  </div>
+</div>
+{% if p.status=='approved' %}<div class="phone-book"><b>₹{{'{:,}'.format(p.rent)}}<small> / mo</small></b>{{booking_link(p)}}</div>{% endif %}
 </div>
 {% endblock %}

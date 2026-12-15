@@ -29,17 +29,13 @@
 {% endmacro %}
 {% block content %}
 <div class="wrap page journey">
-  <a class="back" href="{{'/dashboard' if manage or p.demo else '/pg/' ~ p.id}}">← {{'Dashboard' if manage or p.demo else 'Listing'}}</a>
+  <a class="back" href="{{'/dashboard' if manage or p.status=="workspace" else '/pg/' ~ p.id}}">← {{'Dashboard' if manage or p.status=="workspace" else 'Listing'}}</a>
   <div class="eyebrow green">{{ 'INVENTORY' if manage else 'ROOMS & PRICING' }} · {{ p.locality }}</div>
   <h1>{{ p.name }}</h1>
-  {% if p.demo %}<p class="notice">Shared demonstration workspace. No real accommodation or payments. Use fictional details only.</p>{% endif %}
+  {% if p.status=="workspace" %}<p class="notice">Shared demonstration workspace. No real accommodation or payments. Use fictional details only.</p>{% endif %}
   {% if manage %}
     <p>Available beds accept requests on approved listings. Edit individual beds for offline reservations or maintenance. Booking holds are managed through the booking.</p>
-    <details class="panel" {{'open' if not units}}><summary>Add a room</summary>{{ inventory_form() }}</details>
-  {% else %}
-    <p>All costs are per bed. A request holds a bed for up to 24 hours. After the owner accepts, confirm within 48 hours. No payment is taken here.</p>
-    <a class="outline" href="#enquiry">{{icon('mail',17)}} Ask a question or request a visit</a>
-  {% endif %}
+    <details id="new-room" class="panel" {{'open' if not units or request.args.new}}><summary>Add a room</summary>{{ inventory_form() }}</details>
   <div class="unit-grid">
   {% for r in units %}
     <article class="panel unit" id="room-{{r.id}}">
@@ -54,7 +50,7 @@
         <div class="entry">
           <div class="line"><b>Bed {{bed.label}}</b><span class="state" data-state="{{'approved' if bed.state=='available'}}">{{bed.state|title}}</span></div>
           {% if bed.state=='available' %}<small>Available {{bed.available_from if bed.available_from>today else 'now'}}</small>{% endif %}
-          {% if manage %}
+
             {% if bed.held %}<a class="outline" href="/bookings/{{bed.held}}">Manage booking</a>
             {% else %}
               <details><summary>Update bed {{bed.label}}</summary>
@@ -67,16 +63,6 @@
                 </form>
               </details>
             {% endif %}
-          {% elif bed.state=='available' and me and me.role=='student' and practice_account==p.demo %}
-            <details><summary>Request bed {{bed.label}}</summary>
-              <form method="post" action="/pg/{{p.id}}/request">{{token()}}
-                <input type="hidden" name="bed" value="{{bed.id}}"><input type="hidden" name="version" value="{{r.version}}">
-                <label>Intended move-in<input name="move_in" type="date" required min="{{[today,bed.available_from]|max}}"></label>
-                <label class="check"><input type="checkbox" name="terms" value="yes" required>I agree to the costs, deposit and cancellation terms above.</label>
-                <button>Send booking request</button>
-              </form>
-            </details>
-          {% endif %}
         </div>
       {% endfor %}
       {% if manage and r.beds|length<16 %}
@@ -91,14 +77,17 @@
     {% if not manage %}<p class="panel">The owner hasn’t listed individual beds yet. Ask about availability below.</p>{% endif %}
   {% endfor %}
   </div>
-  {% if not manage %}
+  {% else %}
+    {% include 'choose.html' %}
+  {% endif %}
+  {% if not manage and not (p.demo and p.status=='approved') %}
     <section id="enquiry" class="panel">
-      <h2>Contact the owner</h2>
-      {% if not me %}<a class="button" href="/login?rooms={{p.id}}">Log in to request a bed or visit</a>
+      <h2>Ask a question or request a visit</h2>
+      {% if not me %}<a class="button" href="/login?resume={{'visit' if request.args.intent=='visit' else 'question'}}&amp;pg={{p.id}}">Log in to request a bed or visit</a>
       {% elif me.role=='student' and practice_account==p.demo %}
         <form method="post" action="/pg/{{p.id}}/enquiry">{{token()}}
           <label>Message<textarea name="question" required maxlength="800"></textarea></label>
-          <label>Request a visit on (optional)<input type="date" name="visit" min="{{today}}"></label>
+          <label>Request a visit on (optional)<input type="date" name="visit" min="{{today}}" {{'required' if request.args.intent=='visit'}}></label>
           <small>Leave the date blank for a general enquiry. Keep identity documents and payment details private.</small>
           <button>Send to owner</button>
         </form>
