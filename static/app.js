@@ -55,6 +55,10 @@ document.addEventListener("keydown", event => {
 document.addEventListener("submit", event => {
   const form = event.target;
   if (event.defaultPrevented) return;
+  if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+    event.preventDefault();
+    return;
+  }
   if (form.dataset.submitting) { event.preventDefault(); return; }
   form.dataset.submitting = "true";
   form.setAttribute("aria-busy", "true");

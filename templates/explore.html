@@ -13,7 +13,7 @@
         </label>
         <label>
           Sort by<select name="sort">
-          {% for val,name in [('trust','Highest Trust Score'),('price','Lowest rent'),('price_desc','Highest rent'),('distance','Nearest first')] %}
+          {% for val,name in [('trust','Highest Trust Score'),('price','Lowest rent'),('price_desc','Highest rent'),('initial','Lowest initial cost'),('distance','Nearest first')] %}
             <option value="{{ val }}" {{'selected' if request.args.sort==val}}>{{ name }}</option>
           {% endfor %}
           </select>
@@ -23,7 +23,8 @@
         <summary>{{ icon('filter',17) }} Filter PGs<span aria-label="{{ active|length }} active filters">{{ active|length }}</span></summary>
         <div class="filter-body"><h3>Locality</h3><div class="checks">{% for place in localities %}<a class="chip" href="{{url_for('explore',q=place)}}" data-locality="{{place}}">{{place}}</a>{% endfor %}</div>
         <div class="fields">
-          {% for k,label,max in [('rent','Maximum rent (₹)',10000000),('score','Minimum Trust Score',100),('distance','Maximum distance (km)',20000)] %}
+          <label>Move in by<input type="date" name="move_in" min="{{today}}" value="{{request.args.move_in}}"></label>
+          {% for k,label,max in [('rent','Maximum rent (₹)',10000000),('score','Minimum Trust Score',100),('distance','Straight-line distance (km)',20000)] %}
             <label>
               {{ label }}<input type="number"
                                 min="0"
@@ -43,6 +44,7 @@
           </label>
         </div>
         <div class="checks">
+          <label><input type="checkbox" name="bookable" value="1" {{'checked' if request.args.bookable}}>Accepting bed requests</label>
           <label><input type="checkbox" name="available" value="1" {{ "checked" if request.args.available }}>Rooms available</label>
           {% for f in facilities %}
             <label>
@@ -71,7 +73,7 @@
     <div class="grid">
       {% for p in items %}
         {{ card(p) }}{% else %}
-        <p>Try another locality or broaden your filters.</p>
+        <p>Try another locality or broaden your filters. <a href="/explore">Browse all homes</a></p>
       {% endfor %}
     </div>
   </div>

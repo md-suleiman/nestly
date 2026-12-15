@@ -43,6 +43,7 @@
     {% else %}
       <span>Photo unavailable</span>
     {% endif %}
+    {% if p.demo %}<b class="fiction">Illustrative</b>{% endif %}
     {% if p.featured %}
       <b class="feature">{{ icon('spark', 13) }} Featured</b>
     {% endif %}
@@ -63,6 +64,7 @@
         <span>{{ icon('food', 15) }} Food <b>{{ p.display_food_score if p.display_food_score is not none else 'Not rated' }}</b></span><span>{{ icon('shield', 15) }} Safety <b>{{ p.display_safety_score if p.display_safety_score is not none else 'Not rated' }}</b></span>
       </div>
 
+      {% if p.managed %}<small class="block">{{p.free_beds}} beds open{% if p.free_beds %} · {{p.sharing}} · {{p.next_date if p.next_date>today else 'Available now'}}{% endif %}</small>{% endif %}
       <div class="cardfoot">
         <div>
           <b class="price">₹{{ '{:,}'.format(p.rent) }}</b><small> / month</small><small class="block">Deposit ₹{{ '{:,}'.format(p.deposit) }}</small>
@@ -71,7 +73,7 @@
       </a>
     </div>
     {% if p.distance is defined and p.distance is not none %}
-      <small>{{ '%.1f'|format(p.distance) }} km from selected origin</small>
+      <small>{{ '%.1f'|format(p.distance) }} km straight-line distance</small>
     {% endif %}
   </div>
 </article>

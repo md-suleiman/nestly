@@ -9,15 +9,18 @@ Read README.md and HANDOFF.md before changing the application. Check the current
 - Trust Scores must use approved, listing-specific resident data only. Featured placement must not enter score calculations.
 - Keep resident evidence private to administrators. Validate and re-encode uploaded images; do not trust filename extensions or browser MIME types.
 - SQLite is the local/test backend; PostgreSQL is the hosted backend. Keep both schemas and their migration behavior aligned. Do not copy local runtime data to production.
-- Do not add checkout, rent payments, booking flows or complex chat.
+- Keep booking requests separate from confirmed stays and independently verified residency. Owner records never transfer funds. Do not enable payment processing or complex chat.
+- Use housing.sql for the shared migration and inventory.py for derived availability. Preserve the live-bed constraint, writer lock, immutable booking terms and ownership checks.
 
 ## Verification
 Run the isolated tests from this directory:
 
 ```powershell
-python -m unittest -v test_nestly
+python -m unittest -v test_nestly test_housing
 python browser_check.py
 python browser_workflow.py
+python browser_housing.py
+python build.py
 ```
 
 The browser checks use temporary databases and cover responsive layouts and cross-role workflows. They require Playwright and Chrome. Do not claim PostgreSQL or production behavior is verified unless it was tested against the actual configured service.

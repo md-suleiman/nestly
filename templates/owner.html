@@ -7,6 +7,7 @@
       <h1>Your listings</h1>
       <a class="button" href="/owner/new">Add PG</a>
     </div>
+    {% include 'journey.html' %}
     {% for p in items %}
       <article class="panel owner-listing">
         <div class="owner-listing-head">
@@ -16,14 +17,15 @@
             <h3>{% if p.status in ("workspace","approved") %}<a href="/pg/{{p.id}}">{{p.name}}</a>{% else %}{{p.name}}{% endif %}</h3>
             <p>{{ p.address }}, {{ p.locality }}, {{ p.city }}</p>
             <p><b>₹{{ '{:,}'.format(p.rent) }}</b> / month · ₹{{ '{:,}'.format(p.deposit) }} deposit · {{p.sharing}} sharing · {{p.gender}}</p>
-            <p>{{ p.rooms }} rooms available</p>
+            <p>{{ p.rooms }} rooms available{% if p.managed %} · {{p.free_beds}} open beds{% else %} · Add individual beds to take requests{% endif %}</p>
             <div class="checks">{% for facility in p.amenities %}<span class="chip">{{facility}}</span>{% endfor %}</div>
           </div>
         </div>
+        <div class="actions"><a class="button" href="/owner/{{p.id}}/rooms">{{icon("key",17)}} Manage rooms &amp; beds</a></div>
         <div class="photogrid owner-dashboard-gallery">
           {% for ph in p.gallery %}<figure><img src="{{ph.path}}" alt="{{ph.caption or 'Owner photograph'}} for {{p.name}}"><figcaption>{% if ph.is_cover %}<b>Cover</b> · {% endif %}{{ph.caption}}</figcaption></figure>{% endfor %}
         </div>
-        <div class="metrics owner-analytics" aria-label="Listing analytics"><span><b>{{p.views}}</b> views</span><span><b>{{p.enquiries}}</b> contact clicks</span><span><b>{{p.saves}}</b> saves</span></div>
+        <div class="metrics owner-analytics" aria-label="Listing analytics"><span><b>{{p.views}}</b> views</span><span><b>{{p.enquiries}}</b> contact clicks</span><span><b>{{p.saves}}</b> saves</span><span><b>{{p.messages}}</b> enquiries &amp; visits</span></div>
         <section class="owner-feedback"><h3>{{icon("star",18)}} {{'Illustrative feedback' if p.demo else 'Resident feedback'}}</h3>
         {% if p.feedback %}<p>{{p.feedback|length}} reviews · {{'%.1f'|format(p.display_stats.overall)}}/5 overall · Food {{p.display_food_score}}/5 · Safety {{p.display_safety_score}}/5</p>{% endif %}
         {% for r in p.feedback %}<article class="entry"><small>{{r.created}} · {{r.overall}}/5</small><p>{{r.body}}</p></article>

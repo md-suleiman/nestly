@@ -1,5 +1,18 @@
 # Nestly handoff
 
+## Accommodation journey · feature/accommodation-journey from fba5300
+
+Continue here on the feature branch. The entries below the December 5 heading describe earlier releases. No merge or production deployment is part of this branch preparation. Vercel reported no Preview environment variables. A build alone cannot serve the Flask app without a separate Preview PostgreSQL database and signing secret. Never copy Production secrets into Preview.
+
+- Next agent should fetch this branch, inspect status and diff against origin/main, rerun the README test commands and follow DEPLOYMENT.md. If publishing a Preview, scope its credentials separately and initialize only that isolated database. Obtain release authorization before merging to main. Check the deployment SHA, Ready state and public alias after release.
+- Operational limits include request-driven expiry, open-ended stays, one reply per enquiry, human contact and residency verification and offline records only. No gateway, email delivery, AI service or production Neon connection was tested on this branch.
+
+- Final local QA passed 29 tests plus browser_check.py, browser_workflow.py and browser_housing.py across 320, 360, 390, 768, 1024, 1440 and 1920 px. The photo check now waits for the decoded image. Desktop room layout and price alignment were corrected after screenshot review.
+- PostgreSQL in disposable local schemas passed fresh initialization, fba5300 upgrade, repeat production-mode builds, three-role Chrome flow and record preservation after rebuild. Three concurrent PostgreSQL requests for one bed returned 302, 409 and 409. No hosted database was touched.
+- Linked approved resident reports to checked-in booking prices, required independent contact checks and consent, added session revocation, security headers and rate limits. Fixed an isolated catalogue test by keeping the verified evidence query out of fictional listings entirely.
+- Integrated room management, booking state changes, visit replies, receipts, disputes, dashboard records and notifications. Local Chrome, PostgreSQL and SQLite flows reached check-out.
+- Added housing.sql for both databases, isolated workspace inventory and shared web helpers. Existing 19 SQLite tests passed. No production migration applied.
+
 ## December 5 • Presentation scores and linked feedback
 
 Migration 9 adds property-specific feedback to the existing nine-home catalogue. The initial counts range from three to eleven. Later student submissions can change those counts. The migration removes the shared student's obsolete independent history while preserving authored feedback linked to stays. Verified evidence and scores remain in their original fields and tables.

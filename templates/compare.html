@@ -6,7 +6,7 @@
     <p id="comparison-error" role="alert" hidden>Could not update your comparison. Please try again.</p>
     <div class="eyebrow green">{{ icon('compare', 17) }} SIDE BY SIDE</div>
     <h1>Compare homes</h1>
-    <p class="intro">Compare up to three PGs using costs, facilities and recorded resident feedback.</p>
+    <p class="intro">Compare up to three PGs. Costs use the lowest-rent open bed at each home or listing estimates when beds are unavailable. Illustrative homes cannot be booked.</p>
     {% for id in unavailable %}
       <form class="inlineform" method="post">
         {{ token() }}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{ id }}">
@@ -33,26 +33,34 @@
                 <th scope="col">Comparison</th>
                 {% for p in items %}
                   <th scope="col">
-                    <a href="/pg/{{ p.id }}">{{ p.name }}</a>
+                    <a href="/pg/{{ p.id }}">{{ p.name }}</a>{% if p.demo %}<small class="block">Illustrative</small>{% endif %}
                   </th>
                 {% endfor %}
               </tr>
             </thead>
             <tbody>
-              {% for label,key in [('Location','locality'),('Monthly rent','rent'),('Owner-listed deposit','deposit'),('Trust Score','score'),('Food rating / 5','food_score'),('Safety rating / 5','safety_score'),('Facilities','facilities'),('Feedback','reviews'),('Available rooms','rooms')] %}
+              {% for label,key in [('Location','locality'),('Distance · straight line','distance'),('Sharing','types'),('Monthly rent','rent'),('Security deposit','deposit'),('Additional charges','fees'),('Initial cost','initial'),('Trust Score','score'),('Food rating / 5','food_score'),('Safety rating / 5','safety_score'),('Food hygiene / 5','hygiene'),('Facilities','facilities'),('Feedback','reviews'),('Available rooms','rooms')] %}
                 <tr>
                   <th scope="row">{{ label }}</th>
                   {% for p in items %}
                     <td data-home="{{ p.name }}">
-                      {% if key in ['rent','deposit'] %}₹{{ '{:,}'.format(p[key]) }}
+                      {% if key=='distance' %}{{('%.1f km from '|format(p.distance)) ~ preferred if p.distance is not none else ('No coordinates' if preferred else 'Select a locality below')}}
+                      {% elif key=='types' %}{{p.types or p.sharing}}
+                      {% elif key=='hygiene' %}{{p.display_stats.hygiene if p.display_stats.hygiene is not none else 'Not rated'}}
+                      {% elif key=='fees' and not p.bookable %}Not listed
+                      {% elif key in ['rent','deposit','fees','initial'] %}₹{{ '{:,}'.format(p[key]) }}
                       {% elif key == 'score' %}{{ p.display_score ~ '/100' if p.display_score is not none else score_status(p) }}
                       {% elif key == 'reviews' %}
                         {{ p.feedback|length }} {{'illustrative' if p.demo else 'approved'}}{% if p.feedback %} · {{'%.1f'|format(p.display_stats.overall)}}/5<p>“{{p.feedback[0].body}}”</p>{% endif %}
-                      {% elif key == 'rooms' %}{{ p.rooms }}
+                      {% elif key == 'rooms' %}{{ p.rooms }}{% if p.managed %} · {{p.free_beds}} beds open{% endif %}
                       {% elif key == 'locality' %}{{ p.locality }}, {{ p.city }}
                       {% elif key == 'facilities' %}{{ p.amenities|join(', ') }}
                       {% elif key in ['food_score','safety_score'] %}{{ p['display_' ~ key] if p['display_' ~ key] is not none else 'Not rated' }}
                       {% else %}{{ p[key] or '—' }}{% endif %}
+                      {% if key=='initial' and not p.bookable %}<small class="block">Rent + deposit estimate</small>{% endif %}
+                      {% for metric,title in [('budget','Budget match'),('location','Closest match'),('trust','Top Trust Score')] %}
+                        {% if key=={'budget':'initial','location':'locality','trust':'score'}[metric] and p.id in leaders[metric] and leaders[metric]|length<items|length %}<span class="best">{{title}}</span>{% endif %}
+                      {% endfor %}
                     </td>
                   {% endfor %}
                 </tr>
@@ -61,6 +69,7 @@
                 <th scope="row">Selection</th>
                 {% for p in items %}
                   <td data-home="{{ p.name }}">
+                    {% if not p.demo %}<a class="button" href="/pg/{{p.id}}/rooms">Rooms &amp; enquiries</a>{% else %}<a href="/pg/{{p.id}}">View catalogue home</a>{% endif %}
                     {% if options %}<form method="post">{{token()}}
                       <input type="hidden" name="action" value="replace"><input type="hidden" name="pg" value="{{p.id}}">
                       <label>Replace home<select name="replacement" data-autosubmit required>

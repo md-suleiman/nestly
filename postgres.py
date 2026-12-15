@@ -50,6 +50,8 @@ def migrate():
                 ("Administrator", email, generate_password_hash(password), "admin"),
             )
         model.seed_production_sample_catalogue(db)
+        db.execute(Path(__file__).with_name("housing.sql").read_text())
+        model.seed_workspace_room(db)
 
 
 if __name__=="__main__":

@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% block title %}Rooms · {{ p.name }}{% endblock %}
+{% macro inventory_form(r=none) %}
+<form method="post" enctype="multipart/form-data">
+  {{ token() }}
+  <input type="hidden" name="action" value="{{ 'edit' if r else 'add' }}">
+  {% if r %}<input type="hidden" name="room" value="{{r.id}}"><input type="hidden" name="version" value="{{r.version}}">{% endif %}
+  <div class="fields">
+    <label>Room number<input name="number" required maxlength="20" value="{{r.number if r}}"></label>
+    <label>Category<input name="category" required maxlength="60" value="{{r.category if r}}"></label>
+    {% if not r %}
+      <label>Beds in room<input name="capacity" type="number" min="1" max="16" required value="2"></label>
+      <label>Available from<input name="available_from" type="date" required min="{{today}}" value="{{today}}"></label>
+    {% endif %}
+  </div>
+  <h3>Per bed</h3>
+  <div class="fields">
+    {% for key,label in [('rent','Monthly rent'),('deposit','Security deposit'),('fees','One-time charges')] %}
+      <label>{{label}} (₹)<input name="{{key}}" type="number" min="{{1 if key=='rent' else 0}}" max="10000000" required value="{{r[key] if r else (0 if key=='fees' else p[key])}}"></label>
+    {% endfor %}
+  </div>
+  <label>Deposit conditions and charge breakdown<textarea name="terms" required maxlength="600">{{r.terms if r}}</textarea></label>
+  <label>Cancellation and refund policy<textarea name="cancellation" required maxlength="600">{{r.cancellation if r}}</textarea></label>
+  <h3>Room facilities</h3>
+  <div class="checks">{% for f in facilities %}<label><input type="checkbox" name="facility" value="{{f}}" {{'checked' if r and f in r.facilities.split(',')}}>{{f}}</label>{% endfor %}</div>
+  <label>Add room photos to gallery (up to six per room)<input type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple></label>
+  <button>{{'Save room' if r else 'Create room and beds'}}</button>
+</form>
+{% endmacro %}
+{% block content %}
+<div class="wrap page journey">
+  <a class="back" href="{{'/dashboard' if manage or p.demo else '/pg/' ~ p.id}}">← {{'Dashboard' if manage or p.demo else 'Listing'}}</a>
+  <div class="eyebrow green">{{ 'INVENTORY' if manage else 'ROOMS & PRICING' }} · {{ p.locality }}</div>
+  <h1>{{ p.name }}</h1>
+  {% if p.demo %}<p class="notice">Shared demonstration workspace. No real accommodation or payments. Use fictional details only.</p>{% endif %}
+  {% if manage %}
+    <p>Available beds accept requests on approved listings. Edit individual beds for offline reservations or maintenance. Booking holds are managed through the booking.</p>
+    <details class="panel" {{'open' if not units}}><summary>Add a room</summary>{{ inventory_form() }}</details>
+  {% else %}
+    <p>All costs are per bed. A request holds a bed for up to 24 hours. After the owner accepts, confirm within 48 hours. No payment is taken here.</p>
+    <a class="outline" href="#enquiry">{{icon('mail',17)}} Ask a question or request a visit</a>
+  {% endif %}
+  <div class="unit-grid">
+  {% for r in units %}
+    <article class="panel unit" id="room-{{r.id}}">
+      <div class="line"><span class="eyebrow green">ROOM {{r.number}}</span><span class="state" data-state="{{'approved' if r.open}}">{{r.open}} of {{r.beds|length}} beds open</span></div>
+      <h2>{{r.category}}</h2>
+      <p>{{r.sharing}} sharing{% if r.facilities %} · {{r.facilities|replace(',', ' · ')}}{% endif %}</p>
+      <div class="unit-description">{% if r.photos %}<div class="unit-photos">{% for ph in r.photos %}<a href="{{ph.path}}"><img src="{{ph.path}}" alt="{{ph.caption}}"></a>{% endfor %}</div>{% endif %}
+      {% with cost=r %}{% include "cost.html" %}{% endwith %}
+      </div>
+      <div class="bed-controls">{% if manage %}<details class="entry"><summary>Edit pricing, facilities or photos</summary>{{inventory_form(r)}}</details>{% endif %}
+      {% for bed in r.beds %}
+        <div class="entry">
+          <div class="line"><b>Bed {{bed.label}}</b><span class="state" data-state="{{'approved' if bed.state=='available'}}">{{bed.state|title}}</span></div>
+          {% if bed.state=='available' %}<small>Available {{bed.available_from if bed.available_from>today else 'now'}}</small>{% endif %}
+          {% if manage %}
+            {% if bed.held %}<a class="outline" href="/bookings/{{bed.held}}">Manage booking</a>
+            {% else %}
+              <details><summary>Update bed {{bed.label}}</summary>
+                <form method="post">{{token()}}
+                  <input type="hidden" name="action" value="bed"><input type="hidden" name="room" value="{{r.id}}"><input type="hidden" name="version" value="{{r.version}}"><input type="hidden" name="bed" value="{{bed.id}}">
+                  <label>Bed label<input name="label" required maxlength="12" value="{{bed.label}}"></label>
+                  <label>Status<select name="state">{% for state in ('available','reserved','occupied','unavailable') %}<option {{'selected' if bed.state==state}} value="{{state}}">{{state|title}}</option>{% endfor %}</select></label>
+                  <label>Earliest move-in when available<input name="available_from" type="date" required value="{{bed.available_from}}"></label>
+                  <button>Save bed</button>
+                </form>
+              </details>
+            {% endif %}
+          {% elif bed.state=='available' and me and me.role=='student' and practice_account==p.demo %}
+            <details><summary>Request bed {{bed.label}}</summary>
+              <form method="post" action="/pg/{{p.id}}/request">{{token()}}
+                <input type="hidden" name="bed" value="{{bed.id}}"><input type="hidden" name="version" value="{{r.version}}">
+                <label>Intended move-in<input name="move_in" type="date" required min="{{[today,bed.available_from]|max}}"></label>
+                <label class="check"><input type="checkbox" name="terms" value="yes" required>I agree to the costs, deposit and cancellation terms above.</label>
+                <button>Send booking request</button>
+              </form>
+            </details>
+          {% endif %}
+        </div>
+      {% endfor %}
+      {% if manage and r.beds|length<16 %}
+        <details><summary>Add another bed</summary>
+          <form method="post">{{token()}}<input type="hidden" name="action" value="expand"><input type="hidden" name="room" value="{{r.id}}"><input type="hidden" name="version" value="{{r.version}}">
+          <label>Bed label<input name="label" required maxlength="12"></label><label>Available from<input type="date" name="available_from" required min="{{today}}" value="{{today}}"></label><button>Add bed</button></form>
+        </details>
+      {% endif %}
+      </div>
+    </article>
+  {% else %}
+    {% if not manage %}<p class="panel">The owner hasn’t listed individual beds yet. Ask about availability below.</p>{% endif %}
+  {% endfor %}
+  </div>
+  {% if not manage %}
+    <section id="enquiry" class="panel">
+      <h2>Contact the owner</h2>
+      {% if not me %}<a class="button" href="/login?rooms={{p.id}}">Log in to request a bed or visit</a>
+      {% elif me.role=='student' and practice_account==p.demo %}
+        <form method="post" action="/pg/{{p.id}}/enquiry">{{token()}}
+          <label>Message<textarea name="question" required maxlength="800"></textarea></label>
+          <label>Request a visit on (optional)<input type="date" name="visit" min="{{today}}"></label>
+          <small>Leave the date blank for a general enquiry. Keep identity documents and payment details private.</small>
+          <button>Send to owner</button>
+        </form>
+      {% elif practice_account %}<p>Use the private demonstration home on your dashboard.</p>
+      {% else %}<p>Booking requests and enquiries are available to student accounts.</p>{% endif %}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}
