@@ -1,5 +1,10 @@
 # Nestly handoff
 
+## Accommodation journey · feature branch from fba5300
+
+- Integrated room management, booking state changes, visit replies, receipts, disputes, dashboard records and notifications. Local Chrome, PostgreSQL and SQLite flows reached check-out.
+- Added housing.sql for both databases, isolated workspace inventory and shared web helpers. Existing 19 SQLite tests passed. No production migration applied.
+
 ## December 5 • Presentation scores and linked feedback
 
 Migration 9 adds property-specific feedback to the existing nine-home catalogue. The initial counts range from three to eleven. Later student submissions can change those counts. The migration removes the shared student's obsolete independent history while preserving authored feedback linked to stays. Verified evidence and scores remain in their original fields and tables.

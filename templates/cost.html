@@ -1,0 +1,8 @@
+<dl class="charges">
+  {% for key,title in [('rent','Monthly rent'),('deposit','Security deposit'),('fees','Additional charges')] %}
+    <div><dt>{{title}}</dt><dd>₹{{'{:,}'.format(cost[key])}}</dd></div>
+  {% endfor %}
+  <div><dt>First month total</dt><dd>₹{{'{:,}'.format(cost.rent+cost.deposit+cost.fees)}}</dd></div>
+</dl>
+<p><b>Deposit and charges</b><br>{{cost.terms}}</p>
+<p><b>Cancellation and refunds</b><br>{{cost.cancellation}}</p>

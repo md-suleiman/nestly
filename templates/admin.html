@@ -15,6 +15,7 @@
         <a class="chip" href="#{{ id }}">{{ label }}</a>
       {% endfor %}
     </div>
+    {% include 'journey.html' %}
     <section class="panel" id="listings">
       <h2>PG listings</h2>
       {% for p in pgs %}
@@ -32,7 +33,15 @@
                    alt="Submitted accommodation photograph">
             {% endfor %}
           </details>
-          {{ control('listing',p.id,[('approved','Verify & activate'),('rejected','Reject'),('inactive','Deactivate')]) }}{{ control('feature',p.id,[('0','Remove featured') if p.featured else ('1','Mark featured')]) }}
+          <details>
+            <summary>Owner and contact check · {{'Checked' if p.verified_by else 'Pending'}}</summary>
+            <p>{{p.manager}} · Account {{p.owner_email}} · Listing {{p.contact}}</p>
+            <p>Confirm identity, authority to list and access to this mailbox independently. Public email also requires owner opt-in.</p>
+            <form method="post" action="/admin/contacts/{{p.id}}/verify">{{token()}}<input type="hidden" name="contact" value="{{p.contact}}">
+              <button class="outline" name="decision" value="{{'revoke' if p.verified_by else 'verify'}}">{{'Revoke check' if p.verified_by else 'Confirm owner and email'}}</button>
+            </form>
+          </details>
+          {{ control('listing' ,p.id,[('approved','Verify & activate'),('rejected','Reject'),('inactive','Deactivate')]) }}{{ control('feature',p.id,[('0','Remove featured') if p.featured else ('1','Mark featured')]) }}
         </div>
       {% else %}
         <p>No listings yet.</p>

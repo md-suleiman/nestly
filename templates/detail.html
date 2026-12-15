@@ -49,13 +49,25 @@
       </div>
       <aside>
         <div class="panel">
-          <small>Monthly rent</small>
+          <small>{{'Lowest available monthly rent per bed' if p.bookable else 'Listed monthly rent'}}</small>
           <h2>₹{{ '{:,}'.format(p.rent) }}</h2>
           <p>
             Owner-listed deposit <b>₹{{ '{:,}'.format(p.deposit) }}</b>
           </p>
           <p>{{ p.rooms }} {{'room' if p.rooms==1 else 'rooms'}} available</p>
-          {% if p.demo %}<small class="block">Contact details unavailable.</small>{% else %}<a class="button" {% if not practice_account %}data-contact="{{p.id}}" data-csrf="{{session.csrf}}"{% endif %} href="mailto:{{p.contact}}">{{icon('mail',16)}} Contact owner</a><small class="block">{{p.contact}}</small>{% endif %}
+          {% if p.demo %}
+            <small class="block">Fictional accommodation · Illustrative ratings only.</small>
+          {% else %}
+            {% if p.bookable %}<p>{{p.free_beds}} beds open · From ₹{{'{:,}'.format(p.initial)}} for the first month including deposit and charges for this room.</p>{% endif %}
+            <div class="actions">
+              <a class="button" href="/pg/{{p.id}}/rooms">{{icon("key",17)}} Rooms &amp; enquiries</a>
+              {% if p.publish and not practice_account %}
+                <a class="outline" data-contact="{{p.id}}" data-csrf="{{session.csrf}}" href="mailto:{{p.contact|urlencode}}">{{icon('mail',16)}} Email owner</a>
+                <small class="block">{{p.contact}} · Admin-checked address</small>
+              {% endif %}
+              <a class="outline" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/search?query={{((p.lat|string ~ ',' ~ p.lon|string) if p.lat is not none else (p.address ~ ', ' ~ p.locality ~ ', ' ~ p.city))|urlencode}}">View map ↗</a>
+            </div>
+          {% endif %}
         </div>
         <div class="panel trustbox" id="trust-score">
           <h3>{{ icon("shield") }} Trust Score</h3>

@@ -1,4 +1,5 @@
 """Request helpers shared by the catalogue and accommodation routes."""
+
 import io
 import uuid
 import warnings
@@ -20,8 +21,8 @@ def run(sql, *args):
     return g.db.execute(sql, args)
 
 
-def insert_id(sql,*args):
-    return run(sql+" returning id",*args).fetchone()["id"]
+def insert_id(sql, *args):
+    return run(sql + " returning id", *args).fetchone()["id"]
 
 
 def view(name, **kw):
@@ -66,8 +67,6 @@ def number(k, low, high):
     return n
 
 
-
-
 def save_image(folder, required=True, upload=None):
     f = upload if upload is not None else request.files.get("image")
     if not f or not f.filename:
@@ -87,9 +86,14 @@ def save_image(folder, required=True, upload=None):
                 pic = ImageOps.exif_transpose(im).convert("RGB")
                 pic.thumbnail((1800, 1800))
                 name = uuid.uuid4().hex + ".jpg"
-                payload=io.BytesIO()
-                pic.save(payload,"JPEG",quality=85)
-                run("insert into uploads(name,category,content) values(?,?,?)",name,folder,payload.getvalue())
+                payload = io.BytesIO()
+                pic.save(payload, "JPEG", quality=85)
+                run(
+                    "insert into uploads(name,category,content) values(?,?,?)",
+                    name,
+                    folder,
+                    payload.getvalue(),
+                )
                 return name
     except (
         UnidentifiedImageError,

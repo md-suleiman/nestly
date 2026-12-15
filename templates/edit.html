@@ -23,15 +23,20 @@
           {{ label }}<textarea name="{{k}}" required maxlength="1600">{{p.get(k,'')}}</textarea>
         </label>
       {% endfor %}
+      {% if not practice_account %}
+        <label class="check"><input type="checkbox" name="publish" value="yes" {{'checked' if contact and contact.publish}}>Show my contact email publicly after an administrator checks it.</label>
+        <small>Enquiries work without public email. Contact check {{'complete' if contact and contact.verified_by else 'pending'}}.</small>
+      {% endif %}
+      <p>Listing estimates apply until you add rooms and beds. Manage live pricing and openings from your dashboard.</p>
       <div class="fields">
-        {% for k,label in [('rent','Monthly rent (₹)'),('deposit','Deposit (₹)'),('rooms','Rooms available')] %}
+        {% for k,label in [('rent' ,'Monthly rent (₹)'),('deposit','Deposit (₹)'),('rooms','Estimated rooms available')] %}
           <label>
             {{ label }}<input type="number"
                               name="{{ k }}"
                               min="{{ 1 if k=='rent' else 0 }}"
                               max="10000000"
-                              value="{{ p.get(k,'') }}"
-                              required>
+                              value="{{ p.get(k,0 if k=='rooms' else '') }}"
+                              {{'readonly' if managed and k=='rooms'}} required>
           </label>
         {% endfor %}
         {% for k,label in [('lat','Latitude'),('lon','Longitude')] %}

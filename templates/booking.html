@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block title %}Booking #{{b.id}}{% endblock %}
+{% block content %}
+<div class="wrap page journey">
+  <a class="back" href="/dashboard#bookings">← Bookings</a>
+  <div class="eyebrow green">BOOKING #{{b.id}} · {{b.created|localtime}}</div>
+  <h1>{{b.home}}</h1>
+  {% if b.demo %}<p class="notice">Demonstration only. This is a shared, fictional stay. Do not enter personal or financial details.</p>{% endif %}
+  <div class="profile-grid">
+    <div>
+    <section class="panel">
+      <div class="line"><h2>{{b.unit}}</h2><span class="state" data-state="{{b.status}}">{{'Checked in' if b.checked_in and not b.checked_out else b.status|title}}</span></div>
+      <p>{{b.student_name}} · Intended move-in {{b.move_in}}</p>
+      {% if b.expires %}<p class="notice">{{ 'Waiting for owner approval' if b.status=='pending' else 'Waiting for student confirmation' }}. Hold expires {{b.expires|localtime}}.</p>{% endif %}
+      {% if b.checked_in %}<p>Checked in {{b.checked_in}}{% if b.checked_out %} · Checked out {{b.checked_out}}{% endif %}</p>
+      {% if me.role=='student' and not b.demo and b.listing_status=='approved' %}<p>Your stay still requires independent verification before you can review it.</p><a class="outline" href="/pg/{{b.pg}}#residency-request">Residency and reviews</a>{% endif %}
+      {% elif b.status=='confirmed' %}<p>The owner can record check-in from the move-in date once the student arrives.</p>{% endif %}
+      <div class="actions">
+        {% for key,label in actions.items() %}
+          <form method="post" action="/bookings/{{b.id}}/change">{{token()}}
+            <button name="action" value="{{key}}" class="{{'outline' if key in ('cancel','reject')}}">{{label}}</button>
+          </form>
+        {% endfor %}
+      </div>
+      {% if b.status in ('confirmed','completed','cancelled') %}<a class="outline" href="/bookings/{{b.id}}/statement" download>Download statement</a>{% endif %}
+    </section>
+    <section class="panel"><h2>Agreed costs</h2>{% with cost=b %}{% include 'cost.html' %}{% endwith %}</section>
+    </div>
+    <div>
+    <section class="panel" id="payments">
+      <h2>Payment records</h2>
+      <span class="state">{{money.status}}</span>
+      <p>{{'Simulated entries only.' if b.demo else 'Owner records of offline transactions. Nestly does not process or verify funds.'}}</p>
+      <dl class="charges">{% for k,title in [('rent','First rent'),('deposit','Deposit held'),('fees','Charges')] %}<div><dt>{{title}}</dt><dd>₹{{'{:,}'.format(money.balance[k])}}</dd></div>{% endfor %}<div><dt>Net recorded</dt><dd>₹{{'{:,}'.format(money.net)}}</dd></div></dl>
+      {% for e in money.entries %}<div class="entry"><b>{{e.kind|title}} {{e.direction}} · ₹{{'{:,}'.format(e.amount)}}</b><small class="block">{{e.reference}} · {{e.created|localtime}}</small></div>{% endfor %}
+      {% if me.role=='owner' and (b.status in ('confirmed','completed') or money.net) %}
+      <details><summary>Record {{'a simulated entry' if b.demo else 'an offline transaction'}}</summary>
+        <form method="post" action="/bookings/{{b.id}}/record">{{token()}}
+          <label>Transaction<select name="direction">{% if b.status!='cancelled' %}<option value="received">Received</option>{% endif %}{% if money.net %}<option value="refunded">Refunded</option>{% endif %}</select></label>
+          <label>Charge<select name="kind"><option value="rent">First month’s rent</option>{% if b.deposit %}<option value="deposit">Deposit</option>{% endif %}{% if b.fees %}<option value="fees">Additional charges</option>{% endif %}</select></label>
+          <label>Amount (₹)<input name="amount" type="number" min="1" max="10000000" required></label>
+          <label>Unique receipt reference<input name="reference" maxlength="64" required></label>
+          <small>Never enter bank or card details. Records cannot be edited.</small>
+          <label class="check"><input type="checkbox" name="attest" required value="yes">{{'Save as a simulation' if b.demo else 'I confirm this transaction occurred outside Nestly.'}}</label>
+          <button>Save record</button>
+        </form>
+      </details>
+      {% endif %}
+    </section>
+    <section class="panel"><h2>Booking activity</h2>
+      {% for event in events %}<div class="entry"><b>{{event.action}}</b><small class="block">{{event.created|localtime}}</small></div>{% endfor %}
+    </section>
+    </div>
+  </div>
+  {% if not b.demo %}
+  <section id="disputes" class="panel">
+    <h2>Booking support</h2>
+    {% for d in disputes %}<div class="entry"><span class="state">{{'Resolved' if d.resolution else 'Under review'}}</span>
+      <small>{{d.created|localtime}}</small><p>{{d.reason}}</p>
+      {% if d.resolution %}<p><b>Admin decision</b> · {{d.resolution}}</p>
+      {% elif me.role=='admin' %}<form method="post" action="/bookings/{{b.id}}/dispute">{{token()}}<input type="hidden" name="dispute" value="{{d.id}}">
+        <label>Decision<textarea name="resolution" maxlength="800" required></textarea></label><button>Resolve dispute</button></form>{% endif %}
+    </div>{% endfor %}
+    {% if me.role!='admin' and not disputes|selectattr('reporter','equalto',me.id)|rejectattr('resolution')|list %}
+    <details><summary>Report a dispute</summary><p>Both parties and the administrator can read this report. Omit financial identifiers.</p>
+    <form method="post" action="/bookings/{{b.id}}/dispute">{{token()}}<label>Describe the issue<textarea required name="reason" maxlength="800"></textarea></label><button>Request admin review</button></form></details>
+    {% elif not disputes %}<p>No disputes.</p>{% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

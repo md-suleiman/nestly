@@ -27,11 +27,12 @@
           </nav>
           <div class="account">
             {% if me %}
-              <a class="button" href="/dashboard">Dashboard</a>
+              <a class="button" href="/dashboard">Dashboard{% if unread %}<span class="unread" aria-label="{{unread}} unread">{{unread if unread<10 else '9+'}}</span>{% endif %}</a>
               <details class="account-menu">
                 <summary aria-label="Profile menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.7 20a7.4 7.4 0 0 1 14.6 0" stroke-linecap="round"/></svg></summary>
                 <div class="menu-items">
                   <b>{{ me.name }}</b><small>{{ me.role|title }} account</small>
+                  <a href="/notifications">Notifications · {{unread}} unread</a>
                   <a href="/profile">View profile</a>
                   <a href="/profile?edit=1">Edit profile</a>
                   <form method="post" action="/logout">{{ token() }}<button class="textbtn">Log out</button></form>

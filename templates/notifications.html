@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="wrap page narrow journey">
+  <a class="back" href="/dashboard">← Dashboard</a>
+  <div class="line"><h1>Notifications</h1>
+    {% if unread %}<form method="post">{{token()}}<button name="all" value="1">Mark all as read</button></form>{% endif %}
+  </div>
+  <section class="panel">
+  {% for n in notices %}
+    <div class="entry line"><div>{% if not n.seen %}<span class="state" data-state="approved">New</span>{% endif %}
+      <a href="{{n.link}}">{{n.message}}</a><small class="block">{{n.created|localtime}}</small></div>
+      {% if not n.seen %}<form method="post">{{token()}}<button class="outline" name="notice" value="{{n.id}}">Mark as read</button></form>{% endif %}
+    </div>
+  {% else %}<p>You’re up to date.</p>{% endfor %}
+  </section>
+</div>
+{% endblock %}

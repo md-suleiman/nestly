@@ -1,0 +1,42 @@
+<div class="journey overview">
+  <div class="actions">
+    <a class="chip" href="/notifications">{{icon('mail',16)}} Notifications{% if unread %} · {{unread}} unread{% endif %}</a>
+    {% if me.role!='admin' %}<a class="chip" href="/enquiries">Enquiries &amp; visits{% if waiting %} · {{waiting}} awaiting reply{% endif %}</a>{% endif %}
+    <a class="chip" href="/profile">Account settings</a>
+  </div>
+  {% if practice_account %}
+    <p class="notice">Shared demonstration account · Fictional stays, bookings and payments. Use fictional details only.</p>
+    {% if training %}<a class="button" href="/pg/{{training.id}}/rooms">Try booking · {{training.name}}</a>{% endif %}
+  {% endif %}
+  {% if me.role=='student' and selection %}
+    <p><a href="/compare">{{icon('compare',16)}} Comparing {{selection|map(attribute='name')|join(' · ')}}</a></p>
+  {% endif %}
+  <section id="bookings" class="panel">
+    <div class="line">
+      <h2>{{icon("key")}} {{'Booking oversight' if me.role=='admin' else 'Bookings'}}</h2>
+      <small>{{bookings|selectattr('status','equalto','pending')|list|length}} pending · {{bookings|selectattr('status','equalto','confirmed')|list|length}} confirmed</small>
+    </div>
+    {% for b in bookings %}
+      <div class="entry line">
+        <div><b>{{b.home}} · {{b.unit}}</b>
+          <small class="block">#{{b.id}} · {{b.student_name}} · {{'Checked out ' ~ b.checked_out if b.checked_out else ('Checked in ' ~ b.checked_in if b.checked_in else 'Move-in ' ~ b.move_in)}}{% if b.expires %} · Hold until {{b.expires|localtime}}{% endif %}</small>
+        </div>
+        <div class="actions">
+          <span class="state" data-state="{{b.status}}">{{'Current stay' if b.checked_in and not b.checked_out else b.status|title}}</span>
+          <a class="outline" href="/bookings/{{b.id}}">View booking</a>
+        </div>
+      </div>
+    {% else %}
+      <p>{{'Choose a bed to send your first booking request.' if me.role=='student' else 'No booking requests yet.'}}</p>
+    {% endfor %}
+  </section>
+  {% if me.role=='admin' %}
+    <section class="panel">
+      <h2>Open disputes · {{cases|length}}</h2>
+      {% for d in cases %}<p><a href="/bookings/{{d.booking}}#disputes">#{{d.booking}} · {{d.home}} · {{d.created|localtime}}</a></p>{% endfor %}
+      <details><summary>Recent audit history</summary>
+        {% for e in history %}<div class="entry"><b>{{e.subject|title}} #{{e.record_id}} · {{e.action}}</b><small class="block">{{e.name or 'System'}} · {{e.created|localtime}}</small></div>{% else %}<p>No decisions recorded yet.</p>{% endfor %}
+      </details>
+    </section>
+  {% endif %}
+</div>

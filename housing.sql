@@ -75,3 +75,6 @@ CREATE TABLE IF NOT EXISTS audit_log (
     action TEXT NOT NULL, created BIGINT NOT NULL, demo INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS audit_entity ON audit_log(subject,record_id,id);
+CREATE TABLE IF NOT EXISTS session_epochs (
+    account INTEGER PRIMARY KEY REFERENCES users, epoch INTEGER NOT NULL DEFAULT 0
+);

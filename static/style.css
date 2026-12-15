@@ -997,3 +997,49 @@ img {
 .owner-analytics>span{padding:.8rem 1rem;border:1px solid #d6e4db;border-radius:.7rem;flex:1;min-width:90px}
 .owner-feedback{margin:1rem 0}.profile-grid h2 .icon,.owner-feedback h3 .icon{vertical-align:middle;margin-right:.3rem;color:#287157}
 @media(max-width:850px){.owner-listing-head{flex-wrap:wrap}.owner-listing .actions{flex-wrap:wrap}.profile-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Accommodation, account activity and booking records */
+.fiction,.unread,.best{padding:.22rem .55rem;border-radius:1rem;font-size:.76rem;font-weight:700}
+.fiction{position:absolute;bottom:.7rem;left:.7rem;background:#163f36;color:white}
+.unread{background:#ffe3bc;color:#513306;padding:.12rem .36rem}
+.best{display:table;margin-top:.35rem;color:#164b3d;background:var(--lime)}
+.journey{overflow-wrap:anywhere}
+.journey :is(.line,.actions){flex-wrap:wrap;gap:.7rem}
+.journey :is(.panel,.entry,.line>*,.actions>*,form,details){min-width:0;max-width:100%}
+.journey .actions{margin-block:.7rem}
+.journey .actions form,.journey .line form{margin:0}
+.journey .entry{padding-block:1rem}
+.journey summary{padding-block:.7rem;cursor:pointer}
+.journey .state:is([data-state=confirmed],[data-state=accepted],[data-state=available]){background:#d9f1e2;color:#134f36}
+.journey .panel h2{margin-top:.55rem}
+.journey .notice{margin:1rem 0}
+.journey .panel p,.journey>p{max-width:78ch}
+.journey .eyebrow,.journey h1{margin-block:1rem}
+.overview{grid-column:1/-1}
+.unit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:1.25rem;align-items:start;margin-block:1.5rem}
+.unit-grid .panel{margin:0}
+.unit-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.6rem}
+.unit-photos img{width:100%;max-height:320px;object-fit:cover;aspect-ratio:3/2;border-radius:.65rem}
+.charges{border-radius:.8rem;background:#f0f6ee;padding:.9rem 1.1rem;font-size:.94rem}
+.charges div{display:flex;justify-content:space-between;gap:.5rem;padding:.32rem 0}
+.charges dt{margin:0}
+.charges dd{font-weight:650;margin:0}
+.charges div:last-child{border-top:1px solid #bad3c5;font-weight:700;margin-top:.5rem;padding-top:.75rem}
+.journey [id]{scroll-margin-top:6rem}
+.journey input[type=date]{min-width:0;max-width:100%}
+.journey #enquiry form{max-width:760px}
+.journey .unit .fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr))}
+@media(max-width:560px){
+  .journey .fields{grid-template-columns:minmax(0,1fr)}
+  .journey .actions .chip,.journey .button,.journey .outline{white-space:normal;min-height:44px}
+  .journey .line>h2{font-size:1.22rem}
+  .journey .charges{padding:.6rem}
+  .journey .panel{padding:1rem}
+  .account .button:has(.unread){padding-inline:.45rem;gap:.28rem}
+}
+@media(min-width:980px){
+  .unit-grid .unit:only-child{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:2rem;align-items:start}
+  .unit:only-child>:is(.line,h2,p){grid-column:1/-1}
+  .unit:only-child .bed-controls{padding-inline:1.3rem;border:1px solid var(--line);border-radius:.8rem}
+}
+@media(max-width:979px){.unit-photos img{max-height:360px}}
