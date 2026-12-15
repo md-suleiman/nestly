@@ -1,17 +1,21 @@
 # Nestly handoff
 
-## Accommodation journey · feature/accommodation-journey from fba5300
+## December 15 · Accommodation release
 
-Continue here on the feature branch. The entries below the December 5 heading describe earlier releases. No merge or production deployment is part of this branch preparation. Vercel reported no Preview environment variables. A build alone cannot serve the Flask app without a separate Preview PostgreSQL database and signing secret. Never copy Production secrets into Preview.
+Start from the current main branch. [PR #1](https://github.com/md-suleiman/nestly/pull/1) merged as 3ba432e. Vercel built that commit for Production and assigned nestlypg.vercel.app. Older sections below describe previous releases.
 
-- Next agent should fetch this branch, inspect status and diff against origin/main, rerun the README test commands and follow DEPLOYMENT.md. If publishing a Preview, scope its credentials separately and initialize only that isolated database. Obtain release authorization before merging to main. Check the deployment SHA, Ready state and public alias after release.
-- Operational limits include request-driven expiry, open-ended stays, one reply per enquiry, human contact and residency verification and offline records only. No gateway, email delivery, AI service or production Neon connection was tested on this branch.
+- Before release, an encrypted PostgreSQL backup was restored locally. Both migration rehearsals preserved all original table digests. The hosting environment and payment settings were left unchanged.
+- Live Chrome checks exercised all three dashboards, comparison, login and logout, a private visit enquiry, notices and a demonstration booking through check-out. Both demonstration beds reopened. No real listing, payment or evidence was created.
+- Production Chrome logged a blocked inline SVG on select controls. The follow-up uses a same-origin static icon and adds console error checks to both the responsive and accommodation suites. Verify the deployed icon in Explore, Compare and room management on each release.
+- For future changes, inspect Git status and the current deployment SHA, run the README checks and follow DEPLOYMENT.md. Preview requires a separately configured database and signing secret. Reservation expiry runs on requests. Payment entries are owner records only. Residency and contact checks remain independent human decisions.
+
+### Pre-release checks
 
 - Final local QA passed 29 tests plus browser_check.py, browser_workflow.py and browser_housing.py across 320, 360, 390, 768, 1024, 1440 and 1920 px. The photo check now waits for the decoded image. Desktop room layout and price alignment were corrected after screenshot review.
-- PostgreSQL in disposable local schemas passed fresh initialization, fba5300 upgrade, repeat production-mode builds, three-role Chrome flow and record preservation after rebuild. Three concurrent PostgreSQL requests for one bed returned 302, 409 and 409. No hosted database was touched.
+- PostgreSQL in disposable local schemas passed fresh initialization, fba5300 upgrade, repeat production-mode builds, three-role Chrome flow and record preservation after rebuild. Three concurrent PostgreSQL requests for one bed returned 302, 409 and 409. These rehearsals used disposable databases.
 - Linked approved resident reports to checked-in booking prices, required independent contact checks and consent, added session revocation, security headers and rate limits. Fixed an isolated catalogue test by keeping the verified evidence query out of fictional listings entirely.
 - Integrated room management, booking state changes, visit replies, receipts, disputes, dashboard records and notifications. Local Chrome, PostgreSQL and SQLite flows reached check-out.
-- Added housing.sql for both databases, isolated workspace inventory and shared web helpers. Existing 19 SQLite tests passed. No production migration applied.
+- Added housing.sql for both databases, isolated workspace inventory and shared web helpers. Existing 19 SQLite tests passed.
 
 ## December 5 • Presentation scores and linked feedback
 

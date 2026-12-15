@@ -1,7 +1,6 @@
 # Nestly
 
 [Open Nestly](https://nestlypg.vercel.app) · [Source repository](https://github.com/md-suleiman/nestly)
-Feature branch for review. The production link follows main.
 
 Nestly is a Flask application for discovering student accommodation, comparing real room offers, requesting beds, arranging visits and managing stays. Owners record offline transactions. Nestly does not collect money.
 

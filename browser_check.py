@@ -23,6 +23,7 @@ with sync_playwright() as pw:
         page = ctx.new_page()
         problems = []
         page.on("pageerror", lambda err: problems.append(str(err)))
+        page.on("console", lambda msg: problems.append(msg.text) if msg.type == "error" else None)
         for route in [
             "/",
             "/explore",

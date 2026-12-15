@@ -68,6 +68,7 @@ def exercise(app, admin_email, admin_password, artifacts=None):
             page.on("dialog", lambda d: d.accept())
             page.set_default_timeout(10000)
             page.on("pageerror", lambda e: errors.append(str(e)))
+            page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
             page.on(
                 "response",
                 lambda r: errors.append((r.status, r.url)) if r.status >= 400 else None,

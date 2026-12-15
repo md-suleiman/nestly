@@ -1,7 +1,7 @@
 # Nestly project specification
 
 **Product:** Nestly<br>
-**Release:** Accommodation journey · feature branch<br>
+**Release:** Accommodation journey · production<br>
 **Purpose:** Help students compare student accommodation using listing details and moderated, listing-specific resident evidence.
 
 ## Roles and workflows
@@ -59,7 +59,7 @@
 | SQLite persistence | Implemented; tests use temporary persistent SQLite files |
 | Housing and reservations | Real and isolated demonstration bookings, visits, owner records, disputes and notification flows tested locally |
 | PostgreSQL | Fresh and upgraded disposable schemas, repeated builds, Chrome and concurrent requests tested locally |
-| Deployment | Existing Production follows main. Feature branch awaits review. See DEPLOYMENT.md for migration and rollout steps. |
+| Deployment | PR #1 merged into main. Production serves the accommodation upgrade. See DEPLOYMENT.md for migration and rollout steps. |
 | AI provider | Optional integration and fallback exist. No live provider test for this branch. |
 
 ## Deliberate limitations and pending work
