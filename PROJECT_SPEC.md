@@ -1,7 +1,7 @@
 # Nestly project specification
 
 **Product:** Nestly<br>
-**Tagline:** Real Reviews, Real Residents, Real Homes.<br>
+**Release:** Accommodation journey · feature branch<br>
 **Purpose:** Help students compare student accommodation using listing details and moderated, listing-specific resident evidence.
 
 ## Roles and workflows
@@ -14,21 +14,25 @@
 - Save listings and compare up to three homes.
 - Submit residency evidence privately for admin review. Only a genuinely approved resident may submit a genuine review, food/safety ratings, deposit report, or resident photo update. The shared practice student has a separate approved practice stay on a Preview PG and may submit only isolated, visibly labelled Sample feedback and practice photos.
 - Report a listing or photograph.
+- Filter by move-in and live bed availability. Ask for a visit, request a bed, confirm an accepted hold, cancel before check-in, track stays, review payment statements and report disputes.
 
 ### PG owner
 - Register, log in, create listings, edit their own listings, and manage an owner-only gallery: add multiple photos, select a cover, and remove owner-uploaded photos without affecting resident photos.
 - A new or edited listing returns to pending status until an administrator reviews it.
 - View approved genuine feedback for listings they own. Practice listing activity is clearly identified and excluded from genuine owner analytics.
 
+- Add rooms and beds with pricing, policies and images. Respond to enquiries, visits and requests. Check students in and out and record offline receipts and refunds.
+
 ### Admin
 - Review and activate, reject, or deactivate listings.
 - Approve or reject residency evidence; inspect the private evidence endpoint.
 - Approve or reject reviews, manage accounts and featured visibility, and resolve or dismiss listing/photo reports.
+- Verify owner contacts independently. Inspect genuine bookings, disputes, audit history and notifications. Resolve disputes without modifying payments.
 - Featured status changes visibility only and does not affect a Trust Score.
 
 ## Trust and comparison rules
 - Trust Score has five equally weighted categories: food quality, safety, deposit transparency, verified reviews, and recent verified-resident photos.
-- Food and safety use the relevant four 1–5 resident rating fields. Deposit transparency is the percentage of approved resident reports matching the current listed deposit with no dispute, delay, or denial. Two distinct approved resident reviews earn full review-coverage points. A published resident photo from the last 30 days earns full recency points.
+- Food and safety use the relevant four 1–5 resident rating fields. Deposit transparency is the percentage of approved resident reports matching the agreed checked-in deposit or the listing deposit for unlinked reports with no dispute, delay, or denial. Two distinct approved resident reviews earn full review-coverage points. A published resident photo from the last 30 days earns full recency points.
 - A score is withheld until at least two distinct active residents have an approved residency record and a complete approved review for that PG. Moderation or account/listing changes affect the next calculation.
 - Without approved reviews, a home displays “Not rated yet”. When approved evidence exists but has not reached the threshold, it displays “Awaiting verified resident feedback”. Catalogue listings display a separate simulated score from illustrative feedback and cannot accept resident submissions.
 - Comparison displays current rents, deposits, locality, facilities, availability, Trust Scores and approved review counts.
@@ -41,7 +45,7 @@
 - Password hashes, signed sessions, CSRF validation, role/ownership guards, login throttling, upload validation/re-encoding, security response headers, and restricted admin evidence access are implemented server-side.
 - Optional AI summarization sends aggregate approved rating/deposit data only. With no provider key or on provider failure, the UI shows the recorded-data summary instead.
 
-## Implementation status (verified locally on 2026-12-04)
+## Accommodation release status
 
 | Area | Status |
 | --- | --- |
@@ -53,16 +57,16 @@
 | Trust Score and comparison | Implemented from moderated records; score threshold, category calculation and featured-score independence are tested |
 | Responsive UI and scrollbar | Browser checks cover 320, 360, 390, 768, 1024, 1440 and 1920 pixels, including measured login and registration centering; slim themed scrollbars retain native scrolling |
 | SQLite persistence | Implemented; tests use temporary persistent SQLite files |
-| PostgreSQL production operation | This release is deployed; public listing routes successfully read the new Preview feedback data. Student and owner production sign-in remain unverified because Vercel's Production password variables resolved empty in the deployment shell; no direct database inspection was performed. |
-| AI provider | Optional integration and fallback exist; no live credentialed provider test |
-| GitHub/Vercel production deployment | Feature commit `bf04186` reached Ready on the existing Production project; its Git SHA matched GitHub `main` and the public alias served the updated directory and details. See HANDOFF.md for the current sign-in verification blocker. |
+| Housing and reservations | Real and isolated demonstration bookings, visits, owner records, disputes and notification flows tested locally |
+| PostgreSQL | Fresh and upgraded disposable schemas, repeated builds, Chrome and concurrent requests tested locally |
+| Deployment | Existing Production follows main. Feature branch awaits review. See DEPLOYMENT.md for migration and rollout steps. |
+| AI provider | Optional integration and fallback exist. No live provider test for this branch. |
 
 ## Deliberate limitations and pending work
 - The nine built-in Bangalore Preview listings and their photographs are fictional demonstrations, not real verified homes.
-- The production catalogue currently has no genuine approved listings; public empty states are intentional.
-- Production uses Neon PostgreSQL. Resident verification requires human review. Email delivery, external geocoding and a live AI provider have not been configured. Owner contact uses a `mailto:` link.
+- Production uses Neon PostgreSQL. Resident verification requires human review. Email delivery, external geocoding and a live AI provider have not been configured. Owner email requires explicit visibility and a manual check. Internal requests need no email provider.
 - Students and owners can update their display names and change their passwords. Shared practice accounts keep their assigned passwords. Password reset and email verification are not implemented.
 - Budget, locality proximity and verified trust are independent priorities. Equal matches share the recommendation. Version 9 retires independent seeded history. A student’s illustrative history requires a feedback record linked to their own stay at the same PG; Preview sample and shared-account practice feedback is stored in `preview_feedback`, practice stays in `practice_stays`, and practice photos in `practice_photos`. Practice listing analytics use `pg_activity` with `practice=1`.
 - Comparison selections are kept in the browser session. They are recalculated from current listing data when the comparison is rendered or refreshed.
 - GitHub main is connected to automatic deployment by the existing Vercel project. Check each release for a Ready deployment and a healthy production alias.
-- No rent payments, booking checkout, or complex chat are in scope.
+- No gateway or checkout. Statements summarize off-platform owner records. Visits and enquiries allow a single response. Holds expire on demand. See DEPLOYMENT.md for state transitions and operational limits.
