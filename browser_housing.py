@@ -120,6 +120,7 @@ def exercise(app, admin_email, admin_password, artifacts=None):
         assert student.locator("a[href^='mailto:']").count() == 1
         detail = student.url
         click(student, "Compare PG")
+        student.locator("html.js #comparison-view select[name=pg]").wait_for()
         with student.expect_response(
             lambda r: r.request.method == "POST" and r.url.endswith("/compare")
         ):
@@ -153,7 +154,7 @@ def exercise(app, admin_email, admin_password, artifacts=None):
         assert "/bookings/" in booking
         open_page(owner, "/dashboard")
         layout(owner, "owner-home")
-        owner.get_by_text("View booking", exact=True).click()
+        owner.get_by_text("Respond to request", exact=True).click()
         click(owner, "Accept request")
         student.reload()
         click(student, "Confirm booking")
@@ -210,7 +211,7 @@ def exercise(app, admin_email, admin_password, artifacts=None):
         click(student, "Request admin review")
         admin.reload()
         layout(admin, "admin-home")
-        admin.locator("a[href$='#disputes']").click()
+        admin.locator("#disputes a[href$='#disputes']").click()
         fill(admin, resolution="Matched receipt and amount.")
         click(admin, "Resolve dispute")
         student.reload()

@@ -16,15 +16,19 @@ Read README.md and HANDOFF.md before changing the application. Check the current
 Run the isolated tests from this directory:
 
 ```powershell
-python -m unittest -v test_nestly test_housing
+python -m unittest -v test_nestly test_housing test_customer
 python browser_check.py
 python browser_workflow.py
 python browser_housing.py
+python browser_customer.py ../Nestly-QA/After 1440
+python browser_customer.py ../Nestly-QA/Phone 390
 python build.py
 ```
 
 The browser checks use temporary databases and cover responsive layouts and cross-role workflows. They require Playwright and Chrome. Do not claim PostgreSQL or production behavior is verified unless it was tested against the actual configured service.
 
 Update README.md, PROJECT_SPEC.md and HANDOFF.md when implementation status or setup changes. Record unverified external integrations and deployment blockers explicitly. Commit each completed working milestone without including instance data, credentials, uploads or other secrets.
+
+Keep private browser simulations separate from real records and the shared workspace. Run browser_customer.py only with disposable local accounts for its genuine-property journey.
 
 Keep shared practice accounts restricted to private workspace updates and Preview favourites. Exclude practice records from public reviews, analytics and Trust Scores. Run the comparison scroll and no-JavaScript checks after any comparison change.

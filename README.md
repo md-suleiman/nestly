@@ -17,6 +17,12 @@ Open http://127.0.0.1:5128. On Linux/macOS use `.venv/bin/python` in place of th
 
 First startup applies schema.sql and housing.sql, creates a local session signing key and seeds nine Bangalore Preview listings. Subsequent runs reuse the same database. These fictional properties, sample feedback and photos are not accommodation offers or genuine resident evidence. All nine listings have Illustrative feedback, but no genuine resident reviews, resident evidence or verified Trust Scores. Real users cannot submit to Preview listings; the shared practice student has a separate, isolated practice stay/review/photo workflow. Images, fonts and CSS are bundled for offline browsing. The server must remain running while you use the application.
 
+## Try a private booking simulation
+
+On Home or Explore, choose **Simulate booking** on an illustrative property. Select a bed and date, continue as the demo student, review the cost and accept the terms. Send the simulated request. Switch to the simulated owner to accept it, switch back to confirm, then record check-in and checkout as the owner. Open **Simulated bookings** to return to the scenario. Anyone with access to the same browser session can continue it. Logout or loss of the session ends access.
+
+This flow is entirely separate from shared training accounts. It creates no real hold, contact, payment, review or analytics event. Public simulations cannot use genuine beds. The **Real bookings only** filter excludes illustrative homes.
+
 ## Demo logins
 | Role | Email | Password |
 | --- | --- | --- |
@@ -30,8 +36,8 @@ The password for these local demo accounts is generated on first startup and sto
 
 1. Register a PG owner. Add the address, terms, estimated prices and photos. Opt in to public email only if desired. In a separate browser profile, an administrator checks the listing, verifies the owner and mailbox independently, then activates the listing.
 2. Open **Manage rooms & beds** in the owner dashboard. Add a numbered room, capacity, date, per-bed rent, deposit, one-time charges, policies and photos. Use individual bed controls for offline reservations, occupancy and maintenance.
-3. Register a student. Filter Explore by move-in date or **Accepting bed requests**. Compare up to three homes. Open **Rooms & enquiries** from a listing or comparison. Send a question or request a visit. The owner can respond in **Enquiries & visits**.
-4. Select a bed, review the first-month total, choose a move-in date, accept the terms and send a request. A pending hold lasts 24 hours. The owner can accept or reject it. Acceptance gives the student 48 hours to confirm. The student can cancel before check-in. The owner can cancel an accepted or confirmed reservation before check-in.
+3. Register a student. Filter Explore by move-in date or **Real bookings only**. Compare up to three homes. Open **Check availability** from a listing or comparison. Send a question or request a visit. The owner can respond in **Enquiries & visits**.
+4. Select a bed and move-in date. Sign in or register if necessary. Check the selected bed, first-month total and policies, accept the terms and send a request. A pending hold lasts 24 hours. The owner can accept or reject it. Acceptance gives the student 48 hours to confirm. The student can cancel before check-in. The owner can cancel an accepted or confirmed reservation before check-in.
 5. On arrival, the owner records check-in. Both users can inspect booking history, read notifications, download statements, and report disputes. Only the owner can record receipts and refunds. At departure, the owner checks the student out to release the bed.
 6. Submit a redacted document for private administrator review. A booking never proves residency automatically. After approval, submit a stay review, ratings, deposit experience and resident photos. A second approved resident review is needed to publish a genuine Trust Score.
 
@@ -80,10 +86,12 @@ The project includes `vercel.json` and a build step that copies static assets an
 
 ## Tests
 ```powershell
-python -m unittest -v test_nestly test_housing
+python -m unittest -v test_nestly test_housing test_customer
 python browser_check.py
 python browser_workflow.py
 python browser_housing.py
+python browser_customer.py ../Nestly-QA/After 1440
+python browser_customer.py ../Nestly-QA/Phone 390
 python build.py
 ```
 
@@ -91,6 +99,8 @@ Install Playwright with `python -m pip install playwright` and have Chrome avail
 
 
 The mobile workflow check runs its own temporary server and database. Install the test dependency with `python -m pip install playwright`, then run `python browser_workflow.py` with Chrome installed. It exercises genuine listing creation, residency approval, star-rating review moderation, reports and manual location fallback, plus the isolated student practice review/photo workflow and owner gallery management through rendered forms.
+
+The customer browser tests enter through Home. They exercise the public simulation and a complete three-role stay using a disposable local database. They save synthetic desktop and mobile screenshots outside the checkout. No production database or account is needed for these commands.
 
 ## Source and deployment status
 The public repository is [md-suleiman/nestly](https://github.com/md-suleiman/nestly). The existing Production project serves https://nestlypg.vercel.app. See HANDOFF.md for release checks.

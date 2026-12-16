@@ -3,7 +3,11 @@
 ## Customer journey overhaul
 
 - Started from 72557a9 after a live navigation audit. Added a signed-session simulation, price review and authentication return path. A test restore of the encrypted backup and two PostgreSQL builds preserved the original 30 tables. The new simulations table is independent of the payments, reviews and inventory tables.
-- Connected discovery, comparison, saved state, room selection, galleries and review distribution to the existing data. Existing 29 unit tests passed. Browser and release verification continue below in the release notes.
+- Connected discovery, comparison, saved state, room selection, galleries and review distribution to the existing data. The dashboards separate active requests from history and prioritize deadlines. Transaction records remain owner-reported and no payment service is enabled.
+- Verified locally with 36 tests, browser_check.py, browser_workflow.py, browser_housing.py, browser_customer.py at 1440 and 390 and python build.py. The responsive checks also cover 320, 360, 768, 1024 and 1920. The homepage-first script creates a temporary database, synthetic accounts, a long review and isolated booking scenarios. Keep screenshots outside this repository.
+- During QA a new Disputes shortcut made the old browser selector ambiguous. The test now selects a dispute record. Other findings included stale saved cards, room selection ignoring the comparison date, missing gallery loading and a clipped mobile filter label. The automatic checks use real controls and wait for the new comparison DOM and loaded images. The price-filter test checks the matching card because autocomplete still lists the search term.
+- Restored a fresh encrypted pre-release snapshot of 30 application tables and 17 sequences into local PostgreSQL. All original row digests survived two production builds. The nine catalogue pages, their room inventories, a three-home comparison and the complete simulation also passed on this restore.
+- To continue, fetch main and check GitHub and Vercel for the deployed merge SHA before editing. Use the test commands in README.md. See DEPLOYMENT.md for the additive schema and rollback procedure. Check /explore from Home, compare two homes, then simulate booking through check-out. Never send real requests or change genuine records for production QA. No new production environment variables are required.
 
 
 ## December 15 · Accommodation release
