@@ -165,7 +165,10 @@ meter::-moz-meter-bar{background:var(--green)}
 .star-choice{padding-block:6px;min-height:44px}
 .star-choice.lit>span{color:#a36712}
 .star-choice small{color:var(--ink)}
-.star-picker{flex-wrap:wrap}
+.rating-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,224px),1fr))}
+.star-picker{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;max-width:230px}
+.star-choice{flex-direction:column;justify-content:center;min-height:48px;gap:2px}
+.star-choice>span{color:#69796f}
 #trust-score progress{height:10px}
 #trust-score .line{margin-top:12px}
 #trust-score small{font-size:.96rem}

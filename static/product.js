@@ -52,6 +52,7 @@ function drawSave(id,saved) {
   if(count)count.textContent=document.querySelectorAll('#saved + .grid .pgcard').length;
 }
 let queue=Promise.resolve();
+let selectionRevision=0;
 document.addEventListener('submit',event=>{
   const form=event.target;
   const action=form.dataset.action;
@@ -59,6 +60,7 @@ document.addEventListener('submit',event=>{
   event.preventDefault();
   const button=form.querySelector('button');
   if (button.disabled) return;
+  selectionRevision++;
   button.disabled=true;
   form.setAttribute('aria-busy','true');
   queue=queue.then(async()=>{
@@ -78,11 +80,13 @@ document.addEventListener('submit',event=>{
 });
 window.addEventListener('pageshow',async event=>{
   if(!event.persisted || !document.querySelector('[data-action]')) return;
+  const revision=selectionRevision;
   try {
     const r=await fetch('/selections',{cache:'no-store'});
     if(!r.ok) return;
     const state=await r.json();
     if(state.user!==document.body.dataset.user){location.reload();return;}
+    if(revision!==selectionRevision)return;
     drawCompare(state.compare);
     document.querySelectorAll('[data-action="save"]').forEach(f=>drawSave(f.dataset.id,state.saved.includes(+f.dataset.id)));
   } catch {announce('Reconnect to update your saved homes.');}

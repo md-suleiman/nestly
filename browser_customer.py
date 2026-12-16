@@ -86,7 +86,12 @@ class Journey:
         assert p.locator(".loginlink").is_visible()
 
     def add(self,card):
-        card.locator(".compare-control").click()
+        p=card.page
+        p.locator('html.js .applied').wait_for()
+        p.evaluate("document.fonts.ready")
+        with p.expect_response(lambda r:r.request.method=="POST" and r.url==self.origin+"/compare") as result:
+            card.locator(".compare-control").click()
+        assert result.value.ok and result.value.request.resource_type=='fetch'
         card.locator('.compare-control[aria-pressed=true]').wait_for()
 
     def compare(self,p):
@@ -284,6 +289,12 @@ class Journey:
         self.link(s,"Write a review")
         f=s.locator("#write")
         self.capture(s,"22-write","#write")
+        for width in (320,360,390,768,1024,1440,1920):
+            s.set_viewport_size(dict(width=width,height=900))
+            assert f.locator('.star-picker').evaluate_all("""pickers=>pickers.length===11 &&
+                pickers.every(p=>p.scrollWidth<=p.clientWidth+1 &&
+                new Set([...p.children].map(el=>el.offsetTop)).size===1)"""),width
+        s.set_viewport_size(dict(width=self.width,height=960))
         self.fill(f,body="I shared a room overlooking the garden. "+("The study room stayed quiet through exam week and the laundry was open each morning. "*11),
                   amount=14000,experience="I received an itemised receipt on arrival.")
         for i,picker in enumerate(f.locator(".star-picker").all()):
