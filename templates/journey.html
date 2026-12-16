@@ -1,37 +1,52 @@
-<div class="journey overview">
-  <div class="actions">
-    <a class="chip" href="/notifications">{{icon('mail',16)}} Notifications{% if unread %} · {{unread}} unread{% endif %}</a>
-    {% if me.role!='admin' %}<a class="chip" href="/enquiries">Enquiries &amp; visits{% if waiting %} · {{waiting}} awaiting reply{% endif %}</a>{% endif %}
-    <a class="chip" href="/profile">Account settings</a>
+{% macro record(b) %}
+  <div class="entry line booking-row">
+    <div>
+      <small>#{{b.id}} · {{b.student_name}}</small>
+      <h3>{% if b.listing_status=='approved' %}<a href="/pg/{{b.pg}}">{{b.home}}</a>{% else %}{{b.home}}{% endif %} · {{b.unit}}</h3>
+      <small>{{'Checked out ' ~ b.checked_out if b.checked_out else ('Checked in ' ~ b.checked_in if b.checked_in else 'Move-in ' ~ b.move_in)}}</small>
+      {% if b.expires %}<div class="deadline">{{'Owner response' if b.status=='pending' else 'Student confirmation'}} due {{b.expires|localtime}}</div>{% endif %}
+    </div>
+    <div class="actions">
+      <span class="state" data-state="{{b.status}}">{{'Current stay' if b.checked_in and not b.checked_out else b.status|title}}</span>
+      {% if b.status in ('confirmed','completed','cancelled') %}<a href="/bookings/{{b.id}}#payments">Payment records</a>{% endif %}
+      {% if me.role=='owner' and b.status=='pending' %}<a class="button" href="/bookings/{{b.id}}">Respond to request</a>
+      {% elif me.role=='student' and b.status=='accepted' %}<a class="button" href="/bookings/{{b.id}}">Review &amp; confirm</a>
+      {% elif me.role=='owner' and b.status=='confirmed' and b.move_in<=today %}<a class="button" href="/bookings/{{b.id}}">{{'Check out' if b.checked_in else 'Record check-in'}}</a>
+      {% else %}<a class="outline" href="/bookings/{{b.id}}">View booking</a>{% endif %}
+    </div>
   </div>
+{% endmacro %}
+<div class="journey overview">
   {% if practice_account %}
-    <p class="notice">Shared demonstration account · Fictional stays, bookings and payments. Use fictional details only.</p>
-    {% if training %}<a class="button" href="/pg/{{training.id}}/rooms">Try booking · {{training.name}}</a>{% endif %}
+    <p class="fiction-note">Shared account · Use fictional details only. Public catalogue simulations stay private to your browser.</p>
+    {% if training %}<a class="outline" href="/pg/{{training.id}}/rooms">Shared training home · {{training.name}}</a>{% endif %}
+  {% endif %}
+  {% if me.role!='admin' %}
+    <div class="task-links">
+      {% set priority='pending' if me.role=='owner' else 'accepted' %}
+      <a href="#bookings">{{icon('calendar',20)}} <b>{{bookings|selectattr('status','equalto',priority)|list|length}}</b>{{'To review' if me.role=='owner' else 'To confirm'}}</a>
+      <a href="#bookings">{{icon('key',20)}} <b>{{arrivals|length}}</b>Upcoming move-ins</a>
+      {% if me.role=='owner' %}<a href="#properties">{{icon('bed',20)}} <b>{{items|selectattr('managed')|sum(attribute='free_beds',start=0)}}</b>Open beds</a>
+      {% else %}<a href="#saved">{{icon('heart',20)}} <b>{{saved|length}}</b>Saved homes</a>{% endif %}
+      <a href="/enquiries">{{icon("mail",20)}} <b>{{waiting}}</b>Enquiries awaiting reply</a>
+      <a href="/notifications">{{icon("bell",20)}} <b>{{unread}}</b>Unread notifications</a>
+    </div>
   {% endif %}
   {% if me.role=='student' and selection %}
     <p><a href="/compare">{{icon('compare',16)}} Comparing {{selection|map(attribute='name')|join(' · ')}}</a></p>
   {% endif %}
+  {% if trial_active %}<p><a href="/simulation">Continue private simulated bookings →</a></p>{% endif %}
   <section id="bookings" class="panel">
     <div class="line">
-      <h2>{{icon("key")}} {{'Booking oversight' if me.role=='admin' else 'Bookings'}}</h2>
-      <small>{{bookings|selectattr('status','equalto','pending')|list|length}} pending · {{bookings|selectattr('status','equalto','confirmed')|list|length}} confirmed</small>
+      <h2>{{icon("key")}} {{'Booking oversight' if me.role=='admin' else 'My bookings' if me.role=='student' else 'Bookings & requests'}}</h2>
+      <small>{{bookings|selectattr('status','equalto','pending')|list|length}} pending · {{arrivals|length}} upcoming · {{occupied|length}} checked in</small>
     </div>
-    {% for b in bookings %}
-      <div class="entry line">
-        <div><b>{{b.home}} · {{b.unit}}</b>
-          <small class="block">#{{b.id}} · {{b.student_name}} · {{'Checked out ' ~ b.checked_out if b.checked_out else ('Checked in ' ~ b.checked_in if b.checked_in else 'Move-in ' ~ b.move_in)}}{% if b.expires %} · Hold until {{b.expires|localtime}}{% endif %}</small>
-        </div>
-        <div class="actions">
-          <span class="state" data-state="{{b.status}}">{{'Current stay' if b.checked_in and not b.checked_out else b.status|title}}</span>
-          <a class="outline" href="/bookings/{{b.id}}">View booking</a>
-        </div>
-      </div>
-    {% else %}
-      <p>{{'Choose a bed to send your first booking request.' if me.role=='student' else 'No booking requests yet.'}}</p>
-    {% endfor %}
+    {% for b in bookings %}{{record(b)}}{% else %}<p>{{'Choose a bed on a genuine listing to request accommodation.' if me.role=='student' else 'No active requests or stays.'}}</p>{% endfor %}
+    {% if past %}<details class="archive"><summary>Booking history &amp; statements ({{past|length}})</summary>
+    {% for b in past %}{{record(b)}}{% endfor %}</details>{% endif %}
   </section>
   {% if me.role=='admin' %}
-    <section class="panel">
+    <section id="disputes" class="panel">
       <h2>Open disputes · {{cases|length}}</h2>
       {% for d in cases %}<p><a href="/bookings/{{d.booking}}#disputes">#{{d.booking}} · {{d.home}} · {{d.created|localtime}}</a></p>{% endfor %}
       <details><summary>Recent audit history</summary>

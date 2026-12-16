@@ -63,6 +63,10 @@ def alert_admins(message, link):
 def booking_notice(bid, student, owner, text, demo, system=False):
     audit("booking", bid, text, demo, system)
     for uid in (student, owner):
+        if text in ("Accepted","Confirmed","Rejected","Cancelled","Hold expired","Checked in","Completed"):
+            run("""update notices set seen=1 where recipient=? and link=? and seen=0
+                   and message in (?,?,?)""",uid,f"/bookings/{bid}",
+                *[f"Booking #{bid} · {stage}" for stage in ("Request pending","Accepted","Confirmed")])
         notify(uid, f"Booking #{bid} · {text}", f"/bookings/{bid}")
 
 
@@ -730,6 +734,7 @@ def enquiries():
             now(),
             eid,
         )
+        run("update notices set seen=1 where recipient=? and link=?",g.user["id"],f"/enquiries#thread-{eid}")
         notify(
             e["student"],
             ("Visit " + decision if e["visit"] else "Owner replied")
@@ -775,9 +780,15 @@ def dashboard_data():
     bookings = rows(
         BOOKING_SQL + " where " + clause + " order by k.move_in desc,k.id desc", *args
     )
+    active=[b for b in bookings if b["status"] in ("pending","accepted","confirmed")]
+    active.sort(key=lambda b:(b["expires"] is None,b["expires"] or 0,b["move_in"]))
+    archive=[b for b in bookings if b["status"] not in ("pending","accepted","confirmed")]
+    queues=dict(bookings=active,past=archive,
+                arrivals=[b for b in active if b["status"]=="confirmed" and not b["checked_in"]],
+                occupied=[b for b in active if b["checked_in"]])
     if g.user["role"] == "admin":
         return dict(
-            bookings=bookings,
+            **queues,
             cases=rows(
                 """select d.*,k.home from disputes d join bookings k on k.id=d.booking
                      where d.resolution is null order by d.id"""
@@ -811,5 +822,5 @@ def dashboard_data():
         else []
     )
     return dict(
-        bookings=bookings, waiting=inbox, training=training, selection=selection
+        **queues, waiting=inbox, training=training, selection=selection
     )

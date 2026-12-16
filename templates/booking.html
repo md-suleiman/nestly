@@ -9,12 +9,14 @@
   <div class="profile-grid">
     <div>
     <section class="panel">
+      {% if b.listing_status=='approved' %}<a href="/pg/{{b.pg}}">View property</a> · <a href="/pg/{{b.pg}}/rooms#enquiry">Ask a question</a>{% endif %}
       <div class="line"><h2>{{b.unit}}</h2><span class="state" data-state="{{b.status}}">{{'Checked in' if b.checked_in and not b.checked_out else b.status|title}}</span></div>
       <p>{{b.student_name}} · Intended move-in {{b.move_in}}</p>
       {% if b.expires %}<p class="notice">{{ 'Waiting for owner approval' if b.status=='pending' else 'Waiting for student confirmation' }}. Hold expires {{b.expires|localtime}}.</p>{% endif %}
       {% if b.checked_in %}<p>Checked in {{b.checked_in}}{% if b.checked_out %} · Checked out {{b.checked_out}}{% endif %}</p>
       {% if me.role=='student' and not b.demo and b.listing_status=='approved' %}<p>Your stay still requires independent verification before you can review it.</p><a class="outline" href="/pg/{{b.pg}}#residency-request">Residency and reviews</a>{% endif %}
       {% elif b.status=='confirmed' %}<p>The owner can record check-in from the move-in date once the student arrives.</p>{% endif %}
+      {% if actions.get("cancel") %}<p class="muted">Cancelling releases this bed immediately. Any refund must be arranged with the owner under the terms below.</p>{% endif %}
       <div class="actions">
         {% for key,label in actions.items() %}
           <form method="post" action="/bookings/{{b.id}}/change" {% if key in ('cancel','reject','complete','checkin') %}data-confirm="{{label}} for booking #{{b.id}}?"{% endif %}>{{token()}}
@@ -22,6 +24,7 @@
           </form>
         {% endfor %}
       </div>
+      {% if me.role=='owner' and b.status in ('confirmed','completed') %}<a class="outline" href="#record" data-open="record">Record payment or refund</a>{% endif %}
       {% if b.status in ('confirmed','completed','cancelled') %}<a class="outline" href="/bookings/{{b.id}}/statement" download>Download statement</a>{% endif %}
     </section>
     <section class="panel"><h2>Agreed costs</h2>{% with cost=b %}{% include 'cost.html' %}{% endwith %}</section>
@@ -31,10 +34,11 @@
       <h2>Payment records</h2>
       <span class="state">{{money.status}}</span>
       <p>{{'Simulated entries only.' if b.demo else 'Owner records of offline transactions. Nestly does not process or verify funds.'}}</p>
-      <dl class="charges">{% for k,title in [('rent','First rent'),('deposit','Deposit held'),('fees','Charges')] %}<div><dt>{{title}}</dt><dd>₹{{'{:,}'.format(money.balance[k])}}</dd></div>{% endfor %}<div><dt>Net recorded</dt><dd>₹{{'{:,}'.format(money.net)}}</dd></div></dl>
+      <dl class="charges">{% for k,title in [('rent','First rent'),('deposit','Deposit held'),('fees','Charges')] %}<div><dt>{{title}}</dt><dd>₹{{'{:,}'.format(money.balance[k])}}</dd></div>{% endfor %}<div><dt>Refunded</dt><dd>₹{{'{:,}'.format(money.refunds)}}</dd></div>
+      {% if money.outstanding is not none %}<div><dt>Outstanding initial charges</dt><dd>₹{{'{:,}'.format(money.outstanding)}}</dd></div>{% endif %}<div><dt>Net recorded</dt><dd>₹{{'{:,}'.format(money.net)}}</dd></div></dl>
       {% for e in money.entries %}<div class="entry"><b>{{e.kind|title}} {{e.direction}} · ₹{{'{:,}'.format(e.amount)}}</b><small class="block">{{e.reference}} · {{e.created|localtime}}</small></div>{% endfor %}
       {% if me.role=='owner' and (b.status in ('confirmed','completed') or money.net) %}
-      <details><summary>Record {{'a simulated entry' if b.demo else 'an offline transaction'}}</summary>
+      <details id="record"><summary>Record {{'a simulated entry' if b.demo else 'an offline transaction'}}</summary>
         <form method="post" action="/bookings/{{b.id}}/record">{{token()}}
           <label>Transaction<select name="direction">{% if b.status!='cancelled' %}<option value="received">Received</option>{% endif %}{% if money.net %}<option value="refunded">Refunded</option>{% endif %}</select></label>
           <label>Charge<select name="kind"><option value="rent">First month’s rent</option>{% if b.deposit %}<option value="deposit">Deposit</option>{% endif %}{% if b.fees %}<option value="fees">Additional charges</option>{% endif %}</select></label>

@@ -6,7 +6,8 @@
     <p id="comparison-error" role="alert" hidden>Could not update your comparison. Please try again.</p>
     <div class="eyebrow green">{{ icon('compare', 17) }} SIDE BY SIDE</div>
     <h1>Compare homes</h1>
-    <p class="intro">Compare up to three PGs. Compare the selected beds or listing estimates. Mixed comparisons recommend genuine homes only. Illustrative homes cannot be booked.</p>
+    {% if move_date %}<p>Open beds by {{move_date}} · <a href="/explore?move_in={{move_date}}">Change move-in date</a></p>{% endif %}
+    <p class="intro">Compare up to three homes. Prices reflect the selected room or the listing estimate. Illustrative homes support simulations only and are excluded from mixed recommendations.</p>
     {% for id in unavailable %}
       <form class="inlineform" method="post">
         {{ token() }}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{ id }}">
@@ -33,7 +34,7 @@
         <h2><a href="/pg/{{p.id}}">{{p.name}}</a></h2>
         {% if p.offers and p.bookable %}
         <form method="post">{{token()}}<input type="hidden" name="action" value="offer"><input type="hidden" name="pg" value="{{p.id}}">
-          <label>Room to compare<select name="unit" data-autosubmit>{% for r in p.offers if r.open %}<option value="{{r.id}}" {{'selected' if r.id==p.offer_id}}>{{r.number}} · {{r.sharing}} · ₹{{r.rent}}</option>{% endfor %}</select></label>
+          <label>Room to compare<select name="unit" data-autosubmit>{% for r in p.offers if r.matching_beds %}<option value="{{r.id}}" {{'selected' if r.id==p.offer_id}}>{{r.number}} · {{r.sharing}} · ₹{{r.rent}}</option>{% endfor %}</select></label>
           <button class="fallback-submit">Compare room</button>
         </form>
         {% endif %}
@@ -70,8 +71,8 @@
                       {% elif key in ['rent','deposit','fees','initial'] %}₹{{ '{:,}'.format(p[key]) }}
                       {% elif key == 'score' %}{{ p.display_score ~ '/100' if p.display_score is not none else score_status(p) }}
                       {% elif key == 'reviews' %}
-                        {{ p.feedback|length }} {{'illustrative' if p.demo else 'approved'}}{% if p.feedback %} · {{'%.1f'|format(p.display_stats.overall)}}/5<p>“{{p.feedback[0].body}}”</p>{% endif %}
-                      {% elif key == 'rooms' %}{{ p.rooms }}{% if p.managed or p.simulated %} · {{p.free_beds}} {{'simulated' if p.simulated}} beds open{% else %} reported by owner{% endif %}
+                        {{ p.feedback|length }} {{'illustrative' if p.demo else 'approved'}}{% if p.feedback %} · {{'%.1f'|format(p.display_stats.overall)}}/5<p>“{{p.feedback[0].body|truncate(180)}}”</p>{% endif %}
+                      {% elif key == 'rooms' %}{{ p.rooms }}{% if p.managed or p.simulated %} · {{p.free_beds}} {{'simulated' if p.simulated}} {{'bed' if p.free_beds==1 else 'beds'}} open{% else %} reported by owner{% endif %}
                       {% elif key == 'locality' %}{{ p.locality }}, {{ p.city }}
                       {% elif key == 'facilities' %}{{ p.amenities|join(', ') }}
                       {% elif key in ['food_score','safety_score'] %}{{ p['display_' ~ key] if p['display_' ~ key] is not none else 'Not rated' }}

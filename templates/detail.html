@@ -36,13 +36,14 @@
     {% if p.demo %}<span class="fiction-note">Illustrative · No real accommodation</span>{% endif %}
     <div><strong>₹{{'{:,}'.format(p.rent)}}</strong> / month</div>
     <p>{{p.sharing if p.sharing!='Unspecified' else 'Sharing on request'}} · {{p.gender if p.gender!='Unspecified' else 'Category on request'}}</p>
-    <p>{{p.rooms}} {{'room' if p.rooms==1 else 'rooms'}} available {{'in simulation' if p.simulated else ('· Owner estimate' if not p.managed else '· ' ~ p.free_beds ~ ' beds open')}}</p>
+    <p>{{p.rooms}} {{'room' if p.rooms==1 else 'rooms'}} available {{'in simulation' if p.simulated else ('· Owner estimate' if not p.managed else '· ' ~ p.free_beds ~ (' bed open' if p.free_beds==1 else ' beds open'))}}</p>
     <dl class="charges">
-      <div><dt>Owner-listed deposit</dt><dd>₹{{'{:,}'.format(p.deposit)}}</dd></div>
+      <div><dt>{{'Simulated deposit' if p.demo else 'Owner-listed deposit'}}</dt><dd>₹{{'{:,}'.format(p.deposit)}}</dd></div>
       <div><dt>Additional charges</dt><dd>{{'₹' ~ '{:,}'.format(p.fees) if p.bookable or p.demo else 'Ask owner'}}</dd></div>
       <div><dt>{{'First month total' if p.bookable or p.demo else 'Rent + deposit'}}</dt><dd>₹{{'{:,}'.format(p.initial)}}</dd></div>
     </dl>
     {{booking_link(p)}}
+    {% if p.managed and move_date %}<small class="block">Availability by {{move_date}} · <a href="/pg/{{p.id}}/rooms">Other dates</a></small>{% endif %}
     {% if not p.demo %}
       <div class="actions"><a href="/pg/{{p.id}}/rooms?intent=question#enquiry">Ask a question</a><a href="/pg/{{p.id}}/rooms?intent=visit#enquiry">Request a visit</a></div>
       {% if p.publish and not practice_account %}<a class="outline" data-contact="{{p.id}}" data-csrf="{{session.csrf}}" href="mailto:{{p.contact|urlencode}}">{{icon('mail',16)}} Email owner</a><small class="block">{{p.contact}} · Admin-checked address</small>{% endif %}
@@ -60,10 +61,10 @@
       {% for r in units %}
         <article class="room-teaser">
           {% if r.photos %}<button data-photo="{{r.photos[0].path}}"><img src="{{r.photos[0].path}}" alt="Room {{r.number}}"></button>{% endif %}
-          <div><h3>{{r.category}} · {{r.open}} of {{r.beds|length}} beds open</h3>
+          <div><h3>{{r.category}} · {{r.matching_beds|default(r.open)}} of {{r.beds|length}} {{'bed' if r.beds|length==1 else 'beds'}} open{% if move_date %} by {{move_date}}{% endif %}</h3>
           <b>₹{{'{:,}'.format(r.rent)}} / month</b> · Deposit ₹{{'{:,}'.format(r.deposit)}} · Charges ₹{{'{:,}'.format(r.fees)}}
           <p>{{r.terms}}</p><small>Cancellation · {{r.cancellation}}</small></div>
-          {% if r.open and p.status=='approved' and not r.current %}<a class="outline" href="{{url_for('stay.rooms',pid=p.id,unit=r.id,move_in=move_date or none)}}">{{'Simulate booking' if p.demo else 'Choose bed'}}</a>{% endif %}
+          {% if r.matching_beds|default(r.open) and p.status=='approved' and not r.current %}<a class="outline" href="{{url_for('stay.rooms',pid=p.id,unit=r.id,move_in=move_date or none)}}">{{'Simulate booking' if p.demo else 'Choose bed'}}</a>{% endif %}
         </article>
       {% else %}<p>The owner has not published individual beds or cancellation terms. Ask about availability before making plans.</p>{% endfor %}
     </section>
@@ -224,8 +225,6 @@
       </form>
     </details>
   {% endif %}
-{% elif not me and not p.demo and not practice_account %}
-  <a class="button" href="/login">Log in to verify residency</a>
 {% endif %}
 {% if me and not p.demo and not practice_account and p.status=="approved" %}
   <details class="panel">

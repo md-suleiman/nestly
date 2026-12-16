@@ -43,7 +43,7 @@
     </div>
     <div id="recommended" class="grid">
       {% for p in items[:5] %}
-        {{ card(p) }}{% else %}
+        {{ card(p,loop.index<=3) }}{% else %}
         <p>No approved listings yet.</p>
       {% endfor %}
     </div>

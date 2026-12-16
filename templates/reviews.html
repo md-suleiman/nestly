@@ -77,6 +77,11 @@
         <b>{{'Deposit details' if p.demo else 'Resident-reported deposit'}} · ₹{{'{:,}'.format(r.amount)}}</b> <span>{{r.refund}}{{' · Dispute reported' if r.dispute}}</span>
         <p>{{r.experience}}</p>
       </div>
+      {% if not p.demo %}
+        {% for ph in p.photos if ph.source=='resident' and ph.uploader==r.student %}
+          <button type="button" class="review-photo" data-photo="{{ph.path}}"><img loading="lazy" src="{{ph.path}}" alt="{{ph.caption or 'Resident photograph'}}">Photo by this resident · {{ph.created}}</button>
+        {% endfor %}
+      {% endif %}
       <details class="rating-detail"><summary>Detailed ratings</summary>
         <div class="review-scores">{% for k in food_keys+safety_keys %}{{metric('CCTV' if k=='cctv' else k|replace('_',' ')|title,r[k])}}{% endfor %}</div>
       </details>

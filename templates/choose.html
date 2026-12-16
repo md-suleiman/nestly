@@ -2,7 +2,7 @@
 {% if trial %}<p class="fiction-note">Fictional home · Simulated prices and beds are private to this session.</p>{% endif %}
 <p>Choose a bed and move-in date. Review the costs before sending a request.</p>
 {% if not trial %}
-<div class="actions"><a class="outline" href="#enquiry" data-intent="question">{{icon('mail',17)}} Ask a question</a><a class="outline" href="#enquiry" data-intent="visit">{{icon('calendar',17)}} Request a visit</a></div>
+<div class="actions"><a class="outline" href="{{'#enquiry' if me else '?intent=question#enquiry'}}" data-intent="question">{{icon('mail',17)}} Ask a question</a><a class="outline" href="{{'#enquiry' if me else '?intent=visit#enquiry'}}" data-intent="visit">{{icon('calendar',17)}} Request a visit</a></div>
 {% endif %}
 {% for r in units %}
 <article class="panel choice unit" id="room-{{r.id}}">
@@ -19,7 +19,7 @@
     {% with cost=r %}{% include "cost.html" %}{% endwith %}
   </div>
   <div>
-    <div class="line"><h3>Select a bed</h3><span class="state" data-state="{{'approved' if r.open}}">{{r.open}} of {{r.beds|length}} beds open</span></div>
+    <div class="line"><h3>Select a bed</h3><span class="state" data-state="{{'approved' if r.open}}">{{r.open}} of {{r.beds|length}} {{'bed' if r.open==1 and r.beds|length==1 else 'beds'}} open</span></div>
     {% if r.current %}
       <p>You have an active simulation here.</p><a class="button" href="/simulation/{{r.current.id}}">Continue simulation</a>
     {% else %}

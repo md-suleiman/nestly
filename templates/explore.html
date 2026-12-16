@@ -45,7 +45,7 @@
   {% if active %}<div class="applied">{% for label,link in active %}<a href="{{link}}" class="chip" aria-label="Remove {{label}}">{{label}} ×</a>{% endfor %}<a href="/explore">Clear all</a></div>{% endif %}
   <div class="result-head"><h2>{{items|length}} {{'home' if items|length==1 else 'homes'}} found</h2><small>Illustrative homes offer simulations only.</small></div>
   <div class="grid">
-    {% for p in items %}{{card(p)}}{% else %}<div class="no-results panel"><h3>No homes match all these filters</h3><p>Remove one of the filters above or try a nearby locality.</p><a class="button" href="/explore">Show all PGs</a></div>{% endfor %}
+    {% for p in items %}{{card(p,loop.index<=3)}}{% else %}<div class="no-results panel"><h3>No homes match all these filters</h3><p>Remove one of the filters above or try a nearby locality.</p><a class="button" href="/explore">Show all PGs</a></div>{% endfor %}
   </div>
 </div>
 {% endblock %}

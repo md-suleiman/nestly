@@ -98,6 +98,7 @@ def room_data(pid=None, photos=False):
 
 def offer(p, rooms, sharing="", facilities=(), move_in=""):
     """Choose one matching unit. Never combine one room's price with another's amenities."""
+    p['units']=rooms
     if example(p):
         unit=simulated_room(p)
         p.update(simulated=True, managed=False, fees=0, bookable=False, sharing=unit["sharing"],
@@ -125,8 +126,11 @@ def offer(p, rooms, sharing="", facilities=(), move_in=""):
             if b["state"] == "available"
             and (not move_in or b["available_from"] <= move_in)
         ]
+        room["matching_beds"] = len(openings)
         if openings:
             matches.append((room, openings, extras))
+    p["occupied"]=sum(b["state"]=="occupied" for r in rooms for b in r["beds"])
+    p["capacity"]=sum(len(r["beds"]) for r in rooms)
     p["rooms"] = len(matches)
     p["free_beds"] = sum(len(entry[1]) for entry in matches)
     p["types"] = ", ".join(dict.fromkeys(r["sharing"] for r in rooms))
@@ -148,9 +152,9 @@ def offer(p, rooms, sharing="", facilities=(), move_in=""):
     return not (sharing or facilities or move_in)
 
 
-def listing_offers(properties, preferred=None, **filters):
+def listing_offers(properties, preferred=None, keep_unavailable=False, **filters):
     grouped = room_data()
     if preferred:
         for p in properties:
             p["preferred_room"]=preferred.get(str(p["id"]))
-    return [p for p in properties if offer(p, grouped.get(p["id"], []), **filters)]
+    return [p for p in properties if offer(p, grouped.get(p["id"], []), **filters) or keep_unavailable]

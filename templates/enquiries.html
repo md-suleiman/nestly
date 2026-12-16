@@ -5,11 +5,12 @@
   <a class="back" href="/dashboard">← Dashboard</a>
   <h1>Enquiries &amp; visits</h1>
   {% if practice_account %}<p>Shared demonstration workspace. Use fictional details only.</p>{% endif %}
-  <div class="unit-grid">
+  <div class="actions"><a href="/notifications">View notifications</a><a href="/dashboard#bookings">Bookings</a></div><div class="unit-grid">
   {% for e in threads %}
     <section class="panel" id="thread-{{e.id}}">
       <span class="state" data-state="{{e.decision or 'pending'}}">{{e.decision|title if e.reply else 'Awaiting reply'}}</span>
       <h2>{{e.name}}</h2>
+      {% if e.visit and e.decision=='accepted' %}<p>Visit agreed. Check the owner’s reply for timing and directions.</p>{% elif e.decision=='declined' %}<p>The requested date is unavailable. Ask the owner about another date.</p>{% elif not e.reply %}<p>{{'Reply below to update the student.' if me.role=='owner' else 'You’ll receive a notification when the owner responds.'}}</p>{% endif %}
       {% if e.visit %}<b>Visit · {{e.visit}}</b>{% endif %}
       <div class="entry"><small>{{e.student_name}} · {{e.created|localtime}}</small><p>{{e.question}}</p></div>
       {% if e.reply %}<div class="entry"><small>Owner · {{e.responded|localtime}}</small><p>{{e.reply}}</p></div>
@@ -23,7 +24,7 @@
       </form>
       {% endif %}
     </section>
-  {% else %}<p class="panel">{{'Open a home and choose Rooms & enquiries to contact an owner.' if me.role=='student' else 'Questions and visit requests will appear here.'}}</p>{% endfor %}
+  {% else %}<p class="panel">{{'Choose Ask a question or Request a visit on a genuine listing.' if me.role=='student' else 'Questions and visit requests will appear here.'}}</p>{% endfor %}
   </div>
 </div>
 {% endblock %}

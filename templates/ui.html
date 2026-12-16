@@ -68,12 +68,12 @@
   </form>
 {% endmacro %}
 
-{% macro card(p) %}
+{% macro card(p,eager=false) %}
   {% set details=url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=move_date or none) %}
   <article class="pgcard" data-home-id="{{p.id}}">
     <div class="photo-wrap">
       <a class="cardphoto" href="{{details}}" aria-label="View {{p.name}}">
-        {% if p.cover %}<img loading="lazy" decoding="async" src="{{p.cover}}" alt="Accommodation at {{p.name}}">{% else %}<span>Photo unavailable</span>{% endif %}
+        {% if p.cover %}<img loading="{{'eager' if eager else 'lazy'}}" decoding="async" src="{{p.cover}}" alt="Accommodation at {{p.name}}">{% else %}<span>Photo unavailable</span>{% endif %}
         {% if p.demo %}<b class="fiction">Illustrative</b>{% endif %}
         {% if p.featured %}<b class="feature">{{icon("spark",13)}} Featured</b>{% endif %}
       </a>

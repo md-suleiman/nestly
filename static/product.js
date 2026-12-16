@@ -31,12 +31,25 @@ function drawSave(id,saved) {
     btn.setAttribute('aria-label',btn.title);
     btn.setAttribute('aria-pressed',saved);
     if (btn.querySelector('span')) btn.querySelector('span').textContent=btn.title;
-    if (!saved && f.closest('#saved')) {
-      const grid=f.closest('.grid');
+    const grid=document.querySelector('#saved + .grid');
+    const source=f.closest('.pgcard');
+    if (saved && grid && source && !grid.querySelector('[data-home-id="'+id+'"]')) {
+      if (!grid.querySelector('.pgcard')) grid.replaceChildren();
+      const card=source.cloneNode(true);
+      // A save action is still busy on the source card until this render completes.
+      card.querySelectorAll('form[aria-busy]').forEach(form=>{
+        form.removeAttribute('aria-busy');
+        form.querySelector('button').disabled=false;
+      });
+      grid.append(card);
+    }
+    if (!saved && f.closest('#saved + .grid')) {
       f.closest('article').remove();
       if (!grid.children.length) grid.textContent='Save a home from Explore to keep it here.';
     }
   });
+  const count=document.querySelector('.task-links a[href="#saved"] b');
+  if(count)count.textContent=document.querySelectorAll('#saved + .grid .pgcard').length;
 }
 let queue=Promise.resolve();
 document.addEventListener('submit',event=>{
@@ -94,7 +107,11 @@ document.addEventListener('click',e=>{
   if(e.target.dataset.step)showPhoto(current+Number(e.target.dataset.step));
   if(e.target.dataset.intent){
     const date=document.querySelector('#enquiry [name="visit"]');
-    if(date){date.required=e.target.dataset.intent==='visit';if(date.required)date.focus();}
+    if(date){
+      date.required=e.target.dataset.intent==='visit';
+      document.getElementById('visit-title').textContent=date.required?'Request a visit on':'Request a visit on (optional)';
+      if(date.required)date.focus(); else date.value='';
+    }
   }
 });
 viewer.addEventListener('keydown',e=>{
