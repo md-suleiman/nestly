@@ -120,13 +120,14 @@ def exercise(app, admin_email, admin_password, artifacts=None):
         assert student.locator("a[href^='mailto:']").count() == 1
         detail = student.url
         click(student, "Compare PG")
+        student.locator("html.js #comparison-view select[name=pg]").wait_for()
         with student.expect_response(
             lambda r: r.request.method == "POST" and r.url.endswith("/compare")
         ):
             student.locator("select[name=pg]").select_option(index=1)
         student.locator(".match-panel h3").first.wait_for()
         assert "13,700" in student.locator("table").inner_text()
-        student.get_by_text("Rooms & enquiries", exact=True).click()
+        student.get_by_text("Check availability", exact=True).click()
         url = student.url
         student.wait_for_function(
             "() => document.querySelector('.unit-photos img')?.naturalWidth > 0"
@@ -141,17 +142,19 @@ def exercise(app, admin_email, admin_password, artifacts=None):
         assert "Please come at 3 pm." in student.locator("main").inner_text()
         layout(student, "visits")
         student.goto(url)
-        student.get_by_text("Request bed A", exact=True).click()
-        f = student.locator("details[open] form")
-        fill(f, move_in=today())
-        f.locator("[name=terms]").check()
+        f=student.locator("form.choose-bed").first
+        f.locator("input[name=bed]").first.check()
+        fill(f,move_in=today())
         layout(student, "select-bed")
-        click(f, "Send booking request")
+        click(f, "Review booking")
+        assert "13,700" in student.locator(".charges").last.inner_text()
+        student.locator("[name=terms]").check()
+        click(student, "Send booking request")
         booking = student.url
         assert "/bookings/" in booking
         open_page(owner, "/dashboard")
         layout(owner, "owner-home")
-        owner.get_by_text("View booking", exact=True).click()
+        owner.get_by_text("Respond to request", exact=True).click()
         click(owner, "Accept request")
         student.reload()
         click(student, "Confirm booking")
@@ -208,7 +211,7 @@ def exercise(app, admin_email, admin_password, artifacts=None):
         click(student, "Request admin review")
         admin.reload()
         layout(admin, "admin-home")
-        admin.locator("a[href$='#disputes']").click()
+        admin.locator("#disputes a[href$='#disputes']").click()
         fill(admin, resolution="Matched receipt and amount.")
         click(admin, "Resolve dispute")
         student.reload()

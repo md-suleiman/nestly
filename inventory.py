@@ -5,6 +5,7 @@ import time
 
 from flask import abort, g
 from preview_data import shared_account
+from catalogue import example, simulated_room
 from web import rows, one
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -25,6 +26,8 @@ def property_for(pid, *, manage=False):
         pid,
     )
     user = g.user
+    if p and example(p) and not manage:
+        return p
     if not p or not p["active"]:
         abort(404)
     if manage and (p["owner"] != user["id"] or bool(p["demo"]) != shared_account(user)):
@@ -95,9 +98,15 @@ def room_data(pid=None, photos=False):
 
 def offer(p, rooms, sharing="", facilities=(), move_in=""):
     """Choose one matching unit. Never combine one room's price with another's amenities."""
-    p.update(
-        managed=bool(rooms), fees=0, bookable=False, initial=p["rent"] + p["deposit"]
-    )
+    p['units']=rooms
+    if example(p):
+        unit=simulated_room(p)
+        p.update(simulated=True, managed=False, fees=0, bookable=False, sharing=unit["sharing"],
+                 initial=unit["total"], rooms=int(bool(unit["open"])), free_beds=unit["open"],
+                 trial=unit["current"], types=unit["sharing"], next_date=today())
+        return ((not sharing or sharing==unit["sharing"]) and set(facilities)<=set(p["amenities"])
+                and (not move_in or bool(unit["open"])))
+    p.update(managed=bool(rooms),fees=0,bookable=False,initial=p["rent"]+p["deposit"])
     if not rooms:
         return (
             (not sharing or p["sharing"] == sharing)
@@ -117,14 +126,19 @@ def offer(p, rooms, sharing="", facilities=(), move_in=""):
             if b["state"] == "available"
             and (not move_in or b["available_from"] <= move_in)
         ]
+        room["matching_beds"] = len(openings)
         if openings:
             matches.append((room, openings, extras))
+    p["occupied"]=sum(b["state"]=="occupied" for r in rooms for b in r["beds"])
+    p["capacity"]=sum(len(r["beds"]) for r in rooms)
     p["rooms"] = len(matches)
     p["free_beds"] = sum(len(entry[1]) for entry in matches)
     p["types"] = ", ".join(dict.fromkeys(r["sharing"] for r in rooms))
     if matches:
-        unit, beds, extras = matches[0]
+        preferred = p.get("preferred_room")
+        unit, beds, extras = next((m for m in matches if m[0]["id"]==preferred), matches[0])
         p.update(
+            offer_id=unit["id"],
             rent=unit["rent"],
             deposit=unit["deposit"],
             fees=unit["fees"],
@@ -138,6 +152,9 @@ def offer(p, rooms, sharing="", facilities=(), move_in=""):
     return not (sharing or facilities or move_in)
 
 
-def listing_offers(properties, **filters):
+def listing_offers(properties, preferred=None, keep_unavailable=False, **filters):
     grouped = room_data()
-    return [p for p in properties if offer(p, grouped.get(p["id"], []), **filters)]
+    if preferred:
+        for p in properties:
+            p["preferred_room"]=preferred.get(str(p["id"]))
+    return [p for p in properties if offer(p, grouped.get(p["id"], []), **filters) or keep_unavailable]

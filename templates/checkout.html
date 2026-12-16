@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Review booking · {{p.name}}{% endblock %}
+{% block content %}
+<div class="wrap page journey checkout">
+  <a class="back" href="{{url_for('stay.rooms',pid=p.id,unit=r.id,move_in=draft.move_in)}}">← Change room or date</a>
+  <p class="eyebrow green">2 OF 3 · REVIEW</p>
+  <h1>Review your {{'simulation' if trial else 'request'}}</h1>
+  <div class="profile-grid">
+    <div class="panel">
+      {% if trial %}<span class="fiction-note">Private simulation · No real reservation</span>{% endif %}
+      <h2>{{p.name}}</h2><p>{{p.locality}}, {{p.city}}</p>
+      <dl class="charges">
+        <div><dt>Room {{r.number}}</dt><dd>{{r.sharing}} · Bed {{bed.label}}</dd></div>
+        <div><dt>Move-in</dt><dd>{{draft.move_in}}</dd></div>
+      </dl>
+      <h3>What happens next?</h3>
+      <p>The owner has 24 hours to respond. Once accepted, confirm within 48 hours to keep the bed. You can cancel before check-in.</p>
+      {% if trial %}<p>You can switch to the simulated owner after submitting. Only this browser session can access this booking.</p>{% endif %}
+    </div>
+    <div class="panel">
+      <h2>Cost per bed</h2>
+      {% with cost=r %}{% include 'cost.html' %}{% endwith %}
+      <form method="post">{{token()}}<input type="hidden" name="nonce" value="{{draft.nonce}}">
+        <label class="check"><input type="checkbox" name="terms" value="yes" required>I agree to the costs, deposit and cancellation terms.</label>
+        <button>{{'Send simulated request' if trial else 'Send booking request'}}</button>
+        <small class="block">No payment is taken. A request still needs approval and confirmation.</small>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,8 +1,15 @@
 # Nestly project specification
 
 **Product:** Nestly<br>
-**Release:** Accommodation journey · production<br>
+**Release:** Discovery and booking journey<br>
 **Purpose:** Help students compare student accommodation using listing details and moderated, listing-specific resident evidence.
+
+## Visitor and selection rules
+
+- Home and Explore share a listing card with a save control, comparison toggle, details and the available booking or enquiry action. Prices are per bed. A date, facilities and sharing must match the same offer. Date-filtered comparisons retain selected homes even when availability changes.
+- The cost review step uses a signed session draft and a one-time selection nonce. The server checks the room version, date, occupancy, student role and consent before taking a hold.
+- Each browser can use the simulated student and owner roles only for its own fictional scenarios. The catalogue has no real beds, owner enquiries or money transfers. A simulated response can advance to arrival for demonstration.
+- Only complete, approved and independently verified reviews enter genuine aggregates. Display rating distributions from the same records. Only link a resident photograph to feedback by the same author at that home. Public illustrations remain separate.
 
 ## Roles and workflows
 

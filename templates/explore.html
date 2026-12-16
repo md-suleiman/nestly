@@ -1,80 +1,51 @@
 {% extends "base.html" %}
 {% block title %}Explore PGs{% endblock %}
 {% block content %}
-  <div class="wrap page">
-    <div class="eyebrow green">STUDENT ACCOMMODATION</div>
-    <h1>Explore PGs</h1><p>Browse illustrative catalogue homes and approved owner listings.</p>
-    <form action="/explore" class="panel filters">
-      {% include "places.html" %}<div class="fields">
-        <label>
-          City, locality or PG name<input name="q" list="places" autocomplete="off"
-                                          value="{{ request.args.get('q') or request.args.get('area','') }}"
-                                          placeholder="Search anywhere">
-        </label>
-        <label>
-          Sort by<select name="sort">
-          {% for val,name in [('trust','Highest Trust Score'),('price','Lowest rent'),('price_desc','Highest rent'),('initial','Lowest initial cost'),('distance','Nearest first')] %}
-            <option value="{{ val }}" {{'selected' if request.args.sort==val}}>{{ name }}</option>
-          {% endfor %}
-          </select>
-        </label>
-      </div>
-      <details class="filter-panel" {{'open' if request.args.filters}}>
-        <summary>{{ icon('filter',17) }} Filter PGs<span aria-label="{{ active|length }} active filters">{{ active|length }}</span></summary>
-        <div class="filter-body"><h3>Locality</h3><div class="checks">{% for place in localities %}<a class="chip" href="{{url_for('explore',q=place)}}" data-locality="{{place}}">{{place}}</a>{% endfor %}</div>
-        <div class="fields">
-          <label>Move in by<input type="date" name="move_in" min="{{today}}" value="{{request.args.move_in}}"></label>
-          {% for k,label,max in [('rent','Maximum rent (₹)',10000000),('score','Minimum Trust Score',100),('distance','Straight-line distance (km)',20000)] %}
-            <label>
-              {{ label }}<input type="number"
-                                min="0"
-                                max="{{ max }}"
-                                name="{{ k }}"
-                                value="{{ request.args.get(k,'') }}">
-            </label>
-          {% endfor %}
-          {% for k,options in preferences.items() %}<label>{{ "Sharing type" if k=="sharing" else "Gender category" }}<select name="{{ k }}"><option value="">Any</option>{% for value in options %}<option {{'selected' if request.args.get(k)==value}}>{{ value }}</option>{% endfor %}</select></label>{% endfor %}
-          <label>
-            Calculate distance from<select name="origin">
-            <option value="">Choose locality</option>
-            {% for l in localities %}
-              <option {{'selected' if request.args.origin==l}}>{{ l }}</option>
-            {% endfor %}
-            </select>
-          </label>
-        </div>
-        <div class="checks">
-          <label><input type="checkbox" name="bookable" value="1" {{'checked' if request.args.bookable}}>Accepting bed requests</label>
-          <label><input type="checkbox" name="available" value="1" {{ "checked" if request.args.available }}>Rooms available</label>
-          {% for f in facilities %}
-            <label>
-              <input name="facility"
-                     type="checkbox"
-                     value="{{ f }}"
-                     {{ 'checked' if f in request.args.getlist("facility") }}>{{ f }}
-            </label>
-          {% endfor %}
-        </div>
-      <div class="actions"><button>Apply filters</button><a class="outline" href="/explore">Clear all</a></div></div></details>
-      <input type="hidden"
-             name="lat"
-             value="{{ request.args.get('lat', '') }}"><input type="hidden"
-                                                              name="lon"
-                                                              value="{{ request.args.get('lon', '') }}">
-      <div class="actions">
-        <button>Search PGs</button><button type="button"
-                                           class="outline"
-                                           data-near>{{ icon('cross', 16) }} Use my location</button>
-      </div>
-      <small id="geostatus" role="status"></small>
-    </form>
-    {% if active %}<div class="applied"><b>Active filters</b>{% for label in active %}<span class="chip">{{label}}</span>{% endfor %}<a href="/explore">Clear all</a></div>{% endif %}
-    <h2>{{ items|length }} {{'home' if items|length==1 else 'homes'}} found</h2>
-    <div class="grid">
-      {% for p in items %}
-        {{ card(p) }}{% else %}
-        <p>Try another locality or broaden your filters. <a href="/explore">Browse all homes</a></p>
+<div class="wrap page explore">
+  <div class="line"><h1>Explore PGs</h1><a class="outline" href="/compare">{{icon('compare',17)}} Compare<span data-count>{{" (" ~ comparison|length ~ ")" if comparison}}</span></a></div>
+  <form action="/explore" class="panel filters">
+    {% include "places.html" %}
+    {% set a=request.args %}
+    <div class="quick-search">
+      <label>Location<input name="q" list="places" autocomplete="off" value="{{a.get('q') or a.get('area','')}}" placeholder="City, locality or PG"></label>
+      <label>Max rent (₹)<input type="number" name="rent" min="0" max="10000000" value="{{a.rent}}" placeholder="Any budget"></label>
+      <label>Move in by<input type="date" name="move_in" min="{{today}}" value="{{a.move_in}}"></label>
+      {% for k,choices in preferences.items() %}
+        <label>{{'Sharing' if k=='sharing' else 'Category'}}<select name="{{k}}"><option value="">Any</option>{% for v in choices %}<option {{'selected' if a.get(k)==v}}>{{v}}</option>{% endfor %}</select></label>
       {% endfor %}
+      <button>{{icon('search',17)}} Search PGs</button>
     </div>
+    <div class="filterstrip">
+      <details class="filter-panel" {{'open' if a.filters}}>
+        <summary>{{icon('filter',17)}} More filters{% if active %}<span>{{active|length}}</span>{% endif %}</summary>
+        <div class="filter-body">
+          <div class="checks">{% for place in localities %}<a class="chip" href="{{url_for('explore',q=place)}}" data-locality="{{place}}">{{place}}</a>{% endfor %}</div>
+          <div class="fields">
+            <label>Minimum Trust Score<input type="number" min="0" max="100" name="score" value="{{a.score}}"></label>
+            <label>Calculate distance from<select name="origin"><option value="">Choose locality</option>{% for l in localities %}<option {{'selected' if a.origin==l}}>{{l}}</option>{% endfor %}</select></label>
+            <label>Straight-line distance (km)<input type="number" name="distance" min="0" max="20000" step="any" value="{{a.distance}}"></label>
+          </div>
+          <div class="checks">
+            {% for f in facilities %}<label><input name="facility" type="checkbox" value="{{f}}" {{'checked' if f in a.getlist('facility')}}>{{f}}</label>{% endfor %}
+            <label><input name="featured" type="checkbox" value="1" {{'checked' if a.featured}}>Featured only</label>
+          </div>
+          <div class="actions"><button>Apply filters</button><a class="outline" href="/explore">Clear all</a></div>
+        </div>
+      </details>
+      <label class="check"><input type="checkbox" name="available" value="1" {{'checked' if a.available}}>Available rooms</label>
+      <label class="check"><input type="checkbox" name="bookable" value="1" {{'checked' if a.bookable}}>Real bookings only</label>
+      <input type="hidden" name="lat" value="{{a.lat}}"><input type="hidden" name="lon" value="{{a.lon}}">
+      <button type="button" class="textbtn" data-near>{{icon('cross',16)}} Use my location</button>
+      <label class="sort">Sort by<select name="sort" data-autosubmit>
+        {% for value,label in [('trust','Trust Score'),('price','Lowest rent'),('price_desc','Highest rent'),('initial','Lowest initial cost'),('distance','Nearest first')] %}<option value="{{value}}" {{'selected' if a.sort==value}}>{{label}}</option>{% endfor %}
+      </select></label>
+    </div>
+    <small id="geostatus" role="status"></small>
+  </form>
+  {% if active %}<div class="applied">{% for label,link in active %}<a href="{{link}}" class="chip" aria-label="Remove {{label}}">{{label}} ×</a>{% endfor %}<a href="/explore">Clear all</a></div>{% endif %}
+  <div class="result-head"><h2>{{items|length}} {{'home' if items|length==1 else 'homes'}} found</h2><small>Illustrative homes offer simulations only.</small></div>
+  <div class="grid">
+    {% for p in items %}{{card(p,loop.index<=3)}}{% else %}<div class="no-results panel"><h3>No homes match all these filters</h3><p>Remove one of the filters above or try a nearby locality.</p><a class="button" href="/explore">Show all PGs</a></div>{% endfor %}
   </div>
+</div>
 {% endblock %}

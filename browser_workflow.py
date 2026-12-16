@@ -31,6 +31,7 @@ with tempfile.TemporaryDirectory() as tmp:
             page.get_by_role("button", name="Log in", exact=True).click()
 
         owner, admin, student = new(), new(), new()
+        admin.on("dialog",lambda d: d.accept())
         login(owner, "owner")
         login(admin, "admin")
         owner.get_by_role("link", name="Add PG", exact=True).click()
@@ -164,9 +165,7 @@ with tempfile.TemporaryDirectory() as tmp:
         f.locator("[name=image]").set_input_files(root / "static/images/update2.jpg")
         f.locator("[name=caption]").fill("Practice common-area update")
         f.get_by_role("button", name="Upload photograph").click()
-        assert "Practice common-area update" in practice.locator(
-            ".photogrid"
-        ).inner_text()
+        assert "Practice common-area update" in practice.locator(".gallery-records").inner_text()
 
         practice_owner = new()
         practice_owner.goto(base + "/login")

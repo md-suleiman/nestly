@@ -9,7 +9,7 @@
        stroke-linecap="round"
        stroke-linejoin="round"
        aria-hidden="true">
-    <path d="{{ {'home':'m3 10 9-7 9 7v10H3z M9 20v-7h6v7','pin':'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z M14.6 10a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 1 1 5.2 0z','search':'m21 21-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0z','shield':'m12 2 8 3v6q0 7-8 11-8-4-8-11V5z m-4 10 3 3 5-6','compare':'M4 4h6v16H4z M14 4h6v16h-6z','food':'M4 3v5q0 4 3 4t3-4V3 M7 3v18 M18 3q-5 5-3 11h4 M19 3v18','star':'m12 2 3 6.5 7 1-5 5 1.3 7-6.3-3.4-6.3 3.4 1.3-7-5-5 7-1z','filter':'M3 7h6m4 0h8M3 17h11m4 0h3 M9 4v6 M15 14v6','compass':'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0z m-6-5-3 7-6 3 3-7z','cross':'M12 1v4m0 14v4M1 12h4m14 0h4 M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0z','check':'m4 12 5 5L20 6','spark':'m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z','mail':'M2 5h20v15H2z m0 0 10 8L22 5','key':'M13 10a5 5 0 1 1 0-1l9 0v4h-3v3h-3v-4z'}.get(name,'') }}" />
+    <path d="{{ {'heart':'M12 21 3 12C-2 5 6-1 12 6 18-1 26 5 21 12Z','bed':'M2 18V5m0 10h20v4M2 11h20v4M6 8h3M2 18v2','calendar':'M3 5h18v16H3z M3 10h18M7 3v4m10-4v4','bell':'M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM10 20q2 3 4 0','Wi-Fi':'M2 8q10-8 20 0M5 12q7-6 14 0M9 16q3-3 6 0M12 20h.1','Laundry':'M4 2h16v20H4zM4 7h16M8 5h1M16 14a4 4 0 1 1-8 0 4 4 0 0 1 8 0','Meals':'M4 3v5q0 4 3 4t3-4V3 M7 3v18 M18 3q-5 5-3 11h4 M19 3v18','Gym':'M2 9v6m3-9v12m14-12v12m3-9v6M5 12h14','Parking':'M4 3h16v18H4zM9 17V7h4a3 3 0 0 1 0 6H9','Power backup':'M14 2 4 14h7l-1 8 10-13h-7z','Housekeeping':'m12 3 2 6 6 2-6 2-2 7-2-7-6-2 6-2z','CCTV':'M3 6l15 5-2 6-15-5zM17 13l5 1-2 5-4-3M9 16v4H4','home':'m3 10 9-7 9 7v10H3z M9 20v-7h6v7','pin':'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z M14.6 10a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 1 1 5.2 0z','search':'m21 21-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0z','shield':'m12 2 8 3v6q0 7-8 11-8-4-8-11V5z m-4 10 3 3 5-6','compare':'M4 4h6v16H4z M14 4h6v16h-6z','food':'M4 3v5q0 4 3 4t3-4V3 M7 3v18 M18 3q-5 5-3 11h4 M19 3v18','star':'m12 2 3 6.5 7 1-5 5 1.3 7-6.3-3.4-6.3 3.4 1.3-7-5-5 7-1z','filter':'M3 7h6m4 0h8M3 17h11m4 0h3 M9 4v6 M15 14v6','compass':'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0z m-6-5-3 7-6 3 3-7z','cross':'M12 1v4m0 14v4M1 12h4m14 0h4 M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0z','check':'m4 12 5 5L20 6','spark':'m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z','mail':'M2 5h20v15H2z m0 0 10 8L22 5','key':'M13 10a5 5 0 1 1 0-1l9 0v4h-3v3h-3v-4z'}.get(name,'') }}" />
   </svg>
 {% endmacro %}
 {% macro token() %}
@@ -28,55 +28,76 @@
       {% for n in range(1,6) %}
         <label class="star-choice">
           <input type="radio" name="{{ name }}" id="{{ name }}-{{ n }}" value="{{ n }}" required {{ 'checked' if selected==n }}>
-          <span aria-hidden="true">★</span><small>{{ n }}</small>
+          <span aria-hidden="true">★</span><small>{{n}}<span class="sr"> out of 5</span></small>
         </label>
       {% endfor %}
     </div>
   </fieldset>
 {% endmacro %}
-{% macro card(p) %}
-  <article class="pgcard"><a class="cardphoto"
-                             href="/pg/{{ p.id }}"
-                             aria-label="View {{ p.name }}">
-    {% if p.cover %}
-      <img src="{{ p.cover }}" alt="{{ 'Listing photograph' if p.demo else 'Accommodation photo' }} at {{ p.name }}">
-    {% else %}
-      <span>Photo unavailable</span>
-    {% endif %}
-    {% if p.demo %}<b class="fiction">Illustrative</b>{% endif %}
-    {% if p.featured %}
-      <b class="feature">{{ icon('spark', 13) }} Featured</b>
-    {% endif %}
-    </a>
+{% macro booking_link(p,compact=false) %}
+{% if p.demo and p.status=='approved' %}
+  {% if p.trial %}<a class="button" href="/simulation/{{p.trial.id}}">Continue simulation</a>
+  {% else %}<a class="button" href="{{url_for('stay.rooms',pid=p.id,move_in=move_date or none)}}">{{icon('key',16)}} Simulate booking</a>{% endif %}
+{% elif p.status=='workspace' and me and me.role=='owner' %}
+  <a class="button" href="/owner/{{p.id}}/rooms">Manage beds</a>
+{% elif p.bookable %}
+  <a class="button" href="{{url_for('stay.rooms',pid=p.id,unit=p.offer_id,move_in=move_date or none)}}">{{icon('key',16)}} Check availability</a>
+{% else %}
+  <a class="button" href="/pg/{{p.id}}/rooms#enquiry">{{icon('mail',16)}} Ask about availability</a>
+{% endif %}
+{% endmacro %}
+
+{% macro save_button(p,full=false) %}
+{% set selected=p.id in saved_ids %}
+{% if not me %}
+  <a href="/login?resume=save&amp;pg={{p.id}}" class="save-control {{'outline' if full}}" aria-label="Save {{p.name}}">{{icon("heart",20)}}{% if full %} Save home{% endif %}</a>
+{% elif me.role=='student' and (not practice_account or p.demo) %}
+  <form method="post" action="/pg/{{p.id}}/save" data-action="save" data-id="{{p.id}}" data-title="{{p.name}}">
+    {{token()}}<input type="hidden" name="remove" value="{{'1' if selected}}">
+    <button class="save-control {{'outline' if full}}" aria-pressed="{{selected|string|lower}}" aria-label="{{'Remove saved home' if selected else 'Save home'}}" title="{{'Remove saved home' if selected else 'Save home'}}">{{icon("heart",20)}}{% if full %}<span>{{'Remove saved home' if selected else 'Save home'}}</span>{% endif %}</button>
+  </form>
+{% endif %}
+{% endmacro %}
+
+{% macro compare_button(p,inline=true) %}
+  {% set chosen=p.id in comparison %}
+  <form method="post" action="/compare" {% if inline %}data-action="compare"{% endif %} data-id="{{p.id}}">
+    {{token()}}<input type="hidden" name="pg" value="{{p.id}}"><input type="hidden" name="action" value="{{'remove' if chosen else 'add'}}">
+    {% if p.offer_id %}<input type="hidden" name="unit" value="{{p.offer_id}}">{% endif %}
+    <button class="{{'compare-control' if inline else 'outline'}}" aria-pressed="{{chosen|string|lower}}">{{icon('compare',16)}}<span>{{('Remove' if inline else 'Remove from comparison') if chosen else ('Compare' if inline else 'Compare PG')}}</span></button>
+  </form>
+{% endmacro %}
+
+{% macro card(p,eager=false) %}
+  {% set details=url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=move_date or none) %}
+  <article class="pgcard" data-home-id="{{p.id}}">
+    <div class="photo-wrap">
+      <a class="cardphoto" href="{{details}}" aria-label="View {{p.name}}">
+        {% if p.cover %}<img loading="{{'eager' if eager else 'lazy'}}" decoding="async" src="{{p.cover}}" alt="Accommodation at {{p.name}}">{% else %}<span>Photo unavailable</span>{% endif %}
+        {% if p.demo %}<b class="fiction">Illustrative</b>{% endif %}
+        {% if p.featured %}<b class="feature">{{icon("spark",13)}} Featured</b>{% endif %}
+      </a>
+      {{save_button(p)}}
+    </div>
     <div class="cardbody">
       <div class="line">
-        <span class="location">{{ icon('pin', 15) }} {{ p.locality }}, {{ p.city }}</span>
-        {% if p.demo %}
-          <span class="rating">{{ icon('star', 14) }} {{ '%.1f'|format(p.sample_stats.overall) if p.sample_stats.overall is not none else 'Not rated' }} <small>({{ p.sample_count }})</small></span>
-        {% else %}
-          <span class="rating">{{ icon('star', 14) }} {{ '%.1f'|format(p.stats.overall) if p.stats.overall is not none else 'Not rated' }} <small>({{p.feedback|length}})</small></span>
-        {% endif %}
+        <span class="location">{{icon('pin',15)}} {{p.locality}}, {{p.city}}</span>
+        <a href="{{details}}#reviews" class="rating">{{icon('star',15)}} {{'%.1f'|format(p.display_stats.overall) if p.display_stats.overall is not none else 'Not rated'}} <small>({{p.feedback|length}})</small></a>
       </div>
-      <h3>
-        <a href="/pg/{{ p.id }}">{{ p.name }}</a>
-      </h3>
-      <div class="metrics">
-        <span>{{ icon('food', 15) }} Food <b>{{ p.display_food_score if p.display_food_score is not none else 'Not rated' }}</b></span><span>{{ icon('shield', 15) }} Safety <b>{{ p.display_safety_score if p.display_safety_score is not none else 'Not rated' }}</b></span>
+      <h3><a href="{{details}}">{{p.name}}</a></h3>
+      <div class="bed-summary">{{icon('bed',17)}} {{p.sharing if p.sharing!='Unspecified' else 'Ask about sharing'}}{{' sharing' if p.sharing!='Unspecified'}} ·
+        {% if p.managed or p.simulated %}{{p.free_beds}} {{'simulated' if p.simulated}} {{'bed' if p.free_beds==1 else 'beds'}} open{% if p.free_beds and p.next_date>today %} from {{p.next_date}}{% endif %}
+        {% else %}{{p.rooms}} rooms reported{% endif %}
       </div>
-
-      {% if p.managed %}<small class="block">{{p.free_beds}} beds open{% if p.free_beds %} · {{p.sharing}} · {{p.next_date if p.next_date>today else 'Available now'}}{% endif %}</small>{% endif %}
+      <div class="amenities">{% for f in p.amenities[:3] %}<span>{{icon(f,15)}} {{f}}</span>{% endfor %}</div>
       <div class="cardfoot">
-        <div>
-          <b class="price">₹{{ '{:,}'.format(p.rent) }}</b><small> / month</small><small class="block">Deposit ₹{{ '{:,}'.format(p.deposit) }}</small>
-        </div><a href="/pg/{{p.id}}#trust-score" class="trustpill">{{ icon('shield', 16) }} {% if p.display_score is not none %}
-          {{ p.display_score }}/100 Trust Score{% else %}{{ score_status(p) }}{% endif %}
-      </a>
+        <div><b class="price">₹{{'{:,}'.format(p.rent)}}</b><small> / month</small><small class="block">Deposit ₹{{'{:,}'.format(p.deposit)}}{% if p.fees %} · Fees ₹{{'{:,}'.format(p.fees)}}{% endif %}</small></div>
+        <a href="{{details}}#trust-score" class="trustpill">{{icon('shield',16)}} {% if p.display_score is not none %}{{p.display_score}}/100 Trust Score{% else %}{{score_status(p)}}{% endif %}</a>
+      </div>
+      <div class="mini-ratings">Food {{p.display_food_score if p.display_food_score is not none else '—'}} · Safety {{p.display_safety_score if p.display_safety_score is not none else '—'}}{% if p.distance is defined and p.distance is not none %} · {{'%.1f'|format(p.distance)}} km straight-line distance{% endif %}</div>
+      <div class="card-actions"><a href="{{details}}">View details</a>{{compare_button(p)}}{{booking_link(p)}}</div>
     </div>
-    {% if p.distance is defined and p.distance is not none %}
-      <small>{{ '%.1f'|format(p.distance) }} km straight-line distance</small>
-    {% endif %}
-  </div>
-</article>
+  </article>
 {% endmacro %}
 {% macro profile() %}
   <details class="panel">

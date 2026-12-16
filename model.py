@@ -278,9 +278,9 @@ def seed_production_sample_catalogue(db):
         raise RuntimeError("The complete illustrative PG catalogue could not be seeded.")
 
 
-def reviews(db, pg):
-    return db.execute(
-        """select r.*,u.name,f.taste,f.hygiene,f.variety,f.meal_quality,s.security,s.cctv,s.neighborhood,s.curfew,d.amount,d.refund,d.dispute,d.experience,
+# Each aggregate page loads the selected properties in batches. Use the same
+# evidence queries for one home and for lists so moderation applies everywhere.
+REVIEWS = """select r.*,u.name,f.taste,f.hygiene,f.variety,f.meal_quality,s.security,s.cctv,s.neighborhood,s.curfew,d.amount,d.refund,d.dispute,d.experience,
            k.deposit agreed_deposit
     from reviews r join users u on u.id=r.student and u.active=1 and u.demo=0 join verifications v on v.student=r.student and v.pg=r.pg and v.status='approved'
     join food_ratings f on f.review=r.id join safety_ratings s on s.review=r.id join deposits d on d.review=r.id
@@ -288,26 +288,53 @@ def reviews(db, pg):
     left join review_stays link on link.review=r.id
     left join bookings k on k.id=link.booking and k.student=r.student and k.checked_in is not null
          and exists(select 1 from beds bed join rooms room on room.id=bed.room where bed.id=k.bed and room.pg=r.pg)
-    where r.pg=? and r.status='approved' and p.demo=0 order by r.id desc""",
-        (pg,),
-    ).fetchall()
-
-
-def details(db, row):
-    p = dict(row)
-    p["reviews"] = rs = [] if p["demo"] else reviews(db, p["id"])
-    p["photos"] = [
-        dict(r)
-        for r in db.execute(
-            """select ph.* from photos ph join users u on u.id=ph.uploader
+    where r.pg=? and r.status='approved' and p.demo=0
+      and r.overall between 1 and 5 and r.cleanliness between 1 and 5 and r.management between 1 and 5
+      and f.taste between 1 and 5 and f.hygiene between 1 and 5 and f.variety between 1 and 5 and f.meal_quality between 1 and 5
+      and s.security between 1 and 5 and s.cctv between 1 and 5 and s.neighborhood between 1 and 5 and s.curfew between 1 and 5
+      and d.amount>=0 and d.refund is not null and d.dispute is not null order by r.id desc"""
+PHOTOS = """select ph.* from photos ph join users u on u.id=ph.uploader
     join pgs p on p.id=ph.pg
     where ph.pg=? and ph.status='published' and
     (ph.source='owner' or (p.demo=0 and u.demo=0)) and
     (u.active=1 or (p.demo=1 and ph.source='owner')) and
-    (ph.source='owner' or exists(select 1 from verifications v where v.pg=ph.pg and v.student=ph.uploader and v.status='approved')) order by ph.id desc""",
-            (p["id"],),
-        )
-    ]
+    (ph.source='owner' or exists(select 1 from verifications v where v.pg=ph.pg and v.student=ph.uploader and v.status='approved')) order by ph.id desc"""
+
+
+def reviews(db, pg):
+    return db.execute(REVIEWS, (pg,)).fetchall()
+
+
+def details_for(db, properties):
+    homes = list(properties)
+    if not homes:
+        return []
+    from collections import defaultdict
+    by_pg=defaultdict(lambda: defaultdict(list))
+    def collect(key, query, predicate, ids):
+        for offset in range(0,len(ids),400):
+            batch = ids[offset:offset+400]
+            slots = ",".join("?" for _ in batch)
+            sql = query.replace(predicate+"=?",predicate+" in ("+slots+")")
+            for record in db.execute(sql,tuple(batch)):
+                by_pg[record["pg"]][key].append(dict(record))
+    demos=[p["id"] for p in homes if p["demo"]]
+    collect("reviews",REVIEWS,"r.pg",[p["id"] for p in homes if not p["demo"]])
+    collect("photos",PHOTOS,"ph.pg",[p["id"] for p in homes])
+    collect("sample_reviews","select * from preview_feedback where pg=? order by created desc,id desc","pg",demos)
+    collect("sample_photos","""select ph.*,s.pg from practice_photos ph join practice_stays s on s.id=ph.stay
+               where s.pg=? order by ph.id desc""","s.pg",demos)
+    return [aggregate(p,by_pg[p["id"]]) for p in homes]
+
+
+def details(db,row):
+    return details_for(db,[row])[0]
+
+
+def aggregate(row, records):
+    p=dict(row)
+    p["reviews"]=rs=records["reviews"]
+    p["photos"]=records["photos"]
     p["cover"] = next(
         (
             ph["path"]
@@ -321,18 +348,7 @@ def details(db, row):
         k: round(mean(r[k] for r in rs), 2) if rs else None
         for k in (*FOOD, *SAFETY, "overall", "cleanliness", "management")
     }
-    p["sample_reviews"] = (
-        [
-            dict(review)
-            for review in db.execute(
-                """select * from preview_feedback where pg=?
-                   order by created desc,id desc""",
-                (p["id"],),
-            )
-        ]
-        if p["demo"]
-        else []
-    )
+    p["sample_reviews"]=records["sample_reviews"]
     p["sample_count"] = len(p["sample_reviews"])
     p["sample_stats"] = {
         key: round(mean(review[key] for review in p["sample_reviews"]), 1)
@@ -351,19 +367,7 @@ def details(db, row):
         else None
     )
     p["display_stats"] = p["sample_stats"] if p["demo"] else p["stats"]
-    p["sample_photos"] = (
-        [
-            dict(photo)
-            for photo in db.execute(
-                """select ph.* from practice_photos ph
-                   join practice_stays s on s.id=ph.stay
-                   where s.pg=? order by ph.id desc""",
-                (p["id"],),
-            )
-        ]
-        if p["demo"]
-        else []
-    )
+    p["sample_photos"]=records["sample_photos"]
     p["presentation_parts"] = {}
     p["presentation_score"] = None
     if p["demo"] and p["sample_count"] >= 2:
@@ -392,7 +396,7 @@ def details(db, row):
     p["display_safety_score"] = p["sample_safety_score"] if p["demo"] else p["safety_score"]
     recent = any(
         ph["source"] == "resident"
-        and ph["created"] >= (date.today() - timedelta(days=30)).isoformat()
+        and (date.today() - timedelta(days=30)).isoformat() <= ph["created"] <= date.today().isoformat()
         for ph in p["photos"]
     )
     p["parts"] = {

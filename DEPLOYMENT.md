@@ -2,6 +2,12 @@
 
 This branch targets the existing Flask project `nestlypg` and the repository root. The production alias is [nestlypg.vercel.app](https://nestlypg.vercel.app). A feature branch is for review. Merging to `main` can start a production build and write to the configured database.
 
+## Customer journey migration
+
+Before merging, take an encrypted, consistent backup of the existing PostgreSQL application tables and sequence values. Restore it into an empty, isolated PostgreSQL instance. Run the production build twice there and compare pre-existing rows and identifiers before releasing. Keep all archives, recovery scripts and private media outside Git and Vercel uploads.
+
+This release adds only the `simulations` table and three indexes to the previous accommodation schema. Each row belongs to a random browser capability stored as a digest. One active scenario per browser and catalogue PG is permitted. Real booking, payment and availability tables are independent. No new environment variables, background services or payment credentials are required. The previous application can run against the additive schema. For rollback, restore the previous deployment and leave the extra table intact. Never replace a live database with a snapshot.
+
 ## Storage and migrations
 
 - Existing SQLite installations run `model.init` on startup. The previous catalogue migration runs first. The additional `housing.sql` transaction uses SQLite integer primary keys. PostgreSQL runs the same schema with identity columns inside the existing migration advisory lock in `postgres.migrate`.

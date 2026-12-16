@@ -1,6 +1,7 @@
 import io
 import housing
-from inventory import listing_offers, offer, room_data
+import catalogue
+from inventory import listing_offers, offer, room_data, today
 from preview_data import ALIASES, DOMAIN, shared_account
 import hmac
 import math
@@ -33,7 +34,7 @@ from model import (
     COORDS,
     TODAY,
     connect,
-    details,
+    details, details_for,
     init,
     km,
 )
@@ -62,6 +63,7 @@ if (REMOTE or HOSTED) and not secret:
     raise RuntimeError("Set NESTLY_SECRET_KEY before deployment.")
 app = Flask(__name__)
 app.register_blueprint(housing.bp)
+app.register_blueprint(catalogue.bp)
 app.config.update(SECRET_KEY=secret or private_key("session.key"),
                   MAX_CONTENT_LENGTH=4*1024*1024, SESSION_COOKIE_HTTPONLY=True,
                   SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=HOSTED or os.getenv("NESTLY_COOKIE_SECURE")=="1")
@@ -153,6 +155,11 @@ def headers(r):
     return r
 
 
+def move_date():
+    value = request.args.get("move_in") or session.get("move_date", "")
+    return value if value >= today() and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",value) else ""
+
+
 @app.context_processor
 def shared():
     return dict(
@@ -165,6 +172,9 @@ def shared():
         food_keys=FOOD,
         safety_keys=SAFETY,
         comparison=session.get("compare", []),
+        saved_ids={r["pg"] for r in rows("select pg from favourites where student=?",g.user["id"])} if g.get("user") and g.user["role"]=="student" else set(),
+        move_date=move_date(),
+        trial_active=bool(session.get("trial_key")),
     )
 
 
@@ -181,14 +191,11 @@ def public_pg(pid):
 
 
 def visible(**filters):
-    return listing_offers([
-        details(g.db, p)
-        for p in rows(
+    return listing_offers(details_for(g.db, rows(
             """select p.* from pgs p join users u on u.id=p.owner
             where p.status='approved'
             and (u.active=1 or (p.demo=1 and u.demo=1 and u.role='owner'))"""
-        )
-    ],**filters)
+        )),**filters)
 
 
 def genuine_pg(pid):
@@ -250,12 +257,15 @@ def explore():
         return n
 
     rent, score, dist = map(threshold, ["rent", "score", "distance"])
-    if dist is not None and not origin:
+    if (dist is not None or a.get("sort")=="distance") and not origin:
         flash("Choose a distance origin or use your current location.")
     result = []
     move_in = a.get("move_in", "")
     if move_in:
         housing.valid_date(move_in)
+        session["move_date"]=move_in
+    else:
+        session.pop("move_date",None)
     for p in visible(sharing=a.get("sharing"), facilities=a.getlist("facility"), move_in=move_in):
         if a.get("bookable") and not p["bookable"]:
             continue
@@ -291,16 +301,25 @@ def explore():
         "distance": lambda p: p["distance"] if p["distance"] is not None else math.inf,
     }
     result.sort(key=sorts.get(a.get("sort"), lambda p: -(p["display_score"] if p["display_score"] is not None else -1)))
-    active = [label for label in (
-        a.get("q") or area, f"Rent up to ₹{rent:,.0f}" if rent is not None else None,
-        f"Trust Score ≥ {score:g}" if score is not None else None,
-        f"Within {dist:g} km" if dist is not None and origin else None,
-        "From "+a["origin"] if a.get("origin") and not a.get("lat") else None,
-        "Current location" if a.get("lat") and a.get("lon") else None,
-        "Bookable beds" if a.get("bookable") else None, "Move in "+move_in if move_in else None,
-        a.get("sharing"), a.get("gender"), "Available rooms" if a.get("available") else None,
-        "Featured" if a.get("featured") else None, *a.getlist("facility")
-    ) if label]
+    active=[]
+    def filter_link(label,*keys,value=None):
+        args=a.to_dict(flat=False)
+        args.pop("filters",None)
+        for key in keys:
+            if value is None:
+                args.pop(key,None)
+            elif key in args:
+                args[key]=[v for v in args[key] if v!=value]
+        active.append((label,url_for("explore",**args)))
+    if a.get("q") or area: filter_link(a.get("q") or area,"q","area")
+    if rent is not None: filter_link(f"Rent up to ₹{rent:,.0f}","rent")
+    if score is not None: filter_link(f"Trust Score ≥ {score:g}","score")
+    if dist is not None: filter_link(f"Within {dist:g} km","distance")
+    if origin: filter_link("Current location" if a.get("lat") else "From "+a["origin"],"origin","lat","lon","distance")
+    for key,label in [("move_in","Move by "+move_in),("gender",a.get("gender")),("sharing",a.get("sharing")),
+                      ("available","Available rooms"),("bookable","Real bookings"),("featured","Featured")]:
+        if a.get(key): filter_link(label,key)
+    for f in a.getlist("facility"): filter_link(f,"facility",value=f)
     return view(
         "explore",
         items=result,
@@ -314,7 +333,9 @@ def explore():
 def detail(pid):
     owned = one("select * from pgs where id=? and owner=? and status='workspace' and demo=1",pid,g.user["id"]) if shared_account(g.user) and g.user["role"]=="owner" else None
     p = details(g.db, owned or public_pg(pid))
-    offer(p,room_data(pid).get(pid,[]))
+    p["preferred_room"]=request.args.get("unit",type=int) or session.get("compare_rooms",{}).get(str(pid))
+    units=housing.units_for(p)
+    offer(p,units,move_in=move_date())
     p["publish"]=one("select pg from contact_settings where pg=? and publish=1 and verified_by is not null",pid)
     if not p["demo"] and not shared_account(g.user) and (not g.user or g.user["id"]!=p["owner"]):
         track_event(pid,"view")
@@ -344,7 +365,7 @@ def detail(pid):
         else None
     )
     return view(
-        "detail", p=p, stays=checked_stays(pid) if verification and verification["status"]=="approved" else [],
+        "detail", p=p, units=units, stays=checked_stays(pid) if verification and verification["status"]=="approved" else [],
         saved=bool(g.user and one("select 1 from favourites where student=? and pg=?",g.user["id"],pid)), verification=verification, mine=mine, practice_stay=practice_stay, ai_summary=summary(p)
     )
 
@@ -360,12 +381,26 @@ def contact_event(pid):
     if not g.user or g.user["id"]!=p["owner"]: track_event(pid,"enquiry")
     return "",204
 
+@app.get("/selections")
+def selections():
+    return dict(compare=session.get("compare",[]),user=str(g.user["id"]) if g.user else "",
+                saved=[row["pg"] for row in rows("select pg from favourites where student=?",g.user["id"])] if g.user else [])
+
+
 @app.post("/pg/<int:pid>/save")
 @role("student")
 def favourite(pid):
     home=public_pg(pid)
     if shared_account(g.user) and not home["demo"]: abort(403)
     uid=g.user["id"]
+    if request.headers.get("X-Nestly-Action")=="save":
+        removed=bool(request.form.get("remove"))
+        if removed:
+            run("delete from favourites where student=? and pg=?",uid,pid)
+        else:
+            run("insert into favourites(student,pg) values(?,?) on conflict(student,pg) do nothing",uid,pid)
+        g.db.commit()
+        return dict(saved=not removed)
     if request.form.get("remove"):
         run("delete from favourites where student=? and pg=?",uid,pid)
         return done("detail","Home removed from your saved list.",pid=pid)
@@ -380,6 +415,12 @@ def trust():
 def recommendation(items, priority, preferred):
     if len(items) < 2:
         return [], "Select at least two homes to compare."
+    only_examples=all(p["demo"] for p in items)
+    if not only_examples:
+        items=[p for p in items if not p["demo"]]
+    items=[p for p in items if (not p.get("managed") or p["bookable"]) and not p.get("trial") and p.get("rooms",1)>0]
+    if not items:
+        return [], "No selected home has available accommodation."
     if priority == "budget":
         # A confirmed inventory price takes precedence over a historical listing estimate.
         open_homes = [p for p in items if p.get("bookable")]
@@ -388,7 +429,7 @@ def recommendation(items, priority, preferred):
             return [], "No selected home has an open bed."
         ranked = [(p["rent"] + p["deposit"] + p.get("fees",0), p["rent"], p) for p in items]
         reason = "Lowest upfront cost including the first month’s rent, deposit and disclosed charges. Lower monthly rent breaks an upfront-cost tie."
-        reason += (" Only homes with open beds are included." if open_homes
+        reason += (" Based on simulated prices." if only_examples else " Only homes with open beds are included." if open_homes
                    else " These are estimates before any unlisted charges.")
     elif priority == "trust":
         presentation = all(p["demo"] for p in items)
@@ -424,6 +465,14 @@ def compare():
             if priority not in ("location", "budget", "trust"): abort(400)
             session["priority"] = priority
             session["preferred"] = request.form.get("preferred", "")[:120]
+        elif action=="offer":
+            pid=number("pg",1,2**31-1)
+            unit=number("unit",1,2**31-1)
+            if pid not in ids or not any(
+                    r["id"]==unit and any(b["state"]=="available" and (not move_date() or b["available_from"]<=move_date()) for b in r["beds"])
+                    for r in room_data(pid).get(pid,[])):
+                abort(409,"This offer is no longer available.")
+            session["compare_rooms"]={**session.get("compare_rooms",{}),str(pid):unit}
         elif action in ("add", "remove", "replace"):
             pid = number("pg", 1, 2**31)
             if action == "remove":
@@ -436,12 +485,22 @@ def compare():
             elif pid not in ids:
                 public_pg(pid)
                 if len(ids) < 3: ids = ids + [pid]
+                elif request.headers.get("X-Nestly-Action")=="compare":
+                    return dict(error="Compare up to three homes. Remove one to add another."),409
                 else: flash("Compare up to three homes. Remove one to add another.")
             session["compare"] = ids
+            choices=session.get("compare_rooms",{})
+            if action=="add" and request.form.get("unit"):
+                choices[str(pid)]=number("unit",1,2**31-1)
+            session["compare_rooms"]={k:v for k,v in choices.items() if int(k) in ids}
         else: abort(400)
-        if not request.headers.get("X-Nestly-Fragment"): return redirect(url_for("compare"))
-    homes = {p["id"]:p for p in visible()}
+        if not request.headers.get("X-Nestly-Fragment") and not request.headers.get("X-Nestly-Action"): return redirect(url_for("compare"))
+    if request.method=="POST" and request.headers.get("X-Nestly-Action")=="compare":
+        return dict(ids=ids)
+    homes = {p["id"]:p for p in visible(preferred=session.get("compare_rooms",{}),move_in=move_date(),keep_unavailable=True)}
     items = [homes[pid] for pid in ids if pid in homes]
+    for home in items:
+        home["offers"]=home.get("units",[])
     preferred = session.get("preferred", "")
     priority = session.get("priority", "budget")
     winners, reason = recommendation(items, priority, preferred)
@@ -480,12 +539,32 @@ def register():
             account,
         )
         start_session(uid)
+        if request.args.get("resume"): return resume_student(uid,account)
         return done("dashboard", "Account created.")
     return view("auth", signup=True)
 
 
+def resume_student(uid,account):
+    target=request.args.get("resume")
+    if account!="student": return done("dashboard","Signed in. Student actions require a student account.")
+    if target=="booking" and session.get("draft"):
+        return done("stay.checkout","Review your selected bed and move-in date.")
+    pid=request.args.get("pg",type=int)
+    if pid and target in ("detail","save","visit","question","review"):
+        if target=="save" and not (shared_account(one("select * from users where id=?",uid)) and not public_pg(pid)["demo"]):
+            public_pg(pid)
+            run("insert into favourites(student,pg) values(?,?) on conflict(student,pg) do nothing",uid,pid)
+            return done("detail","Saved to your dashboard.",pid=pid)
+        if target in ("visit","question"):
+            return done("stay.rooms","Signed in.",pid=pid,intent=target,_anchor="enquiry")
+        return done("detail","Signed in.",pid=pid,_anchor="residency-request" if target=="review" else "overview")
+    return done("dashboard","Signed in.")
+
+
 def start_session(uid):
-    comparison={key:session[key] for key in ("compare","preferred","priority") if key in session}
+    if session.get("uid") not in (None, uid):
+        session.clear()
+    comparison={key:session[key] for key in ("compare","preferred","priority","compare_rooms","move_date","draft","trial_key","trial_role") if key in session}
     session.clear()
     session.update(comparison)
     session["uid"]=uid
@@ -519,6 +598,7 @@ def login():
             return view("auth", signup=False, error="Incorrect email/username or password. Please try again.")
         run("delete from login_attempts where key=?", key)
         start_session(u["id"])
+        if request.args.get("resume"): return resume_student(u["id"],u["role"])
         pid=request.args.get("rooms",type=int)
         if pid and one("select id from pgs where id=? and demo=0 and status='approved'",pid):
             return done("stay.rooms","Welcome back.",pid=pid)
@@ -567,21 +647,21 @@ def dashboard():
             pgs=listing_offers([dict(p,amenities=p["facilities"].split(",")) for p in rows(
                 """select p.*,u.name manager,u.email owner_email,c.verified_by,c.publish from pgs p
                    join users u on u.id=p.owner left join contact_settings c on c.pg=p.id
-                   where p.demo=0 order by p.id desc""")]),
+                   where p.demo=0 order by case when p.status='pending' then 0 else 1 end,p.id desc""")]),
             verifies=rows(
-               "select v.*,p.name pgname,u.name username from verifications v join pgs p on p.id=v.pg join users u on u.id=v.student where v.status<>'illustrative' and p.demo=0 order by v.id desc"
+               "select v.*,p.name pgname,u.name username from verifications v join pgs p on p.id=v.pg join users u on u.id=v.student where v.status<>'illustrative' and p.demo=0 order by case when v.status='pending' then 0 else 1 end,v.id desc"
             ),
             reviews=rows(
-               "select r.*,d.amount,d.refund,d.experience,d.dispute,p.name pgname,u.name username,f.*,s.* from reviews r join deposits d on d.review=r.id join food_ratings f on f.review=r.id join safety_ratings s on s.review=r.id join pgs p on p.id=r.pg join users u on u.id=r.student where r.status<>'illustrative' and p.demo=0 order by r.id desc"
+               "select r.*,d.amount,d.refund,d.experience,d.dispute,p.name pgname,u.name username,f.*,s.* from reviews r join deposits d on d.review=r.id join food_ratings f on f.review=r.id join safety_ratings s on s.review=r.id join pgs p on p.id=r.pg join users u on u.id=r.student where r.status<>'illustrative' and p.demo=0 order by case when r.status='pending' then 0 else 1 end,r.id desc"
             ),
             reports=rows(
-               "select r.*,p.name pgname,ph.path from reports r join pgs p on p.id=r.pg left join photos ph on ph.id=r.photo where p.demo=0 order by r.id desc"
+               "select r.*,p.name pgname,ph.path from reports r join pgs p on p.id=r.pg left join photos ph on ph.id=r.photo where p.demo=0 order by case when r.status='pending' then 0 else 1 end,r.id desc"
             ),
             users=rows("select id,name,email,role,active from users where demo=0"),
         )
     if g.user["role"] == "owner":
         practice=int(shared_account(g.user))
-        items=[details(g.db,p) for p in rows("select * from pgs where owner=? and demo=? order by id desc",uid,practice)]
+        items=details_for(g.db,rows("select * from pgs where owner=? and demo=? order by id desc",uid,practice))
         for p in listing_offers(items):
             p["messages"]=one("select count(*) n from enquiries where pg=?",p["id"])["n"]
             counts={r["event"]:r["quantity"] for r in rows("select event,quantity from pg_activity where pg=? and practice=?",p["id"],practice)}
@@ -589,16 +669,16 @@ def dashboard():
             p["enquiries"]=counts.get("enquiry",0)
             p["saves"]=counts.get("save",0) if practice else one("select count(*) as n from favourites f join users u on u.id=f.student where f.pg=? and u.demo=0",p["id"])["n"]
         return view("owner",items=items,**journey)
+    available=visible()
+    saved={row["pg"] for row in rows("select pg from favourites where student=?",uid)}
     return view(
         "student",**journey,
         items=sorted(
-            (p for p in visible() if p["display_score"] is not None),
+            (p for p in available if p["display_score"] is not None),
             key=lambda p: p["display_score"],
             reverse=True,
         )[:3],
-        saved=listing_offers([details(g.db,p) for p in rows("""select p.* from favourites f join pgs p on p.id=f.pg join users u on u.id=p.owner
-                    where f.student=? and p.status='approved' and
-                    (u.active=1 or (p.demo=1 and u.demo=1 and u.role='owner')) order by p.name""",uid)]),
+        saved=sorted((p for p in available if p["id"] in saved),key=lambda p:p["name"]),
         practice_stays=rows(
             """select s.*,p.name,p.locality,p.city,f.id feedback_id,f.body,f.overall,
                       f.created feedback_created
@@ -1191,6 +1271,10 @@ def moderate(kind, oid):
         )
     ):
         abort(400, "Approve residency before publishing a review.")
+    if str(row[col])==action:
+        return done("dashboard","That choice is already saved.")
+    if kind=="report" and row["status"]!="pending":
+        abort(409,"Another moderator handled this report.")
     housing.audit(kind,oid,action)
     if kind == "report" and action == "hide photo":
         if not row["photo"]:

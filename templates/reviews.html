@@ -1,0 +1,92 @@
+{% macro stars(value) %}
+  <span class="stars" role="img" aria-label="{{'%.1f'|format(value)}} out of 5">{% for i in range(1,6) %}<span class="{{'filled' if i<=value|round}}">★</span>{% endfor %}</span>
+{% endmacro %}
+{% macro metric(label,value) %}
+  <div class="review-metric"><span>{{label}}</span><b>{{'%.1f'|format(value) if value is not none else 'Not rated'}}</b>
+    {% if value is not none %}<meter min="0" max="5" value="{{value}}" aria-label="{{label}} out of five"></meter>{% endif %}
+  </div>
+{% endmacro %}
+{% set ratings=p.display_stats %}
+<section id="reviews" class="listing-section">
+  <div class="line">
+    <h2>{{'Illustrative feedback' if p.demo else 'Resident reviews'}}</h2>
+    {% if not p.demo and not practice_account and (not me or me.role=='student') %}
+      {% if not me %}<a class="outline" href="/login?resume=review&amp;pg={{p.id}}">Log in to verify residency</a>
+      {% elif verification and verification.status=='approved' %}
+        {% if not mine or mine.status=='rejected' %}<a href="#write" data-open="write" class="button">Write a review</a>{% else %}<span class="state">Your review · {{mine.status|title}}</span>{% endif %}
+      {% elif verification and verification.status=='pending' %}<a href="#residency-request" class="state">Residency pending</a>
+      {% else %}<a href="#verify" data-open="verify" class="outline">Verify residency</a>{% endif %}
+    {% endif %}
+  </div>
+  {% if p.demo %}<p>These ratings illustrate the catalogue experience. Only independently verified residents can review genuine homes.</p>{% endif %}
+  {% if p.feedback %}
+  <div class="review-overview">
+    <div class="overall">
+      <strong>{{'%.1f'|format(ratings.overall)}}</strong><span> / 5</span>
+      <div>{{stars(ratings.overall)}}</div>
+      <b>{{p.feedback|length}} {{'illustrative ratings' if p.demo else ('approved review' if p.feedback|length==1 else 'approved reviews')}}</b>
+    </div>
+    <div class="distribution" aria-label="Rating distribution">
+      {% for number in range(5,0,-1) %}
+        {% set n=p.feedback|selectattr("overall","equalto",number)|list|length %}
+        <div><span>{{number}} ★</span><meter min="0" max="{{p.feedback|length}}" value="{{n}}" aria-label="{{n}} rated {{number}} stars"></meter><span>{{n}}</span></div>
+      {% endfor %}
+    </div>
+    <div class="review-scores">
+      {{metric("Food",p.display_food_score)}}{{metric("Safety",p.display_safety_score)}}
+      {{metric("Cleanliness",ratings.cleanliness)}}{{metric("Management",ratings.management)}}
+      {{metric("Hygiene",ratings.hygiene)}}{{metric("Security",ratings.security)}}
+    </div>
+  </div>
+  <details class="rating-detail">
+    <summary>Food and safety breakdown</summary>
+    <div class="twocol">
+      {% for title,keys in [('Food ratings',food_keys),('Safety ratings',safety_keys)] %}
+        <div><h3>{{title}}</h3>{% for k in keys %}{{metric('CCTV' if k=='cctv' else k|replace('_',' ')|title,ratings[k])}}{% endfor %}</div>
+      {% endfor %}
+    </div>
+  </details>
+  <div class="feedback-summary">
+    {% if ai_summary and not p.demo %}<b>AI summary of recorded ratings</b><p>{{ai_summary}}</p>
+    {% else %}<b>{{'Illustrative overview' if p.demo else 'Recorded-data summary'}}</b>
+      <p>Food {{p.display_food_score}}/5 · Safety {{p.display_safety_score}}/5 · {{p.feedback|selectattr('dispute')|list|length}} deposit disputes · {{p.feedback|selectattr("refund","equalto","Delayed")|list|length}} delayed refunds</p>
+    {% endif %}
+  </div>
+  <div class="review-tools">
+    <span id="review-result" role="status">All {{p.feedback|length}} reviews</span>
+    <label>Filter<select id="review-filter"><option value="">All ratings</option>{% for i in range(5,0,-1) %}<option value="{{i}}">{{i}} stars</option>{% endfor %}<option value="deposit">Deposit disputes</option></select></label>
+    <label>Sort<select id="review-order"><option value="recent">Most recent</option><option value="high">Highest rated</option><option value="low">Lowest rated</option></select></label>
+  </div>
+  <div id="review-list">
+    {% for r in p.feedback|sort(attribute='created', reverse=true) %}
+    {% set author=(r.resident_context if r.source=='sample' else 'Stay feedback') if p.demo else r.name %}
+    <article class="review-item {{'sample-review' if p.demo}}" data-stars="{{r.overall}}" data-dispute="{{r.dispute}}">
+      <div class="review-author">
+        <span class="person" aria-hidden="true">{{author[0]|upper}}</span>
+        <div><b>{{author}}</b><small class="block"><time>{{r.created}}</time> · {{'Current stay' if r.residency_status=='currently' else 'Previous stay'}}</small></div>
+        <div>{{stars(r.overall)}} <b>{{r.overall}}/5</b></div>
+      </div>
+      {% if not p.demo %}<span class="verification">{{icon("shield",15)}} Verified resident</span>{% endif %}
+      <p class="review-body">{{r.body}}</p>
+      <div class="subratings">
+        {% for k,n in [('Food',(r.taste+r.hygiene+r.variety+r.meal_quality)/4),('Safety',(r.security+r.cctv+r.neighborhood+r.curfew)/4),('Cleanliness',r.cleanliness),('Management',r.management)] %}
+          <span>{{k}} <b>{{'%.1f'|format(n)}}</b></span>
+        {% endfor %}
+      </div>
+      <div class="deposit-note {{'disputed' if r.dispute}}">
+        <b>{{'Deposit details' if p.demo else 'Resident-reported deposit'}} · ₹{{'{:,}'.format(r.amount)}}</b> <span>{{r.refund}}{{' · Dispute reported' if r.dispute}}</span>
+        <p>{{r.experience}}</p>
+      </div>
+      {% if not p.demo %}
+        {% for ph in p.photos if ph.source=='resident' and ph.uploader==r.student %}
+          <button type="button" class="review-photo" data-photo="{{ph.path}}"><img loading="lazy" src="{{ph.path}}" alt="{{ph.caption or 'Resident photograph'}}">Photo by this resident · {{ph.created}}</button>
+        {% endfor %}
+      {% endif %}
+      <details class="rating-detail"><summary>Detailed ratings</summary>
+        <div class="review-scores">{% for k in food_keys+safety_keys %}{{metric('CCTV' if k=='cctv' else k|replace('_',' ')|title,r[k])}}{% endfor %}</div>
+      </details>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}<p class="empty">No approved reviews yet. Food, hygiene and safety ratings will appear here as residents share feedback.</p>{% endif %}
+</section>
