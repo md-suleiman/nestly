@@ -1,5 +1,13 @@
 # Nestly handoff
 
+## Hosted verification · PR 4 · December 17
+
+GitHub merged the application as 84b5349. Vercel production served that SHA on nestlypg.vercel.app. PostgreSQL held zero active approved homes and the catalogue rendered 15 properties with 45 distinct images. Existing records matched the pre-release backup when checked after rollout, excluding transient login throttling data. Real payments remain disabled.
+
+All 54 unit tests passed. Desktop and mobile guest walks covered discovery, saves, comparison, automatic responses, confirmation, notifications, visits and cancellation. The administrator signed in and opened moderation queues on production. Use the local disposable marketplace tests for owner approval and genuine stay operations. Never promote a QA listing on the public site.
+
+The live browser test could select the sort order before the filtered page had finished loading. The follow-up waits for the loaded document and checks that the rent cap, Wi-Fi filter and selected order persist. Use the README browser_portfolio.py commands, adding --live only when checking the running portfolio. Check the current deployment SHA after merging changes.
+
 ## Portfolio catalogue · December 17
 
 - [x] Recovered the nine original homes and feedback, added six distinct homes, updated image credits and kept genuine data separate. The public fallback uses inventory.offer and model.aggregate. Search matches both city spellings.
