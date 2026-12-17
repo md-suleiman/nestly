@@ -127,7 +127,7 @@ def exercise(app, admin_email, admin_password, artifacts=None):
             student.locator("select[name=pg]").select_option(index=1)
         student.locator(".match-panel h3").first.wait_for()
         assert "13,700" in student.locator("table").inner_text()
-        student.get_by_text("Check availability", exact=True).click()
+        student.get_by_text("Request booking", exact=True).click()
         url = student.url
         student.wait_for_function(
             "() => document.querySelector('.unit-photos img')?.naturalWidth > 0"

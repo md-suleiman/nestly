@@ -1,7 +1,4 @@
-"""Walk from Home using visible links. No production writes outside private simulations.
-Run as a script for disposable local accounts. The public-only and simulation
-functions also accept an existing production origin from a separate smoke runner.
-"""
+"""Walk from Home through isolated development fixtures and local accounts."""
 import logging
 import os
 from pathlib import Path
@@ -53,7 +50,7 @@ class Journey:
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),(name,w)
             if self.out:
                 p.screenshot(path=self.out/f"{name}-{w}.png",animations="disabled",
-                    mask=[p.locator("input[type=email],input[type=password]")])
+                    mask=[p.locator("input[type=email]:valid,input[type=password]:valid")],mask_color="#dce9e2")
         p.set_viewport_size(original)
 
     @staticmethod
@@ -166,7 +163,7 @@ class Journey:
         print("PASS public journey, two-home comparison, gallery, reviews, private simulation and checkout",self.width,flush=True)
         p.close()
 
-    def genuine(self,admin_email,admin_password):
+    def genuine(self,admin_email,admin_password,alternative="Aster House"):
         # Run only against a disposable local database.
         assert self.origin.startswith("http://127.0.0.1:")
         student_pw=secrets.token_urlsafe(20)
@@ -174,11 +171,14 @@ class Journey:
         self.link(o,"List your PG")
         self.signup(o,"owner",secrets.token_urlsafe(20))
         self.link(o,"Add PG")
+        self.capture(o,"11-listing-editor")
         self.fill(o,name="Cypress Court",city="Bangalore",locality="Whitefield",address="12 Lake Street",
             description="A quiet courtyard near the college with a common study room and plenty of daylight.",
             food="Breakfast and dinner in the dining room.",safety="Staffed entrance and secure storage.",
             contact="cypress@qa.invalid",rent=9800,deposit=15000)
         o.locator('[name=facility][value="Laundry"]').check()
+        o.locator('[name=proof]').set_input_files(ROOT/"static/images/room1.jpg")
+        o.locator('[name=rules]').fill("Quiet hours after 10 pm.")
         o.locator('[name=images]').set_input_files([ROOT/"static/images/room3.jpg",ROOT/"static/images/room2.jpg"])
         self.button(o,"Submit for verification")
         self.link(o,"Add room")
@@ -191,9 +191,15 @@ class Journey:
         self.login(a,admin_email,admin_password)
         self.capture(a,"15-admin",mobile=True)
         self.link(a,"Listings")
-        a.locator("#listings summary").filter(has_text="Owner and contact").click()
-        self.button(a,"Confirm owner and email")
-        self.button(a,"Verify & activate")
+        entry=a.locator("#listings .entry").filter(has_text="Cypress Court")
+        entry.locator("summary").filter(has_text="Owner and contact").click()
+        with a.expect_popup() as opened:
+            self.link(entry,"Open private ownership document")
+        opened.value.wait_for_load_state()
+        assert opened.value.locator("img").first.evaluate("img=>img.naturalWidth>0")
+        opened.value.close()
+        self.button(entry,"Confirm owner and email")
+        self.button(entry,"Verify & activate")
         o.locator('.account a[href="/dashboard"]').click()
         self.capture(o,"16-owner",mobile=True)
         s=self.start()
@@ -201,22 +207,38 @@ class Journey:
         form=s.locator(".filters")
         self.fill(form,move_in=today(),rent=12000)
         self.button(s,"Search PGs")
-        self.add(s.locator(".pgcard").filter(has_text="Cypress Court"))
-        self.add(s.locator(".pgcard").filter(has_text="Aster House"))
+        self.capture(s,"04-explore",mobile=True)
+        self.capture(s,"04-listings",".grid",True)
+        card=s.locator(".pgcard").filter(has_text="Cypress Court")
+        assert "23,050" in card.inner_text()
+        self.link(card,"Request booking")
+        assert s.locator(".choose-bed").first.is_visible()
+        s.go_back()
+        assert s.locator('.filters [name=rent]').input_value()=='12000'
+        self.add(card)
+        self.add(s.locator(".pgcard").filter(has_text=alternative))
         self.compare(s)
+        self.capture(s,"05-compare",mobile=True)
         self.link(s.locator(".compare-heads article").first,"View details")
+        assert "Quiet hours after 10 pm." in s.locator("#overview").inner_text()
+        self.capture(s,"06-property",mobile=True)
         self.capture(s,"17-no-reviews","#reviews")
-        self.link(s.locator('.price-panel'),"Check availability")
+        self.link(s.locator('.price-panel'),"Request booking")
         f=s.locator(".choose-bed").first
         f.locator('[name=bed]').last.check()
         self.fill(f,move_in=today())
-        self.button(s,"Sign in to continue")
-        s.locator(".auth a").click()
+        self.capture(s,"07-choose",mobile=True)
+        self.button(s,"Review booking")
+        self.capture(s,"08-cost",mobile=True)
+        assert "Bed B" in s.locator("main").inner_text()
+        self.link(s,"Sign in to continue")
+        s.locator('.auth a[href^="/register"]').click()
         self.signup(s,"student",student_pw)
         assert "Bed B" in s.locator("main").inner_text() and today() in s.locator("main").inner_text()
         assert "23,050" in s.locator("main").inner_text()
         s.locator("[name=terms]").check()
         self.button(s,"Send booking request")
+        self.capture(s,"09-pending",mobile=True)
         self.link(s,"Ask a question")
         self.fill(s,question="Could I visit the study room?",visit=today())
         self.button(s,"Send to owner")
@@ -245,7 +267,13 @@ class Journey:
         assert s.locator('.task-links a[href="#saved"] b').inner_text()=="0"
         s.reload()
         assert not s.locator('#saved + .grid .pgcard').count()
-        s.locator('.pgcard .save-control').first.click()
+        if not s.locator('.pgcard .save-control').count():
+            self.link(s,"Explore PGs")
+            self.button(s.locator(".pgcard").filter(has_text="Cypress Court"),"Save home")
+            s.locator('.save-control[aria-pressed=true]').wait_for()
+            self.link(s,"Saved")
+        else:
+            s.locator('.pgcard .save-control').first.click()
         s.locator('#saved + .grid .pgcard').wait_for()
         assert s.locator('.task-links a[href="#saved"] b').inner_text()=="1"
         self.button(s.locator('#saved + .grid'),'Remove saved home')
@@ -306,7 +334,12 @@ class Journey:
         self.button(a,"Publish review")
         s.reload()
         assert s.locator(".review-item .verification").count()==1
+        self.capture(s,"23-ratings","#reviews",True)
         self.capture(s,"23-verified","#review-list",True)
+        self.button(s,"Read more")
+        assert s.locator(".review-body").inner_text().count("exam week")==11
+        self.button(s,"Show less")
+        assert s.locator(".review-body").inner_text().count("exam week")<11
         self.button(o,"Check out")
         self.link(s,"My bookings")
         s.locator('#bookings .archive summary').click()
