@@ -1,5 +1,15 @@
 # Nestly handoff
 
+## Genuine marketplace · December 17
+
+- [x] Production excludes fixture accounts, properties, routes and uploads without removing records. Simulations remain local only.
+- [x] Added per-room cost sorting and filters, room choices, guest cost review before authentication, owner proof and feedback, house rules, account recovery, booking progress, review rendering and mobile actions.
+- [x] Verified encrypted logical restore and two repeat builds on an isolated PostgreSQL cluster. Exercised production policy on fresh local SQLite and PostgreSQL. See README for the current suite. Fixed a browser test that selected both upload inputs after ownership proof was added, corrected a missing test payload, and restored explicit independent verification wording after a regression check.
+- [x] All 45 regression and workflow tests passed. The Chrome suites covered the seven requested viewport widths, mobile and desktop registration and booking, dispute resolution, payment statements, moderation and recovery. Hosted inventory must be checked separately after rollout.
+- [ ] Before taking customers, inspect pending listings, verify ownership and availability, publish only approved inventory and define privacy, retention, recovery and dispute procedures. No payment gateway or email delivery is enabled.
+
+Continue from the latest origin/main and check git -c safe.directory=C:/Users/suneh/Documents/Codex/2026-12-03/master-development-prompt-nestly-act-as/outputs/Nestly status before editing. Use a separate disposable directory for SQLite tests. Read DEPLOYMENT.md and verify the Vercel alias SHA against the merge before reporting a release. Never re-enable hosted fixtures. Check admin queues manually before activating real properties. All entries below are historical.
+
 ## Customer journey overhaul
 
 - Started from 72557a9 after a live navigation audit. Added a signed-session simulation, price review and authentication return path. A test restore of the encrypted backup and two PostgreSQL builds preserved the original 30 tables. The new simulations table is independent of the payments, reviews and inventory tables.

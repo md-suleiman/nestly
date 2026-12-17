@@ -1,5 +1,11 @@
 {% macro stars(value) %}
-  <span class="stars" role="img" aria-label="{{'%.1f'|format(value)}} out of 5">{% for i in range(1,6) %}<span class="{{'filled' if i<=value|round}}">★</span>{% endfor %}</span>
+  {% set path="M10 1l2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4L.8 7.7l6.4-.9Z" %}
+  <span class="stars" role="img" aria-label="{{'%.1f'|format(value)}} out of 5">
+    {% for i in range(5) %}
+    {% set fill=[0,[100,((value-i)*100)|round|int]|min]|max %}
+    <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path fill="#dee4e2" d="{{path}}"/><svg width="{{fill}}%" height="100%" overflow="hidden"><path fill="#cc8114" d="{{path}}"/></svg></svg>
+    {% endfor %}
+  </span>
 {% endmacro %}
 {% macro metric(label,value) %}
   <div class="review-metric"><span>{{label}}</span><b>{{'%.1f'|format(value) if value is not none else 'Not rated'}}</b>
@@ -29,7 +35,7 @@
     <div class="distribution" aria-label="Rating distribution">
       {% for number in range(5,0,-1) %}
         {% set n=p.feedback|selectattr("overall","equalto",number)|list|length %}
-        <div><span>{{number}} ★</span><meter min="0" max="{{p.feedback|length}}" value="{{n}}" aria-label="{{n}} rated {{number}} stars"></meter><span>{{n}}</span></div>
+        <div><span>{{number}} ★</span><meter min="0" max="{{p.feedback|length}}" value="{{n}}" aria-label="{{n}} rated {{number}} {{'star' if number==1 else 'stars'}}"></meter><span>{{n}}</span></div>
       {% endfor %}
     </div>
     <div class="review-scores">
@@ -48,13 +54,14 @@
   </details>
   <div class="feedback-summary">
     {% if ai_summary and not p.demo %}<b>AI summary of recorded ratings</b><p>{{ai_summary}}</p>
-    {% else %}<b>{{'Illustrative overview' if p.demo else 'Recorded-data summary'}}</b>
-      <p>Food {{p.display_food_score}}/5 · Safety {{p.display_safety_score}}/5 · {{p.feedback|selectattr('dispute')|list|length}} deposit disputes · {{p.feedback|selectattr("refund","equalto","Delayed")|list|length}} delayed refunds</p>
+    {% else %}<b>{{'Illustrative overview' if p.demo else 'Deposit experiences'}}</b>
+      {% set disputes=p.feedback|selectattr('dispute')|list|length %}{% set delays=p.feedback|selectattr("refund","equalto","Delayed")|list|length %}
+      <p>{{disputes or "No"}} {{'dispute' if disputes==1 else 'disputes'}} reported · {{delays or "No"}} delayed {{'refund' if delays==1 else 'refunds'}}</p>
     {% endif %}
   </div>
   <div class="review-tools">
-    <span id="review-result" role="status">All {{p.feedback|length}} reviews</span>
-    <label>Filter<select id="review-filter"><option value="">All ratings</option>{% for i in range(5,0,-1) %}<option value="{{i}}">{{i}} stars</option>{% endfor %}<option value="deposit">Deposit disputes</option></select></label>
+    <span id="review-result" role="status">{{p.feedback|length}} {{'review' if p.feedback|length==1 else 'reviews'}}</span>
+    <label>Filter<select id="review-filter"><option value="">All ratings</option>{% for i in range(5,0,-1) %}<option value="{{i}}">{{i}} {{'star' if i==1 else 'stars'}}</option>{% endfor %}<option value="deposit">Deposit disputes</option></select></label>
     <label>Sort<select id="review-order"><option value="recent">Most recent</option><option value="high">Highest rated</option><option value="low">Lowest rated</option></select></label>
   </div>
   <div id="review-list">
@@ -63,18 +70,18 @@
     <article class="review-item {{'sample-review' if p.demo}}" data-stars="{{r.overall}}" data-dispute="{{r.dispute}}">
       <div class="review-author">
         <span class="person" aria-hidden="true">{{author[0]|upper}}</span>
-        <div><b>{{author}}</b><small class="block"><time>{{r.created}}</time> · {{'Current stay' if r.residency_status=='currently' else 'Previous stay'}}</small></div>
+        <div><b>{{author}}</b><small class="block"><time>{{r.created}}</time> · {{'Resident at review' if r.refund=='Still resident' else 'Past stay' if r.residency_status=='previously' else 'Stay feedback'}}</small></div>
         <div>{{stars(r.overall)}} <b>{{r.overall}}/5</b></div>
       </div>
       {% if not p.demo %}<span class="verification">{{icon("shield",15)}} Verified resident</span>{% endif %}
-      <p class="review-body">{{r.body}}</p>
+      <p class="review-body">{{r.body[:360]}}{% if r.body|length>360 %}<span class="more-dots">…</span><span hidden>{{r.body[360:]}}</span> <button type="button" class="textbtn read-rest" aria-expanded="false">Read more</button>{% endif %}</p>
       <div class="subratings">
         {% for k,n in [('Food',(r.taste+r.hygiene+r.variety+r.meal_quality)/4),('Safety',(r.security+r.cctv+r.neighborhood+r.curfew)/4),('Cleanliness',r.cleanliness),('Management',r.management)] %}
           <span>{{k}} <b>{{'%.1f'|format(n)}}</b></span>
         {% endfor %}
       </div>
       <div class="deposit-note {{'disputed' if r.dispute}}">
-        <b>{{'Deposit details' if p.demo else 'Resident-reported deposit'}} · ₹{{'{:,}'.format(r.amount)}}</b> <span>{{r.refund}}{{' · Dispute reported' if r.dispute}}</span>
+        <b>{{'Deposit details' if p.demo else 'Resident-reported deposit'}} · ₹{{'{:,}'.format(r.amount)}}</b> <span>{{'During stay' if r.refund=='Still resident' else 'Refund ' ~ ('received' if r.refund=='Returned' else r.refund|lower)}}{{' · Dispute reported' if r.dispute}}</span>
         <p>{{r.experience}}</p>
       </div>
       {% if not p.demo %}

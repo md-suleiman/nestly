@@ -38,12 +38,14 @@
 {% if p.demo and p.status=='approved' %}
   {% if p.trial %}<a class="button" href="/simulation/{{p.trial.id}}">Continue simulation</a>
   {% else %}<a class="button" href="{{url_for('stay.rooms',pid=p.id,move_in=move_date or none)}}">{{icon('key',16)}} Simulate booking</a>{% endif %}
-{% elif p.status=='workspace' and me and me.role=='owner' %}
+{% elif me and me.role=='owner' and p.owner==me.id %}
   <a class="button" href="/owner/{{p.id}}/rooms">Manage beds</a>
+{% elif me and me.role!='student' %}
+  <a class="button" href="/pg/{{p.id}}/rooms">{{icon('bed',16)}} View rooms</a>
 {% elif p.bookable %}
-  <a class="button" href="{{url_for('stay.rooms',pid=p.id,unit=p.offer_id,move_in=move_date or none)}}">{{icon('key',16)}} Check availability</a>
+  <a class="button" href="{{url_for('stay.rooms',pid=p.id,unit=p.offer_id,move_in=move_date or none)}}">{{icon('key',16)}} Request booking</a>
 {% else %}
-  <a class="button" href="/pg/{{p.id}}/rooms#enquiry">{{icon('mail',16)}} Ask about availability</a>
+  <a class="button" href="/pg/{{p.id}}/rooms#enquiry">{{icon('mail',16)}} Contact owner</a>
 {% endif %}
 {% endmacro %}
 
@@ -63,6 +65,8 @@
   {% set chosen=p.id in comparison %}
   <form method="post" action="/compare" {% if inline %}data-action="compare"{% endif %} data-id="{{p.id}}">
     {{token()}}<input type="hidden" name="pg" value="{{p.id}}"><input type="hidden" name="action" value="{{'remove' if chosen else 'add'}}">
+    {% if request.endpoint=='explore' %}<input type="hidden" name="filtered" value="1">{% endif %}
+    {% if inline or not request.args.get('unit') %}<input type="hidden" name="automatic" value="1">{% endif %}
     {% if p.offer_id %}<input type="hidden" name="unit" value="{{p.offer_id}}">{% endif %}
     <button class="{{'compare-control' if inline else 'outline'}}" aria-pressed="{{chosen|string|lower}}">{{icon('compare',16)}}<span>{{('Remove' if inline else 'Remove from comparison') if chosen else ('Compare' if inline else 'Compare PG')}}</span></button>
   </form>
@@ -82,19 +86,19 @@
     <div class="cardbody">
       <div class="line">
         <span class="location">{{icon('pin',15)}} {{p.locality}}, {{p.city}}</span>
-        <a href="{{details}}#reviews" class="rating">{{icon('star',15)}} {{'%.1f'|format(p.display_stats.overall) if p.display_stats.overall is not none else 'Not rated'}} <small>({{p.feedback|length}})</small></a>
+        <a href="{{details}}#reviews" class="rating">{{icon('star',15)}} {% if p.feedback %}{{'%.1f'|format(p.display_stats.overall)}} <small>({{p.feedback|length}})</small>{% else %}No reviews{% endif %}</a>
       </div>
       <h3><a href="{{details}}">{{p.name}}</a></h3>
       <div class="bed-summary">{{icon('bed',17)}} {{p.sharing if p.sharing!='Unspecified' else 'Ask about sharing'}}{{' sharing' if p.sharing!='Unspecified'}} ·
-        {% if p.managed or p.simulated %}{{p.free_beds}} {{'simulated' if p.simulated}} {{'bed' if p.free_beds==1 else 'beds'}} open{% if p.free_beds and p.next_date>today %} from {{p.next_date}}{% endif %}
+        {% if p.managed or p.simulated %}{% set openings=p.selected_beds|default(p.free_beds) %}{% if openings %}{{openings}} {{'simulated' if p.simulated}} {{'bed' if openings==1 else 'beds'}} {{'from ' ~ p.next_date if p.next_date>today else 'open'}}{% elif p.first_opening %}Available from {{p.first_opening}}{% elif p.capacity and p.capacity==p.occupied %}Fully booked{% else %}No open beds{% endif %}
         {% else %}{{p.rooms}} rooms reported{% endif %}
       </div>
       <div class="amenities">{% for f in p.amenities[:3] %}<span>{{icon(f,15)}} {{f}}</span>{% endfor %}</div>
       <div class="cardfoot">
-        <div><b class="price">₹{{'{:,}'.format(p.rent)}}</b><small> / month</small><small class="block">Deposit ₹{{'{:,}'.format(p.deposit)}}{% if p.fees %} · Fees ₹{{'{:,}'.format(p.fees)}}{% endif %}</small></div>
-        <a href="{{details}}#trust-score" class="trustpill">{{icon('shield',16)}} {% if p.display_score is not none %}{{p.display_score}}/100 Trust Score{% else %}{{score_status(p)}}{% endif %}</a>
+        <div><b class="price">₹{{'{:,}'.format(p.rent)}}</b><small> / month</small><small class="block">Deposit ₹{{'{:,}'.format(p.deposit)}}{% if p.fees %} · Fees ₹{{'{:,}'.format(p.fees)}}{% endif %}</small>{% if p.bookable %}<small class="move-cost">Move-in total <b>₹{{'{:,}'.format(p.initial)}}</b></small>{% endif %}</div>
+        <a href="{{details}}#trust-score" class="trustpill">{{icon('shield',16)}} {% if p.display_score is not none %}{{p.display_score}}/100 Trust Score{% else %}Trust Score · {{score_status(p)}}{% endif %}</a>
       </div>
-      <div class="mini-ratings">Food {{p.display_food_score if p.display_food_score is not none else '—'}} · Safety {{p.display_safety_score if p.display_safety_score is not none else '—'}}{% if p.distance is defined and p.distance is not none %} · {{'%.1f'|format(p.distance)}} km straight-line distance{% endif %}</div>
+      <div class="mini-ratings">{% if p.feedback %}Food {{p.display_food_score if p.display_food_score is not none else '—'}} · Safety {{p.display_safety_score if p.display_safety_score is not none else '—'}}{% endif %}{% if p.distance is defined and p.distance is not none %}{{' · ' if p.feedback}}{{'%.1f'|format(p.distance)}} km straight-line distance{% endif %}</div>
       <div class="card-actions"><a href="{{details}}">View details</a>{{compare_button(p)}}{{booking_link(p)}}</div>
     </div>
   </article>

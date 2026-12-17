@@ -43,6 +43,11 @@ function drawSave(id,saved) {
       });
       grid.append(card);
     }
+    if (!saved && f.closest('[data-saved]')) {
+      const section=f.closest('[data-saved]');
+      source.remove();
+      if (!section.querySelector('.pgcard')) section.remove();
+    }
     if (!saved && f.closest('#saved + .grid')) {
       f.closest('article').remove();
       if (!grid.children.length) grid.textContent='Save a home from Explore to keep it here.';
@@ -128,7 +133,7 @@ document.querySelectorAll('.choose-bed').forEach(f=>{
     if(!bed)return;
     const date=f.elements.move_in;
     date.min=bed.dataset.start;
-    if(date.value && date.value<date.min) date.value='';
+    if(!date.value || date.value<date.min) date.value=date.min;
   }
   f.addEventListener('change',selectBed);
   selectBed();
@@ -173,3 +178,53 @@ if(back && document.referrer && new URL(document.referrer).origin===location.ori
 document.querySelectorAll('.anchors a').forEach(a=>a.addEventListener('click',()=>{
   document.querySelectorAll('.anchors a').forEach(other=>other.toggleAttribute('data-active',other===a));
 }));
+
+const moveDate = document.querySelector('#panel-date');
+if (moveDate) {
+  const links = document.querySelectorAll('.price-panel a.button, .phone-book a.button');
+  function syncDate() {
+    for (const link of links) {
+      const url = new URL(link.href);
+      if (moveDate.value) url.searchParams.set('move_in', moveDate.value);
+      else url.searchParams.delete('move_in');
+      link.href = url;
+    }
+  }
+  moveDate.addEventListener('input', syncDate);
+  for (const link of links) link.addEventListener('click', event => {
+    if (!moveDate.reportValidity()) event.preventDefault();
+  });
+  syncDate();
+}
+const stayStatus = document.querySelector('#write [name=residency_status]');
+if (stayStatus) {
+  const refund = document.querySelector('#write [name=refund]');
+  const updateRefund = () => {
+    const current = stayStatus.value === 'currently';
+    for (const option of refund.options) option.disabled = current !== (option.value === 'Still resident');
+    if (current) refund.value = 'Still resident';
+    else if (refund.value === 'Still resident') refund.value = '';
+    refund.required = true;
+  };
+  const linkedStay = document.querySelector('#write [name=stay]');
+  if (linkedStay) {
+    const syncStatus = () => {
+      stayStatus.value = linkedStay.selectedOptions[0].dataset.stay;
+      for (const option of stayStatus.options) option.disabled = !option.selected;
+      updateRefund();
+    };
+    linkedStay.addEventListener('change', syncStatus);
+    syncStatus();
+  }
+  stayStatus.addEventListener('change', updateRefund);
+  updateRefund();
+}
+document.addEventListener('click', event => {
+  const toggle = event.target.closest('.read-rest');
+  if (!toggle) return;
+  const rest = toggle.previousElementSibling;
+  rest.hidden = !rest.hidden;
+  rest.previousElementSibling.hidden = !rest.hidden;
+  toggle.setAttribute('aria-expanded', String(!rest.hidden));
+  toggle.textContent = rest.hidden ? 'Read more' : 'Show less';
+});

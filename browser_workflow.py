@@ -51,7 +51,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 rooms="2",
             ),
         )
-        owner.locator("input[type=file]").set_input_files(
+        owner.locator("[name=proof]").set_input_files(root / "static/images/room2.jpg")
+        owner.locator("[name=images]").set_input_files(
             root / "static/images/room1.jpg"
         )
         owner.get_by_role("button", name="Submit for verification").click()

@@ -4,7 +4,7 @@
   <div class="wrap page">
     <div class="eyebrow green">STUDENT DASHBOARD</div>
     <h1>Welcome, {{ me.name.split()[0] }}</h1>
-    <div class="actions">
+    <div class="actions"><a class="outline" href="#review-history">Reviews and residency</a>
       <a class="button" href="/explore">Explore PGs</a><a class="outline" href="/compare">Compare homes</a>
     </div>
     {% include 'journey.html' %}
@@ -30,7 +30,7 @@
         </article>
       {% else %}
         {% for b in bookings if b.checked_in and not b.checked_out %}<div class="entry"><a href="/bookings/{{b.id}}">{{b.home}}</a> · Since {{b.checked_in}}</div>{% else %}
-        {% for v in activity if v.status=='approved' %}<div class="entry"><a href="/pg/{{v.id}}">{{v.name}}</a> <span class="state" data-state="approved">Residency approved</span></div>{% else %}<p>Open your listing to request residency verification.</p>{% endfor %}{% endfor %}
+        <p>Your current room will appear here once you check in.</p>{% endfor %}
       {% endfor %}
     </section>
     </div>
@@ -50,7 +50,7 @@
           {% if v.status=='rejected' %}<a href="/pg/{{v.id}}#residency-request">Resubmit evidence</a>{% endif %}
         </div>
       {% else %}
-        <p>No requests yet. On your home’s listing, choose <b>Verify your residency</b> and upload a redacted document.</p><a href="/explore" class="outline">Find your PG</a>
+        <p>No requests yet. On your home’s listing, choose <b>Verify residency</b> and upload a redacted document.</p><a href="/explore" class="outline">Find your PG</a>
       {% endfor %}
     </section>
     </div>

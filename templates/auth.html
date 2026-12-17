@@ -20,7 +20,7 @@
   </label>
 {% endif %}
 <label>
-  {{ "Email" if signup else "Email or username" }}<input type="{{ 'email' if signup else 'text' }}" value="{{ request.form.get('email','') }}" name="email" autocomplete="{{ 'email' if signup else 'username' }}" required>
+  {{ "Email" if signup or not demo else "Email or username" }}<input type="{{ 'email' if signup or not demo else 'text' }}" value="{{ request.form.get('email','') }}" name="email" autocomplete="{{ 'email' if signup else 'username' }}" required>
 </label>
 <label>
   Password<input id="account-password" type="password"
@@ -35,6 +35,7 @@
 {% endif %}
 <button type="submit">{{'Create account' if signup else 'Log in'}}</button>
 </form>
+{% if not signup %}<p><a href="/recover">Forgot password?</a></p>{% endif %}
 <p>
   <a href="{{url_for('login' if signup else 'register', resume=request.args.get('resume'), pg=request.args.get('pg'))}}">{{'Already registered? Log in' if signup else 'New to Nestly? Create an account'}}</a>
 </p>

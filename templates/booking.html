@@ -6,6 +6,13 @@
   <div class="eyebrow green">BOOKING #{{b.id}} · {{b.created|localtime}}</div>
   <h1>{{b.home}}</h1>
   {% if b.demo %}<p class="notice">Demonstration only. This is a shared, fictional stay. Do not enter personal or financial details.</p>{% endif %}
+  {% set steps=['Request submitted','Accepted','Confirmed','Checked in','Completed'] %}
+  {% set stage=4 if b.status=='completed' else 3 if b.checked_in else {'confirmed':2,'accepted':1}.get(b.status,0) %}
+  <ol class="progress" aria-label="Booking progress">
+    {% if b.status in ('rejected','expired','cancelled') %}
+      <li class="reached">Request submitted</li><li aria-current="step">{{b.status|title}} · Bed released</li>
+    {% else %}{% for step in steps %}<li class="{{'reached' if loop.index0<=stage}}" {{'aria-current=step' if loop.index0==stage}}>{{step}}</li>{% endfor %}{% endif %}
+  </ol>
   <div class="profile-grid">
     <div>
     <section class="panel">
@@ -14,7 +21,7 @@
       <p>{{b.student_name}} · Intended move-in {{b.move_in}}</p>
       {% if b.expires %}<p class="notice">{{ 'Waiting for owner approval' if b.status=='pending' else 'Waiting for student confirmation' }}. Hold expires {{b.expires|localtime}}.</p>{% endif %}
       {% if b.checked_in %}<p>Checked in {{b.checked_in}}{% if b.checked_out %} · Checked out {{b.checked_out}}{% endif %}</p>
-      {% if me.role=='student' and not b.demo and b.listing_status=='approved' %}<p>Your stay still requires independent verification before you can review it.</p><a class="outline" href="/pg/{{b.pg}}#residency-request">Residency and reviews</a>{% endif %}
+      {% if me.role=='student' and not b.demo and b.listing_status=='approved' %}<p>Reviews require independent verification of residency.</p><a class="outline" href="/pg/{{b.pg}}#residency-request">Residency and reviews</a>{% endif %}
       {% elif b.status=='confirmed' %}<p>The owner can record check-in from the move-in date once the student arrives.</p>{% endif %}
       {% if actions.get("cancel") %}<p class="muted">Cancelling releases this bed immediately. Any refund must be arranged with the owner under the terms below.</p>{% endif %}
       <div class="actions">

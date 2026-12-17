@@ -3,9 +3,9 @@
 {% block content %}
   <div class="wrap page narrow">
     <div class="eyebrow green">{{ error.code }}</div>
-    <h1>{{ error.name }}</h1>
-    <p>{{ error.description }}</p>
-    <p>Use your browser’s Back button to return to your form.</p>
+    <h1>{{ {400:'Check your details',403:'Access restricted',404:'Page unavailable',405:'This action isn’t available',409:'Something changed',413:'Files too large',429:'Please try again later',500:'We couldn’t load this page'}.get(error.code,error.name) }}</h1>
+    <p>{{ {404:'This page may have moved, or the property is no longer listed.',413:'Keep all files in this form under 4 MB combined.',500:'Please try again in a few minutes.',403:'Check that you’re signed in to the right account.',405:'Open the page again to continue.'}.get(error.code,error.description)}}</p>
+    {% if error.code in (400,409,413) %}<p>Go back to check your selection before trying again.</p>{% endif %}
     <a class="button" href="/explore">Explore PGs</a>
   </div>
 {% endblock %}

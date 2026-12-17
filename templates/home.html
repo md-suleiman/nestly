@@ -7,16 +7,16 @@
       <h1>
         Find a PG you can <em>trust.</em>
       </h1>
-      <p>Compare student homes, check availability and book a bed in Bangalore.</p>
+      <p>Compare rooms, see move-in costs and request a booking.</p>
       <form class="mainsearch" action="/explore">
         <label>{{icon('pin',16)}} Location<input name="q" list="places" autocomplete="off" aria-label="City, locality or PG name" placeholder="City, locality or PG"></label>
         <label>Monthly budget<input type="number" name="rent" min="1" max="10000000" placeholder="Any budget (₹)"></label>
-        <label>Move-in date<input type="date" name="move_in" min="{{today}}"></label>
+        <label>Move-in date<input type="date" name="move_in" min="{{today}}" value="{{move_date}}"></label>
         <label>Sharing<select name="sharing"><option value="">Any room</option>{% for v in preferences.sharing %}<option>{{v}}</option>{% endfor %}</select></label>
         <button>{{icon('search',18)}} Search PGs</button>
       </form>
       {% include "places.html" %}<div class="popular">
-        <b>Popular</b>
+        <b>Localities</b>
         {% for l in ['Koramangala','Whitefield','Peenya'] %}
           <a href="{{ url_for('explore',q=l) }}">{{ l }}</a>
         {% endfor %}
@@ -26,35 +26,36 @@
   </section>
   <div class="wrap discover">
 
-    <div class="line sectiontitle">
+    {% if not items %}{% include "opening.html" %}
+    {% else %}<div class="line sectiontitle">
       <div>
         <h2>Explore student homes</h2>
-        <p>{{ available_count }} listings · Browse room costs and reviews. <a href="/trust">How Trust Scores work</a></p>
+        <p>{{ available_count }} {{ "listing" if available_count==1 else "listings" }} · <a href="/trust">How Trust Scores work</a></p>
       </div>
       {% if not me %}<a class="owner-start" href="/register?role=owner">List your PG</a>{% endif %}
       <a class="outline" href="/explore?filters=open">{{ icon('filter', 17) }} Filter PGs</a>
     </div>
-    {% if not items %}
-    <section class="launch-panel"><div>{{icon('home',32)}}<h3>Listings are opening in Bangalore</h3><p>Homes appear here after a listing review. PG owners can submit a property to join the directory.</p><a class="button" href="/register?role=owner">Register as an owner</a></div><div><h3>Browse localities</h3><div class="checks">{% for place in localities %}<a class="chip" href="{{url_for('explore',q=place)}}">{{place}}</a>{% endfor %}</div></div></section>
-    {% else %}<div class="tabsline">
+    {% if featured %}<div class="tabsline">
       <div class="tabs">
         <button class="tab selected" data-tab="recommended">{{ icon('compass', 16) }} Recommended PGs</button><button class="tab" data-tab="featured">{{ icon('spark', 16) }} Featured PGs</button>
       </div>
     </div>
-    <div id="recommended" class="grid">
+    {% endif %}<div id="recommended" class="grid">
       {% for p in items[:5] %}
         {{ card(p,loop.index<=3) }}{% else %}
         <p>No approved listings yet.</p>
       {% endfor %}
     </div>
-    <div id="featured" class="grid" hidden>
+    {% if featured %}<div id="featured" class="grid" hidden>
       {% for p in featured %}
         {{ card(p) }}{% else %}
         <p>No featured homes currently.</p>
       {% endfor %}
     </div>
-    <div class="center">
+    {% endif %}<div class="center">
       <a class="outline" href="/explore">View all PGs</a>
     </div>
+  {% set saved_homes=items|selectattr("id","in",saved_ids)|list %}{% if saved_homes %}<section data-saved><div class="line"><h2>Saved homes</h2><a href="/dashboard#saved">View saved PGs</a></div>
+    <div class="grid">{% for p in saved_homes[:3] %}{{card(p)}}{% endfor %}</div></section>{% endif %}
   {% endif %}</div>
 {% endblock %}

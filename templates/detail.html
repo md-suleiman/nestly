@@ -10,8 +10,8 @@
       <h1>{{p.name}}</h1>
       <div class="listing-meta">
         <a href="#location">{{icon('pin',16)}} {{p.locality}}, {{p.city}}</a>
-        <a href="#reviews">{{icon('star',16)}} {{'%.1f'|format(p.display_stats.overall) if p.feedback else 'Not rated'}} · {{p.feedback|length}} {{'illustrative ratings' if p.demo else 'reviews'}}</a>
-        <a href="#trust-score">{{icon('shield',16)}} {{p.display_score ~ '/100 Trust Score' if p.display_score is not none else score_status(p)}}</a>
+        <a href="#reviews">{{icon('star',16)}} {% if p.feedback %}{{'%.1f'|format(p.display_stats.overall)}} · {{p.feedback|length}} {{'illustrative ratings' if p.demo else ('review' if p.feedback|length==1 else 'reviews')}}{% else %}No reviews yet{% endif %}</a>
+        <a href="#trust-score">{{icon('shield',16)}} {{p.display_score ~ '/100 Trust Score' if p.display_score is not none else 'Trust Score · ' ~ score_status(p)}}</a>
       </div>
     </div>
     {% if p.status=='approved' %}<div class="actions">{{save_button(p,true)}}{{compare_button(p,false)}}</div>{% endif %}
@@ -19,7 +19,7 @@
   <div class="gallery-layout {{'solo' if not p.gallery and not p.sample_photos}}">
     {% if p.cover %}<button class="gallery-main" data-photo="{{p.cover}}" aria-label="Open full-screen gallery">
       <img class="cover" src="{{p.cover}}" alt="Accommodation at {{p.name}}">
-      <span>View {{1+p.gallery|length+p.sample_photos|length}} photos</span>
+      <span>View {{1+p.gallery|length+p.sample_photos|length}} {{'photos' if p.gallery or p.sample_photos else 'photo'}}</span>
     </button>{% else %}<p>No cover photograph available.</p>{% endif %}
     {% if p.gallery or p.sample_photos %}
     <div class="photogrid previews">
@@ -35,23 +35,28 @@
   <aside class="price-panel panel">
     {% if p.demo %}<span class="fiction-note">Illustrative · No real accommodation</span>{% endif %}
     <div><strong>₹{{'{:,}'.format(p.rent)}}</strong> / month</div>
-    <p>{{p.sharing if p.sharing!='Unspecified' else 'Sharing on request'}} · {{p.gender if p.gender!='Unspecified' else 'Category on request'}}</p>
-    <p>{{p.rooms}} {{'room' if p.rooms==1 else 'rooms'}} available {{'in simulation' if p.simulated else ('· Owner estimate' if not p.managed else '· ' ~ p.free_beds ~ (' bed open' if p.free_beds==1 else ' beds open'))}}</p>
+    <p>{{p.sharing ~ ' sharing' if p.sharing!='Unspecified' else 'Ask about sharing'}}{{' · ' ~ p.gender if p.gender!='Unspecified'}}</p>
+    {% if not p.selected_unit %}<p>{{p.rooms}} {{'room' if p.rooms==1 else 'rooms'}} available {{'in simulation' if p.simulated else ('· Owner estimate' if not p.managed else '· ' ~ p.free_beds ~ (' bed open' if p.free_beds==1 else ' beds open'))}}</p>
+    {% endif %}{% if p.selected_unit and not p.demo %}<p class="selected-room">Room {{p.selected_unit.number}} · {{p.selected_unit.category}} · {{p.selected_beds}} {{'bed' if p.selected_beds==1 else 'beds'}} {{'from ' ~ p.next_date if p.next_date>today else 'open'}}</p>
+    {% elif p.first_opening %}<p>Available from {{p.first_opening}}</p>{% endif %}
     <dl class="charges">
       <div><dt>{{'Simulated deposit' if p.demo else 'Owner-listed deposit'}}</dt><dd>₹{{'{:,}'.format(p.deposit)}}</dd></div>
       <div><dt>Additional charges</dt><dd>{{'₹' ~ '{:,}'.format(p.fees) if p.bookable or p.demo else 'Ask owner'}}</dd></div>
       <div><dt>{{'First month total' if p.bookable or p.demo else 'Rent + deposit'}}</dt><dd>₹{{'{:,}'.format(p.initial)}}</dd></div>
     </dl>
+    {% if not p.demo and p.bookable and (not me or me.role=='student') %}<label>Move-in date<input id="panel-date" type="date" min="{{today}}" value="{{move_date or [today,p.next_date]|max}}"></label>{% endif %}
     {{booking_link(p)}}
     {% if p.managed and move_date %}<small class="block">Availability by {{move_date}} · <a href="/pg/{{p.id}}/rooms">Other dates</a></small>{% endif %}
     {% if not p.demo %}
-      <div class="actions"><a href="/pg/{{p.id}}/rooms?intent=question#enquiry">Ask a question</a><a href="/pg/{{p.id}}/rooms?intent=visit#enquiry">Request a visit</a></div>
+      {% if p.bookable and (not me or me.role=="student") %}<h3>Contact owner</h3>{% endif %}
+      {% if not me or me.role=='student' %}<div class="actions"><a href="/pg/{{p.id}}/rooms?intent=question#enquiry">Ask a question</a><a href="/pg/{{p.id}}/rooms?intent=visit#enquiry">Request a visit</a></div>{% endif %}
       {% if p.publish and not practice_account %}<a class="outline" data-contact="{{p.id}}" data-csrf="{{session.csrf}}" href="mailto:{{p.contact|urlencode}}">{{icon('mail',16)}} Email owner</a><small class="block">{{p.contact}} · Admin-checked address</small>{% endif %}
     {% endif %}
   </aside>
   <div class="listing-main">
     <section id="overview" class="listing-section">
       <h2>About this home</h2><p>{{p.description}}</p>
+      {% if p.rules %}<h3>House rules</h3><p class="house-rules">{{p.rules}}</p>{% endif %}
       <h3 id="facilities">Facilities</h3>
       <div class="amenities">{% for f in p.amenities %}<span>{{icon(f,19)}} {{f}}</span>{% else %}<small>No facilities listed.</small>{% endfor %}</div>
       <div class="twocol"><div><h3>{{icon('food',18)}} Meals</h3><p>{{p.food}}</p></div><div><h3>{{icon('shield',18)}} Safety</h3><p>{{p.safety}}</p></div></div>
@@ -77,7 +82,7 @@
         {% for key,n in (p.presentation_parts if p.demo else p.parts).items() %}
           {% if n is not none %}<div class="line"><small>{{key}}</small><b>{{n}} / 100</b></div><progress max="100" value="{{n}}" aria-label="{{key}}"></progress>{% endif %}
         {% endfor %}
-        <p>{{p.feedback|length}} {{'illustrative ratings' if p.demo else 'approved reviews'}} · Latest {{(p.feedback|sort(attribute='created')|last).created}}.</p>
+        <p>{{p.feedback|length}} {{'illustrative ratings' if p.demo else ('approved review' if p.feedback|length==1 else 'approved reviews')}} · Latest {{(p.feedback|sort(attribute='created')|last).created}}.</p>
         {% set latest=(p.sample_photos|map(attribute='created')|list|max if p.sample_photos else none) if p.demo else p.last_photo %}
         <p>{{'Latest stay photo · ' ~ latest if latest else 'No eligible stay photograph.'}} Photos earn recency points for 30 days. A missing update says nothing about room quality.</p>
       {% else %}
@@ -89,7 +94,7 @@
       <h2>Location</h2><p>{{'Illustrative address · ' if p.demo}}{{p.address}}, {{p.locality}}, {{p.city}}</p>
       <a class="outline" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/search?query={{((p.locality ~ ', ' ~ p.city) if p.demo else (p.address ~ ', ' ~ p.locality ~ ', ' ~ p.city))|urlencode}}">View {{'locality' if p.demo else 'address'}} on map ↗</a>
     </section>
-    {% if p.gallery or p.sample_photos %}
+    {% if p.demo or (p.gallery|length + p.sample_photos|length)>2 %}
     <section class="listing-section" id="photos">
       <h2>{{'Catalogue gallery' if p.demo else 'Photo updates'}}</h2>
       <div class="photogrid gallery-records">
@@ -178,14 +183,15 @@
           <label>Residency status<select name="residency_status" required><option value="currently">Currently staying</option><option value="previously" selected>Stayed previously</option></select></label>
           <h3>Deposit report</h3>
           {% if stays %}<label>Checked-in stay<select name="stay" required>
-            {% for stay in stays %}<option value="{{stay.id}}">{{stay.checked_in}} · {{stay.unit}} · Agreed deposit ₹{{stay.deposit}}</option>{% endfor %}
+            {% for stay in stays %}<option value="{{stay.id}}" data-stay="{{'previously' if stay.checked_out else 'currently'}}">{{stay.checked_in}} · {{stay.unit}} · Agreed deposit ₹{{stay.deposit}}</option>{% endfor %}
           </select></label>{% endif %}
           <div class="fields">
             <label>
               Deposit paid (₹)<input type="number" name="amount" required min="0" max="10000000">
             </label>
             <label>
-              Refund status<select name="refund">
+              Refund status<select name="refund" required>
+              <option value="">Choose refund status</option>
               {% for v in ['Still resident','Returned','Delayed','Denied'] %}
                 <option>{{ v }}</option>
               {% endfor %}

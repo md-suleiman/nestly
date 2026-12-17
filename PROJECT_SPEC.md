@@ -4,12 +4,18 @@
 **Release:** Discovery and booking journey<br>
 **Purpose:** Help students compare student accommodation using listing details and moderated, listing-specific resident evidence.
 
+## Production rules
+
+Hosted builds and PostgreSQL disable development accounts, catalogue listings and simulations. Keep existing data intact. Public listings require approval and an active owner. No active listings means an invitation to owners. Booking requires actual bed inventory. Owners provide a private management document. Administrators check ownership and contact before approval and can request changes. Listing profiles and single-use recovery codes are in housing.sql.
+
+Filter rooms before pricing. Lowest initial cost uses rent, deposit and additional charges from the same eligible room. Budget comparison uses this criterion unless the student chooses a room. Recheck the date, price version, hold and permissions on submission.
+
 ## Visitor and selection rules
 
 - Home and Explore share a listing card with a save control, comparison toggle, details and the available booking or enquiry action. Prices are per bed. A date, facilities and sharing must match the same offer. Date-filtered comparisons retain selected homes even when availability changes.
 - The cost review step uses a signed session draft and a one-time selection nonce. The server checks the room version, date, occupancy, student role and consent before taking a hold.
-- Each browser can use the simulated student and owner roles only for its own fictional scenarios. The catalogue has no real beds, owner enquiries or money transfers. A simulated response can advance to arrival for demonstration.
-- Only complete, approved and independently verified reviews enter genuine aggregates. Display rating distributions from the same records. Only link a resident photograph to feedback by the same author at that home. Public illustrations remain separate.
+- In local fixture mode only, each browser can use the simulated student and owner roles only for its own fictional scenarios. The catalogue has no real beds, owner enquiries or money transfers. A simulated response can advance to arrival for demonstration.
+- Only complete, approved and independently verified reviews enter genuine aggregates. Display rating distributions from the same records. Only link a resident photograph to feedback by the same author at that home. Illustrations are confined to local fixture mode.
 
 ## Roles and workflows
 
@@ -19,7 +25,7 @@
 - Use a locality or browser geolocation as a distance origin.
 - View listing details, owner-listed rent/deposit, facilities, food and safety information, Trust Score evidence, approved reviews and published photographs.
 - Save listings and compare up to three homes.
-- Submit residency evidence privately for admin review. Only a genuinely approved resident may submit a genuine review, food/safety ratings, deposit report, or resident photo update. The shared practice student has a separate approved practice stay on a Preview PG and may submit only isolated, visibly labelled Sample feedback and practice photos.
+- Submit residency evidence privately for admin review. Only a genuinely approved resident may submit a genuine review, food/safety ratings, deposit report, or resident photo update. In local development only, the shared practice student has a separate approved practice stay on a Preview PG and may submit only isolated, visibly labelled Sample feedback and practice photos.
 - Report a listing or photograph.
 - Filter by move-in and live bed availability. Ask for a visit, request a bed, confirm an accepted hold, cancel before check-in, track stays, review payment statements and report disputes.
 
@@ -43,7 +49,7 @@
 - A score is withheld until at least two distinct active residents have an approved residency record and a complete approved review for that PG. Moderation or account/listing changes affect the next calculation.
 - Without approved reviews, a home displays “Not rated yet”. When approved evidence exists but has not reached the threshold, it displays “Awaiting verified resident feedback”. Catalogue listings display a separate simulated score from illustrative feedback and cannot accept resident submissions.
 - Comparison displays current rents, deposits, locality, facilities, availability, Trust Scores and approved review counts.
-- The nine built-in Bangalore Preview listings, sample feedback and photographs are fictional catalogue material, not accommodation offers or genuine resident evidence. Real students and owners cannot submit to or manage these public listings. The shared practice student uses a separate practice-only workflow on a Preview listing; sample ratings never enter genuine reviews, resident counts, owner analytics or Trust Scores. No paid promotion enters the score.
+- The nine built-in Bangalore Preview listings, sample feedback and photographs are fictional catalogue material, not accommodation offers or genuine resident evidence. Real students and owners cannot submit to or manage these local fixtures. The shared practice student uses a separate practice-only workflow on a Preview listing; sample ratings never enter genuine reviews, resident counts, owner analytics or Trust Scores. No paid promotion enters the score.
 
 ## Technology and data
 - Python 3.11+, Flask 3, Jinja templates, vanilla JavaScript/CSS, Pillow image processing.
@@ -66,13 +72,13 @@
 | SQLite persistence | Implemented; tests use temporary persistent SQLite files |
 | Housing and reservations | Real and isolated demonstration bookings, visits, owner records, disputes and notification flows tested locally |
 | PostgreSQL | Fresh and upgraded disposable schemas, repeated builds, Chrome and concurrent requests tested locally |
-| Deployment | PR #1 merged into main. Production serves the accommodation upgrade. See DEPLOYMENT.md for migration and rollout steps. |
+| Deployment | Existing Vercel deployment from main. See DEPLOYMENT.md for migration and rollout steps. |
 | AI provider | Optional integration and fallback exist. No live provider test for this branch. |
 
 ## Deliberate limitations and pending work
-- The nine built-in Bangalore Preview listings and their photographs are fictional demonstrations, not real verified homes.
+- The nine fictional Bangalore homes and their photographs remain in local development only.
 - Production uses Neon PostgreSQL. Resident verification requires human review. Email delivery, external geocoding and a live AI provider have not been configured. Owner email requires explicit visibility and a manual check. Internal requests need no email provider.
-- Students and owners can update their display names and change their passwords. Shared practice accounts keep their assigned passwords. Password reset and email verification are not implemented.
+- Students and owners can update their display names and change their passwords. Shared practice accounts keep their assigned passwords. Single-use recovery codes support password reset. Email delivery and automated mailbox verification are unavailable.
 - Budget, locality proximity and verified trust are independent priorities. Equal matches share the recommendation. Version 9 retires independent seeded history. A student’s illustrative history requires a feedback record linked to their own stay at the same PG; Preview sample and shared-account practice feedback is stored in `preview_feedback`, practice stays in `practice_stays`, and practice photos in `practice_photos`. Practice listing analytics use `pg_activity` with `practice=1`.
 - Comparison selections are kept in the browser session. They are recalculated from current listing data when the comparison is rendered or refreshed.
 - GitHub main is connected to automatic deployment by the existing Vercel project. Check each release for a Ready deployment and a healthy production alias.

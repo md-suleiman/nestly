@@ -1,7 +1,7 @@
 {% set trial=p.demo and p.status=='approved' %}
 {% if trial %}<p class="fiction-note">Fictional home · Simulated prices and beds are private to this session.</p>{% endif %}
-<p>Choose a bed and move-in date. Review the costs before sending a request.</p>
-{% if not trial %}
+{% if units|selectattr("open")|list %}<p>Choose a bed and move-in date. Review the costs before sending a request.</p>{% endif %}
+{% if not trial and (not me or me.role=='student') %}
 <div class="actions"><a class="outline" href="{{'#enquiry' if me else '?intent=question#enquiry'}}" data-intent="question">{{icon('mail',17)}} Ask a question</a><a class="outline" href="{{'#enquiry' if me else '?intent=visit#enquiry'}}" data-intent="visit">{{icon('calendar',17)}} Request a visit</a></div>
 {% endif %}
 {% for r in units %}
@@ -39,7 +39,7 @@
         {% if trial %}
           <button>Continue as demo student</button><small class="block">Start a private simulation. No account required.</small>
         {% elif not me or (me.role=='student' and practice_account==p.demo) %}
-          <button>{{'Review booking' if me else 'Sign in to continue'}}</button><small class="block">No charge to request a bed.</small>
+          <input type="hidden" name="review" value="1"><button>Review booking</button><small class="block">No charge to request a bed.</small>
         {% else %}<p>Sign in as a student to request a bed here.</p>{% endif %}
         {% endif %}
       </form>

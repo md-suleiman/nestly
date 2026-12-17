@@ -8,4 +8,8 @@
 {% if password_error %}<p class="auth-error" role="alert">{{password_error}}</p>{% endif %}
 <label>Current password<input type="password" autocomplete="current-password" name="current_password" required maxlength="256"></label>
 <label>New password<input type="password" autocomplete="new-password" name="new_password" required minlength="5" maxlength="256"></label>
-<button>Update password</button></form></details>{% endif %}</div>{% endblock %}
+<button>Update password</button></form></details>{% endif %}{% if not me.demo and me.role in ('student','owner') %}
+<details class="panel" id="recovery"><summary>Account recovery</summary>
+<p>Keep a single-use code somewhere safe so you can reset your password if you forget it. Creating a new code replaces your last one.</p>
+<form method="post" action="/profile/recovery">{{token()}}<label>Current password<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label><button>Create recovery code</button></form>
+</details>{% endif %}</div>{% endblock %}
