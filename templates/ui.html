@@ -35,12 +35,14 @@
   </fieldset>
 {% endmacro %}
 {% macro booking_link(p,compact=false) %}
-{% if p.demo and p.status=='approved' %}
+{% if p.portfolio and p.active_booking %}
+  <a class="button" href="{{p.active_booking.url}}">View booking</a>
+{% elif p.demo and not p.portfolio and p.status=='approved' %}
   {% if p.trial %}<a class="button" href="/simulation/{{p.trial.id}}">Continue simulation</a>
   {% else %}<a class="button" href="{{url_for('stay.rooms',pid=p.id,move_in=move_date or none)}}">{{icon('key',16)}} Simulate booking</a>{% endif %}
 {% elif me and me.role=='owner' and p.owner==me.id %}
   <a class="button" href="/owner/{{p.id}}/rooms">Manage beds</a>
-{% elif me and me.role!='student' %}
+{% elif me and me.role!='student' and not p.portfolio %}
   <a class="button" href="/pg/{{p.id}}/rooms">{{icon('bed',16)}} View rooms</a>
 {% elif p.bookable %}
   <a class="button" href="{{url_for('stay.rooms',pid=p.id,unit=p.offer_id,move_in=move_date or none)}}">{{icon('key',16)}} Request booking</a>
@@ -51,9 +53,9 @@
 
 {% macro save_button(p,full=false) %}
 {% set selected=p.id in saved_ids %}
-{% if not me %}
+{% if not me and not p.portfolio %}
   <a href="/login?resume=save&amp;pg={{p.id}}" class="save-control {{'outline' if full}}" aria-label="Save {{p.name}}">{{icon("heart",20)}}{% if full %} Save home{% endif %}</a>
-{% elif me.role=='student' and (not practice_account or p.demo) %}
+{% elif p.portfolio or me.role=='student' and (not practice_account or p.demo) %}
   <form method="post" action="/pg/{{p.id}}/save" data-action="save" data-id="{{p.id}}" data-title="{{p.name}}">
     {{token()}}<input type="hidden" name="remove" value="{{'1' if selected}}">
     <button class="save-control {{'outline' if full}}" aria-pressed="{{selected|string|lower}}" aria-label="{{'Remove saved home' if selected else 'Save home'}}" title="{{'Remove saved home' if selected else 'Save home'}}">{{icon("heart",20)}}{% if full %}<span>{{'Remove saved home' if selected else 'Save home'}}</span>{% endif %}</button>
@@ -78,7 +80,7 @@
     <div class="photo-wrap">
       <a class="cardphoto" href="{{details}}" aria-label="View {{p.name}}">
         {% if p.cover %}<img loading="{{'eager' if eager else 'lazy'}}" decoding="async" src="{{p.cover}}" alt="Accommodation at {{p.name}}">{% else %}<span>Photo unavailable</span>{% endif %}
-        {% if p.demo %}<b class="fiction">Illustrative</b>{% endif %}
+        {% if p.demo and not p.portfolio %}<b class="fiction">Illustrative</b>{% endif %}
         {% if p.featured %}<b class="feature">{{icon("spark",13)}} Featured</b>{% endif %}
       </a>
       {{save_button(p)}}

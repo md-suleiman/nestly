@@ -7,7 +7,15 @@
     <div class="actions"><a class="outline" href="#review-history">Reviews and residency</a>
       <a class="button" href="/explore">Explore PGs</a><a class="outline" href="/compare">Compare homes</a>
     </div>
-    {% include 'journey.html' %}
+    {% if portfolio %}
+    <div class="task-links">
+      <a href="/my-stays">{{icon('calendar',20)}} <b>{{activity.bookings|length}}</b> My bookings</a>
+      <a href="#saved">{{icon('heart',20)}} <b>{{saved|length}}</b> Saved homes</a>
+      <a href="/my-stays?tab=enquiries">{{icon('mail',20)}} <b>{{activity.enquiries|length}}</b> Enquiries and visits</a>
+      <a href="/my-stays?tab=notifications">{{icon('bell',20)}} <b>{{activity.alerts|rejectattr('read')|list|length}}</b> Unread updates</a>
+    </div>
+    {% endif %}
+    {% if not portfolio or bookings or past %}{% include 'journey.html' %}{% endif %}
     <h2 id="saved">{{icon("home",20)}} Saved homes</h2><div class="grid">{% for p in saved %}{{card(p)}}{% else %}<p>Save a home from its listing to keep it here.</p>{% endfor %}</div>
     <div class="profile-grid">
     <section class="panel"><h2>Previous stays</h2>

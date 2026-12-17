@@ -16,8 +16,8 @@
         <button>{{icon('search',18)}} Search PGs</button>
       </form>
       {% include "places.html" %}<div class="popular">
-        <b>Localities</b>
-        {% for l in ['Koramangala','Whitefield','Peenya'] %}
+        <b>{{'Popular localities' if portfolio else 'Localities'}}</b>
+        {% for l in ['Koramangala','Whitefield','Peenya'] + (['HSR Layout','Indiranagar'] if portfolio else []) %}
           <a href="{{ url_for('explore',q=l) }}">{{ l }}</a>
         {% endfor %}
       </div>
@@ -26,7 +26,18 @@
   </section>
   <div class="wrap discover">
 
-    {% if not items %}{% include "opening.html" %}
+    {% if portfolio %}
+    {% for title,group in sections if group %}
+    <section class="collection">
+      <div class="line sectiontitle">
+        <h2>{{title}}</h2>
+        {% if loop.first %}<a class="outline" href="/explore">Explore all PGs →</a>{% endif %}
+      </div>
+      <div class="grid">{% for p in group %}{{card(p,title=='Recommended PGs')}}{% endfor %}</div>
+    </section>
+    {% endfor %}
+    <div class="center"><a class="outline" href="/explore">View all PGs</a></div>
+    {% elif not items %}{% include "opening.html" %}
     {% else %}<div class="line sectiontitle">
       <div>
         <h2>Explore student homes</h2>

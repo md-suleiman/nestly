@@ -14,13 +14,13 @@
         <div><dt>Move-in</dt><dd>{{draft.move_in}}</dd></div>
       </dl>
       <h3>What happens next?</h3>
-      <p>The owner has 24 hours to respond. Once accepted, confirm within 48 hours to keep the bed. You can cancel before check-in.</p>
+      <p>{% if p.portfolio %}You’ll receive an automatic response here. Confirm by {{deadline}} to keep this bed. Cancel at no cost before move-in.{% else %}The owner has 24 hours to respond. Once accepted, confirm within 48 hours to keep the bed. You can cancel before check-in.{% endif %}</p>
       {% if trial %}<p>You can switch to the simulated owner after submitting. Only this browser session can access this booking.</p>{% endif %}
     </div>
     <div class="panel">
       <h2>Cost per bed</h2>
       {% with cost=r %}{% include 'cost.html' %}{% endwith %}
-      {% if not me and not trial %}<p>Sign in to send your request. We’ll keep this bed and date selected.</p><a class="button" href="/login?resume=booking">Sign in to continue</a>
+      {% if not me and not trial and not p.portfolio %}<p>Sign in to send your request. We’ll keep this bed and date selected.</p><a class="button" href="/login?resume=booking">Sign in to continue</a>
       {% else %}<form method="post">{{token()}}<input type="hidden" name="nonce" value="{{draft.nonce}}">
         <label class="check"><input type="checkbox" name="terms" value="yes" required>I agree to the costs, deposit and cancellation terms.</label>
         <button>{{'Send simulated request' if trial else 'Send booking request'}}</button>

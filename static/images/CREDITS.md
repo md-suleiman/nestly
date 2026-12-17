@@ -1,6 +1,6 @@
-# Illustrative demo photography
+# Nestly photography sources
 
-The accommodation photographs illustrate fictional demo properties. They do not document the named PGs or a resident's stay. The city photograph depicts Bengaluru. All source photographs are available under the [Pexels License](https://www.pexels.com/license/). Images were resized for delivery.
+The accommodation photographs illustrate fictional portfolio and development properties. They do not document the named PGs or a resident's stay. The city photograph depicts Bengaluru. All source photographs are available under the [Pexels License](https://www.pexels.com/license/). Images were resized for delivery.
 
 - `hero.jpg` — Vivek Chugh, [Palace With Sun Rays](https://www.pexels.com/photo/palace-with-sun-rays-739987/).
 - `room1.jpg` — Quang Nguyen Vinh, [Interior Design of Hotel Room](https://www.pexels.com/photo/interior-design-of-hotel-room-14025022/).
@@ -41,3 +41,32 @@ Selected from the existing downloaded Pexels collection. Photographs illustrate 
 - [5147366.jpg](https://www.pexels.com/photo/5147366/)
 - [34968154.jpg](https://www.pexels.com/photo/34968154/)
 - [13120918.jpg](https://www.pexels.com/photo/13120918/)
+
+
+## Additional portfolio interiors · Pexels License
+
+- `7587744.jpg` — [Open Plan White Kitchen and Dining](https://www.pexels.com/photo/open-plan-white-kitchen-and-dining-7587744/).
+- `4682137.jpg` — [Bed next to Window](https://www.pexels.com/photo/bed-next-to-window-4682137/).
+- `30871307.jpg` — [Modern Minimalist Kitchen Dining Interior](https://www.pexels.com/photo/modern-minimalist-kitchen-dining-interior-30871307/).
+- `35419458.jpg` — [Cozy Minimalist Bedroom with Natural Light](https://www.pexels.com/photo/cozy-minimalist-bedroom-with-natural-light-35419458/).
+- `6980997.jpg` — [Tables and Chairs Inside a Room](https://www.pexels.com/photo/tables-and-chairs-inside-a-room-6980997/).
+- `11213210.jpg` — [Industrial Washing Machines Lined up Under Wall](https://www.pexels.com/photo/industrial-washing-machines-lined-up-under-wall-11213210/).
+- `17154532.jpg` — [Tables and Chairs in Empty Hall](https://www.pexels.com/photo/tables-and-chairs-in-empty-hall-17154532/).
+- `20200292.jpg` — [Lamp over Beds in Hotel Room](https://www.pexels.com/photo/lamp-over-beds-in-hotel-room-20200292/).
+- `6758351.jpg` — [Interior of kitchen with table](https://www.pexels.com/photo/interior-of-kitchen-with-table-6758351/).
+- `7533929.jpg` — [Interior of bathroom with washbasin and mirror](https://www.pexels.com/photo/interior-of-bathroom-with-washbasin-and-mirror-7533929/).
+- `20725943.jpg` — [Room with a Bed and a Desk in an Apartment](https://www.pexels.com/photo/20725943/).
+- `11076074.jpg` — [Brown Wooden Table with Chairs in the Kitchen](https://www.pexels.com/photo/brown-wooden-table-with-chairs-in-the-kitchen-11076074/).
+- `19916725.jpg` — [Shower in a Bathroom](https://www.pexels.com/photo/shower-in-a-bathroom-19916725/).
+- `11671086.jpg` — [Two Beds in a Bedroom](https://www.pexels.com/photo/two-beds-in-a-bedroom-11671086/).
+- `6758773.jpg` — [Flat with table and chairs near open kitchen](https://www.pexels.com/photo/flat-with-table-and-chairs-near-open-kitchen-6758773/).
+- `12870169.jpg` — [Bathroom with Minimal Design](https://www.pexels.com/photo/bathroom-with-minimal-design-12870169/).
+- `29000012.jpg` — [Modern Hotel Room with Twin Beds and Elegant Decor](https://www.pexels.com/photo/modern-hotel-room-with-twin-beds-and-elegant-decor-29000012/).
+- `6934240.jpg` — [Wooden table with chair near cupboard in study room](https://www.pexels.com/photo/wooden-table-with-chair-near-cupboard-in-study-room-6934240/).
+- `6436774.jpg` — [Washstand under mirror in contemporary bathroom at home](https://www.pexels.com/photo/washstand-under-mirror-in-contemporary-bathroom-at-home-6436774/).
+- `5137981.jpg` — [Close up of Bunk Bed](https://www.pexels.com/photo/close-up-of-bunk-bed-5137981/).
+- `36894979.jpg` — [Cozy Minimalist Kitchen with Natural Lighting](https://www.pexels.com/photo/cozy-minimalist-kitchen-with-natural-lighting-36894979/).
+- `4700415.jpg` — [White Front Load Washing Machines](https://www.pexels.com/photo/white-front-load-washing-machines-4700415/).
+- `13871332.jpg` — [A Bed Near the Window](https://www.pexels.com/photo/a-bed-near-the-window-13871332/).
+- `16889725.jpg` — [Chairs and Table near Window in Room](https://www.pexels.com/photo/chairs-and-table-near-window-in-room-16889725/).
+- `15591111.jpg` — [Clean White Bathroom Sinks](https://www.pexels.com/photo/clean-white-bathroom-sinks-15591111/).

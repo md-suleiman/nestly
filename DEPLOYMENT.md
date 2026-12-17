@@ -2,13 +2,19 @@
 
 This branch targets the existing Flask project `nestlypg` and the repository root. The production alias is [nestlypg.vercel.app](https://nestlypg.vercel.app). A feature branch is for review. Merging to `main` can start a production build and write to the configured database.
 
+## Portfolio fallback
+
+The only schema addition for this release is portfolio_spaces plus an updated-time index in housing.sql. All DDL is additive and repeatable on SQLite and PostgreSQL. No fixtures enter marketplace tables. Keep the database backup and restore rehearsal below as release gates. For a fresh build use the complete current schema. Never restore local QA data to production.
+
+The existing Vercel project defaults to NESTLY_PORTFOLIO=1 when unset. Set it to 0 and redeploy for permanent marketplace-only operation. Portfolio routes stop automatically as soon as an approved home has an active owner. Do not enable NESTLY_DEMO on the host. Only curated licensed static images and the city hero go to the CDN. Check the public alias and commit metadata after rollout. With zero approved inventory, use python browser_portfolio.py ../Nestly-Portfolio/Live 1440 --live for an isolated guest check.
+
 ## Genuine marketplace migration
 
 Take a consistent encrypted snapshot of all application tables including uploads, plus schema and sequence values. Restore into an isolated empty PostgreSQL instance. Compare row digests, column types, keys and sequences. Run two production builds against that copy and check original digests again. Use a different fresh database for browser workflows. Never send a developer database to production.
 
 Two tables use CREATE TABLE IF NOT EXISTS. The listing_profiles table links one property to a management role, private evidence, house rules and reviewer feedback. The recovery_codes table stores a keyed digest and issue time per account. Production migration never seeds, deletes or reassigns existing accounts, PGs, reservations or evidence. Legacy approvals are retained. Subsequent submissions require proof and a manual contact check.
 
-Production no longer registers simulation endpoints or signs in fixture accounts. Historical fixture data stays in place. Protect the signing key separately. No new credentials or paid services are required.
+Production never registers the legacy role-switching endpoints or signs in fixture accounts. Historical fixture data stays in place. Protect the signing key separately. No new credentials or paid services are required.
 
 ## Storage and migrations
 

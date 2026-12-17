@@ -78,7 +78,7 @@ document.addEventListener('submit',event=>{
       announce(result.ids.includes(+form.dataset.id)?'Added to comparison.':'Removed from comparison.',true);
     } else {
       drawSave(form.dataset.id,result.saved);
-      announce(result.saved?'Saved to your dashboard.':'Removed from saved homes.');
+      announce(result.saved?'Saved to your PGs.':'Removed from saved homes.');
     }
   }).catch(()=>announce('Could not save your changes. Check your connection and try again.'))
     .finally(()=>{button.disabled=false;form.removeAttribute('aria-busy');});

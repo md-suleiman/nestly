@@ -1,6 +1,7 @@
 import io
 import housing
 import catalogue
+import portfolio
 from inventory import listing_offers, offer, room_data, today
 from preview_data import ALIASES, DOMAIN, shared_account
 import hmac
@@ -44,6 +45,7 @@ DATA = Path(os.getenv("NESTLY_DATA_DIR") or ROOT / "instance").resolve()
 HOSTED = bool(os.getenv("VERCEL"))
 REMOTE = bool(os.getenv("DATABASE_URL"))
 DEMO = not HOSTED and not REMOTE and os.getenv("NESTLY_DEMO", "1") == "1"
+PORTFOLIO = not DEMO and os.getenv("NESTLY_PORTFOLIO", "1" if HOSTED else "0")=="1"
 if HOSTED and not REMOTE:
     raise RuntimeError("Set DATABASE_URL to a persistent PostgreSQL database before deployment.")
 
@@ -63,6 +65,8 @@ if (REMOTE or HOSTED) and not secret:
     raise RuntimeError("Set NESTLY_SECRET_KEY before deployment.")
 app = Flask(__name__)
 app.register_blueprint(housing.bp)
+if PORTFOLIO:
+    app.register_blueprint(portfolio.bp)
 if DEMO:
     app.register_blueprint(catalogue.bp)
 app.config.update(SECRET_KEY=secret or private_key("session.key"),
@@ -85,6 +89,8 @@ def prepare():
     g.fixtures = DEMO
     if request.endpoint == "static":
         if not DEMO and request.path.startswith("/static/images/") and request.path != "/static/images/hero.jpg":
+            if PORTFOLIO and request.view_args.get("filename","").removeprefix("images/") in portfolio.PHOTOS:
+                return
             abort(404)
         return
     if not DEMO:
@@ -103,21 +109,29 @@ def prepare():
         abort(400,"Remove invalid characters and try again.")
     g.db = database()
     write = request.method == "POST"
-    sweep = not write and (request.endpoint == "dashboard" or request.blueprint=="stay") and one(
+    if write:
+        g.db.execute("select pg_advisory_xact_lock(615272)" if REMOTE else "BEGIN IMMEDIATE")
+    g.portfolio = PORTFOLIO and not one(
+        "select 1 from pgs p join users u on u.id=p.owner where "+PUBLIC+" limit 1")
+    isolated = request.blueprint=="portfolio" or (g.portfolio and (
+        (request.view_args or {}).get("pid") in portfolio.catalogue()
+        or request.endpoint=="compare"))
+    sweep = not isolated and not write and (request.endpoint == "dashboard" or request.blueprint=="stay") and one(
         """select k.id from bookings k join beds b on b.id=k.bed join rooms r on r.id=b.room
            join pgs p on p.id=r.pg where k.expires<=? and (p.demo=0 or ?=1) limit 1""",housing.now(),int(DEMO))
-    if write or sweep:
+    if sweep:
         g.db.execute("select pg_advisory_xact_lock(615272)" if REMOTE else "BEGIN IMMEDIATE")
+    if (write and not isolated) or sweep:
         housing.expire()
         if sweep:
             g.db.commit()
     g.user = one("""select u.id,u.role,u.name,u.email,u.demo from users u
         left join session_epochs e on e.account=u.id
         where u.id=? and u.active=1 and coalesce(e.epoch,0)=? and (u.demo=0 or ?=1)""",
-        session.get("uid"),session.get("epoch",0),int(DEMO))
+        session.get("uid"),session.get("epoch",0),int(DEMO)) if session.get("uid") else None
     if not DEMO and session.get("compare"):
         ids=session["compare"]
-        visible_ids={r["id"] for r in rows("select id from pgs where demo=0 and id in ("+
+        visible_ids=set(ids).intersection(portfolio.catalogue()) if g.portfolio else {r["id"] for r in rows("select id from pgs where demo=0 and id in ("+
                      ",".join("?" for _ in ids)+")",*ids)}
         if len(visible_ids)!=len(ids):
             session["compare"]=[x for x in ids if x in visible_ids]
@@ -184,13 +198,16 @@ def shared():
         me=g.get("user"),
         practice_account=shared_account(g.get("user")),
         demo=DEMO,
-        localities=LOCALITIES,
+        portfolio=g.get("portfolio"),
+        activity=portfolio.state() if g.get("portfolio") else None,
+        first_visit=portfolio.first_visit() if g.get("portfolio") else None,
+        localities=tuple(portfolio.AREAS) if g.get("portfolio") else LOCALITIES,
         facilities=FACILITIES,
         preferences={"sharing":("Single","Double","Triple","Four or more"),"gender":("Women","Men","All genders")},
         food_keys=FOOD,
         safety_keys=SAFETY,
         comparison=session.get("compare", []),
-        saved_ids={r["pg"] for r in rows("select f.pg from favourites f join pgs p on p.id=f.pg where f.student=? and (p.demo=0 or ?=1)",g.user["id"],int(DEMO))} if g.get("user") and g.user["role"]=="student" else set(),
+        saved_ids=portfolio.state()["saved"] if g.get("portfolio") else {r["pg"] for r in rows("select f.pg from favourites f join pgs p on p.id=f.pg where f.student=? and (p.demo=0 or ?=1)",g.user["id"],int(DEMO))} if g.get("user") and g.user["role"]=="student" else set(),
         move_date=move_date(),
         trial_active=DEMO and bool(session.get("trial_key")),
     )
@@ -202,6 +219,8 @@ PUBLIC = ("p.status='approved' and (u.active=1 or (p.demo=1 and u.demo=1 and u.r
 
 
 def public_pg(pid):
+    if g.portfolio:
+        return portfolio.home(pid)
     p = one("select p.* from pgs p join users u on u.id=p.owner where p.id=? and "+PUBLIC,pid)
     if not p:
         abort(404)
@@ -209,6 +228,8 @@ def public_pg(pid):
 
 
 def visible(**filters):
+    if g.portfolio:
+        return listing_offers([dict(p) for p in portfolio.catalogue().values()], **filters)
     listings=rows("select p.* from pgs p join users u on u.id=p.owner where "+PUBLIC)
     return listing_offers(details_for(g.db,listings),**filters)
 
@@ -239,6 +260,7 @@ def home():
     return view(
         "home",
         items=rec,
+        sections=portfolio.sections(rec) if g.portfolio else [],
         suggestions=suggestions(),
         featured=[p for p in rec if p["featured"]],
         available_count=len(rec),
@@ -246,19 +268,29 @@ def home():
 
 
 def suggestions():
-    places={*LOCALITIES, "Bangalore"}
+    places={*LOCALITIES, "Bangalore", "Bengaluru"}
+    if g.portfolio:
+        return sorted(places | set(portfolio.AREAS) | {p["name"] for p in portfolio.catalogue().values()})
     for p in rows("select p.name,p.city,p.locality from pgs p join users u on u.id=p.owner where "+PUBLIC):
         places.update((p["city"],p["locality"],p["name"]))
     return sorted(places)
 
+def locations():
+    return {**COORDS, **portfolio.AREAS} if g.get("portfolio") else COORDS
+
+
+def search_text(text):
+    return re.sub(r"[^\w]+", " ", text.casefold().replace("bengaluru", "bangalore"))
+
+
 @app.route("/explore")
 def explore():
     a = request.args
-    q = a.get("q", "").strip().casefold().replace("bengaluru", "bangalore")
+    q = search_text(a.get("q", ""))
     area = a.get("area", "")
     origin = (coordinate(a.get("lat"), 90), coordinate(a.get("lon"), 180))
     if None in origin:
-        origin = COORDS.get(a.get("origin"))
+        origin = locations().get(a.get("origin"))
 
     def threshold(k):
         if not a.get(k):
@@ -287,7 +319,7 @@ def explore():
             continue
         p["distance"] = km(*origin, p) if origin else None
         if not all(
-            t in (" ".join(p[k] for k in ("name", "city", "locality"))).casefold()
+            t in search_text(" ".join(p[k] for k in ("name", "city", "locality"))).replace("bangalore", "bangalore bengaluru")
             for t in q.split()
         ):
             continue
@@ -339,7 +371,7 @@ def explore():
     return view(
         "explore",
         items=result,
-        has_listings=bool(result) or bool(one("select 1 from pgs p join users u on u.id=p.owner where "+PUBLIC+" limit 1")),
+        has_listings=g.portfolio or bool(result) or bool(one("select 1 from pgs p join users u on u.id=p.owner where "+PUBLIC+" limit 1")),
         suggestions=suggestions(),
         active=active,
     )
@@ -348,6 +380,13 @@ def explore():
 
 @app.route("/pg/<int:pid>")
 def detail(pid):
+    if g.portfolio:
+        p = portfolio.home(pid)
+        p["preferred_room"] = request.args.get("unit",type=int) or session.get("compare_rooms",{}).get(str(pid))
+        units = portfolio.units(p)
+        offer(p, units, move_in=move_date())
+        session["recent"] = [pid] + [i for i in session.get("recent",[]) if pid != i][:2]
+        return view("detail", p=p, units=units, stays=[], verification=None, mine=None, ai_summary=None)
     owned = one("select * from pgs where id=? and owner=? and status='workspace' and demo=1",pid,g.user["id"]) if shared_account(g.user) and g.user["role"]=="owner" else None
     p = details(g.db, owned or public_pg(pid))
     p["preferred_room"]=request.args.get("unit",type=int) or session.get("compare_rooms",{}).get(str(pid))
@@ -403,12 +442,18 @@ def contact_event(pid):
 @app.get("/selections")
 def selections():
     return dict(compare=session.get("compare",[]),user=str(g.user["id"]) if g.user else "",
-                saved=[row["pg"] for row in rows("select f.pg from favourites f join pgs p on p.id=f.pg where f.student=? and (p.demo=0 or ?=1)",g.user["id"],int(DEMO))] if g.user else [])
+                saved=portfolio.state()["saved"] if g.portfolio else [row["pg"] for row in rows("select f.pg from favourites f join pgs p on p.id=f.pg where f.student=? and (p.demo=0 or ?=1)",g.user["id"],int(DEMO))] if g.user else [])
 
 
 @app.post("/pg/<int:pid>/save")
-@role("student")
 def favourite(pid):
+    if g.portfolio:
+        return portfolio.favourite(pid)
+    return student_favourite(pid)
+
+
+@role("student")
+def student_favourite(pid):
     home=public_pg(pid)
     if shared_account(g.user) and not home["demo"]: abort(403)
     uid=g.user["id"]
@@ -448,7 +493,7 @@ def recommendation(items, priority, preferred):
             return [], "No selected home has an open bed."
         ranked = [(p["rent"] + p["deposit"] + p.get("fees",0), p["rent"], p) for p in items]
         reason = "Lowest upfront cost including the first month’s rent, deposit and disclosed charges. Lower monthly rent breaks an upfront-cost tie."
-        reason += (" Based on simulated prices." if only_examples else " Only homes with open beds are included." if open_homes
+        reason += (" Based on simulated prices." if only_examples and not items[0].get("portfolio") else " Only homes with open beds are included." if open_homes
                    else " These are estimates before any unlisted charges.")
     elif priority == "trust":
         presentation = all(p["demo"] for p in items)
@@ -464,7 +509,7 @@ def recommendation(items, priority, preferred):
         ranked = [(0, 0, p) for p in items if p["locality"].casefold() == preferred.casefold()]
         reason = f"Located in your preferred locality, {preferred}."
         if not ranked:
-            origin = COORDS.get(preferred)
+            origin = locations().get(preferred)
             ranked = [(1, round(km(*origin, p), 1), p) for p in items if origin and p["lat"] is not None and p["lon"] is not None]
             if not ranked:
                 return [], "No selected home matches this locality and distance information is unavailable."
@@ -496,7 +541,7 @@ def compare():
             selections=session.get("room_filters",{})
             details_pg=dict(public_pg(pid))
             details_pg["amenities"]=details_pg["facilities"].split(",")
-            offer(details_pg,room_data(pid).get(pid,[]),move_in=move_date(),**selections.get(str(pid),{}))
+            offer(details_pg,portfolio.units(details_pg) if g.portfolio else room_data(pid).get(pid,[]),move_in=move_date(),**selections.get(str(pid),{}))
             if not any(u["id"]==unit and u.get("matching_beds") for u in details_pg["units"]):
                 abort(409,"Choose a room within your search preferences.")
             session["compare_rooms"]={**session.get("compare_rooms",{}),str(pid):unit}
@@ -538,7 +583,7 @@ def compare():
     priority = session.get("priority", "budget")
     winners, reason = recommendation(items, priority, preferred)
     for p in items:
-        p["distance"]=km(*COORDS[preferred],p) if preferred in COORDS else None
+        p["distance"]=km(*locations()[preferred],p) if preferred in locations() else None
     leaders={key:[p["id"] for p in recommendation(items,key,preferred)[0]]
              for key in ("budget","location","trust")}
     return view("compare", items=items, unavailable=[pid for pid in ids if pid not in homes],
@@ -584,6 +629,8 @@ def resume_student(uid,account):
         return done("stay.checkout","Review your selected bed and move-in date.")
     pid=request.args.get("pg",type=int)
     if pid and target in ("detail","save","visit","question","review"):
+        if g.portfolio and target=="save":
+            return portfolio.favourite(pid)
         if target=="save" and not (shared_account(one("select * from users where id=?",uid)) and not public_pg(pid)["demo"]):
             public_pg(pid)
             run("insert into favourites(student,pg) values(?,?) on conflict(student,pg) do nothing",uid,pid)
@@ -597,7 +644,7 @@ def resume_student(uid,account):
 def start_session(uid):
     if session.get("uid") not in (None, uid):
         session.clear()
-    comparison={key:session[key] for key in ("compare","preferred","priority","compare_rooms","room_filters","search_limits","move_date","draft","trial_key","trial_role") if key in session}
+    comparison={key:session[key] for key in ("compare","preferred","priority","compare_rooms","room_filters","search_limits","move_date","draft","trial_key","trial_role","space","recent","portfolio_draft","openings") if key in session}
     session.clear()
     session.update(comparison)
     session["uid"]=uid
@@ -750,7 +797,7 @@ def dashboard():
             p["saves"]=counts.get("save",0) if practice else one("select count(*) as n from favourites f join users u on u.id=f.student where f.pg=? and u.demo=0",p["id"])["n"]
         return view("owner",items=items,**journey)
     available=visible(move_in=move_date(),keep_unavailable=True)
-    saved={row["pg"] for row in rows("select f.pg from favourites f join pgs p on p.id=f.pg where f.student=? and (p.demo=0 or ?=1)",uid,int(DEMO))}
+    saved=portfolio.state()["saved"] if g.portfolio else {row["pg"] for row in rows("select f.pg from favourites f join pgs p on p.id=f.pg where f.student=? and (p.demo=0 or ?=1)",uid,int(DEMO))}
     return view(
         "student",**journey,
         items=sorted(

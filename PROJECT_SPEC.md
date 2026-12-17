@@ -6,7 +6,9 @@
 
 ## Production rules
 
-Hosted builds and PostgreSQL disable development accounts, catalogue listings and simulations. Keep existing data intact. Public listings require approval and an active owner. No active listings means an invitation to owners. Booking requires actual bed inventory. Owners provide a private management document. Administrators check ownership and contact before approval and can request changes. Listing profiles and single-use recovery codes are in housing.sql.
+Vercel serves a separate 15-home portfolio while there are no approved active homes and NESTLY_PORTFOLIO is enabled. Keep the portfolio disclosure visible and repeat the no-reservation clarification at confirmation. Never enable local account aliases, seeding or role switching on hosted databases. Portfolio guest saves, requests, visits and notifications belong only to the browser session. Review coverage uses 155 fictional records across these homes. Search recognizes both Bangalore and Bengaluru on both sides of a query.
+
+The first public listing turns off portfolio routes automatically. Genuine public listings require approval and an active owner. Genuine booking requires actual bed inventory. Owners provide a private management document. Administrators check ownership and contact before approval and can request changes. Listing profiles and single-use recovery codes are in housing.sql.
 
 Filter rooms before pricing. Lowest initial cost uses rent, deposit and additional charges from the same eligible room. Budget comparison uses this criterion unless the student chooses a room. Recheck the date, price version, hold and permissions on submission.
 

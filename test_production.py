@@ -17,7 +17,7 @@ class ProductionBoundary(TestCase):
     def setUp(self):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        env=patch.dict(os.environ,NESTLY_DATA_DIR=tmp.name,NESTLY_DEMO="0",VERCEL="",
+        env=patch.dict(os.environ,NESTLY_DATA_DIR=tmp.name,NESTLY_DEMO="0",NESTLY_PORTFOLIO="0",VERCEL="",
                        DATABASE_URL="",NESTLY_COOKIE_SECURE="0",OPENAI_API_KEY="")
         env.start()
         self.addCleanup(env.stop)

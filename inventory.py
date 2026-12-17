@@ -103,7 +103,7 @@ def room_data(pid=None, photos=False):
 def offer(p, rooms, sharing="", facilities=(), move_in="", budget=None, order="price"):
     """Choose one matching unit. Never combine one room's price with another's amenities."""
     p['units']=rooms
-    if example(p):
+    if example(p) and not p.get('portfolio'):
         unit=simulated_room(p)
         p.update(simulated=True, managed=False, fees=0, bookable=False, sharing=unit["sharing"],
                  initial=unit["total"], rooms=int(bool(unit["open"])), free_beds=unit["open"],
@@ -171,7 +171,11 @@ def offer(p, rooms, sharing="", facilities=(), move_in="", budget=None, order="p
 
 
 def listing_offers(properties, preferred=None, keep_unavailable=False, constraints=None, **filters):
-    grouped = room_data()
+    if g.get("portfolio") and all(p.get("portfolio") for p in properties):
+        from portfolio import units
+        grouped = {p["id"]: units(p) for p in properties}
+    else:
+        grouped = room_data()
     if preferred:
         for p in properties:
             p["preferred_room"]=preferred.get(str(p["id"]))
