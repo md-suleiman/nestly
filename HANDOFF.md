@@ -1,5 +1,13 @@
 # Nestly handoff
 
+## Portfolio catalogue · December 17
+
+- [x] Recovered the nine original homes and feedback, added six distinct homes, updated image credits and kept genuine data separate. The public fallback uses inventory.offer and model.aggregate. Search matches both city spellings.
+- [x] Added guest room selection, private bookings and auto-acceptance, confirmation, history, cancellation, visit replies, saves and notifications. The only migration adds portfolio_spaces and an index. Restored the encrypted pre-release database and rehearsed two builds without changing previous records.
+- [x] Tested all 45 previous cases, new portfolio regressions, seven layouts and mobile onboarding through the automatic switch to a genuine catalogue. Fixed missing reserved-bed labels, past visit times, receipt deadlines and a browser test that targeted a hidden dropdown option.
+- [ ] At commercial launch set NESTLY_PORTFOLIO=0 and redeploy. Until then use the README switch test before any inventory change. Preserve the separation of real accounts and guest state, the score evidence boundary and private proof uploads. Do not activate the old shared development accounts on Vercel. No real payments or external delivery.
+- For subsequent work inspect Git status, the merged PR, deployment metadata and the public alias first. Re-run the README tests after changes. Do not replace the production database.
+
 ## Genuine marketplace · December 17
 
 - [x] Production excludes fixture accounts, properties, routes and uploads without removing records. Simulations remain local only.

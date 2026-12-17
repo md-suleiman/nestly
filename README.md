@@ -17,7 +17,13 @@ Open http://127.0.0.1:5128. On Linux/macOS use `.venv/bin/python` in place of th
 
 SQLite defaults to local fixture mode. Use only disposable records. First startup creates a signing key and nine fictional Bangalore properties. For production policy locally, use a fresh directory in NESTLY_DATA_DIR, set NESTLY_DEMO to 0 and supply the admin bootstrap variables privately before startup. Existing directories keep their database and signing key.
 
-Vercel and PostgreSQL serve genuine accounts and approved listings only. They never enable fixture logins, images, switching, simulations or seeding. Historical fixture rows remain inaccessible. With no approved homes, visitors see search and owner registration.
+## Public portfolio and marketplace launch
+
+Vercel defaults to a read-only portfolio while no genuine home is approved and visible. The first public home switches discovery and booking to the genuine marketplace automatically. Set `NESTLY_PORTFOLIO=0` and redeploy before opening permanently to customers, so a pause in approved supply cannot bring back the portfolio. Shared local logins and role switching stay disabled in hosted environments.
+
+To reproduce this locally, set `NESTLY_DEMO=0`, `NESTLY_PORTFOLIO=1` and the private admin bootstrap variables with a fresh data directory, then run `python app.py`. Explore lists 15 fictional homes. Select **Request booking**, pick a bed and date, review the breakdown and accept the terms. Send the request for an automatic response and confirm from the receipt. **My bookings** shows references, history and cancellation. Save, compare, ask about meals or schedule a visit without creating an account.
+
+The portfolio uses its own feedback and stock photographs. See [photography sources](static/images/CREDITS.md). Visitor requests never contact people, reserve real beds or transfer money. A signed session holds a random key. Anonymous activity is stored separately in `portfolio_spaces`, with access limited to that browser session. Signing out or losing the cookie ends access. Inactive data expires after 30 days with cleanup on subsequent portfolio writes. Do not send sensitive information in enquiries.
 
 ## Local development only
 
@@ -46,7 +52,7 @@ A generated password for these local addresses is kept in the private preview.ke
 From Settings, open **Account recovery** and store a single-use code offline. **Forgot password?** requires this code and your email address. Issuing a replacement invalidates the prior code. Changing or resetting a password invalidates the code and other sessions. No email reset service is configured.
 
 ## Trust and verification
-The five categories each contribute 20% of the final score. Food and safety average their four numeric subratings. Deposit transparency measures the percentage of verified deposit reports matching the checked-in booking deposit, or the listed amount for unlinked reviews, without a dispute, delay or denial. Two distinct approved resident reviews earn full review-coverage points. A verified resident photo uploaded in the last 30 days earns full recency points. The score appears only after two distinct active, approved residents have complete published reviews. Homes without published scores are labelled “Not rated yet” or “Awaiting verified resident feedback”; only local fixtures have a separate simulated score.
+The five categories each contribute 20% of the final score. Food and safety average their four numeric subratings. Deposit transparency measures the percentage of verified deposit reports matching the checked-in booking deposit, or the listed amount for unlinked reviews, without a dispute, delay or denial. Two distinct approved resident reviews earn full review-coverage points. A verified resident photo uploaded in the last 30 days earns full recency points. The score appears only after two distinct active, approved residents have complete published reviews. Homes without published scores are labelled “Not rated yet” or “Awaiting verified resident feedback”. The portfolio computes its own five-part score from fictional feedback and dated gallery updates. No portfolio score certifies a stay.
 
 Visit /trust for the calculation. Revoking residency, moderating a review, hiding a photo or disabling the author affects the next calculation. The server assigns photo provenance. The displayed date records upload time.
 
@@ -70,6 +76,7 @@ Contact clicks count use of the approved email link. These clicks cannot establi
 | --- | --- |
 | NESTLY_DATA_DIR | Persistent private data directory. Defaults to instance/ under the project. |
 | NESTLY_SECRET_KEY | Required stable signing secret for hosted or PostgreSQL deployments. SQLite can generate a private key file. |
+| NESTLY_PORTFOLIO | Vercel defaults to 1. Local and standalone PostgreSQL default to 0. Only active without visible approved inventory or local fixtures. |
 | NESTLY_DEMO | Local SQLite fixtures default to 1. Set 0 for an empty local catalogue. Ignored on Vercel and PostgreSQL. |
 | NESTLY_PREVIEW_STUDENT_PASSWORD / NESTLY_PREVIEW_OWNER_PASSWORD | Legacy local fixture settings only. Production ignores these names. |
 | NESTLY_ADMIN_EMAIL | Initial administrator address for a fresh non-demo database. |
@@ -88,19 +95,22 @@ The existing Vercel project builds from the repository root. Configure DATABASE_
 
 ## Tests
 ```powershell
-python -m unittest -v test_nestly test_housing test_customer test_market test_production
+python -m unittest -v test_nestly test_housing test_customer test_market test_production test_portfolio
 python browser_check.py
 python browser_workflow.py
 python browser_housing.py
 python browser_customer.py ../Nestly-QA/After 1440
 python browser_customer.py ../Nestly-QA/Phone 390
 python browser_market.py ../Nestly-Launch/After 1440
+python browser_portfolio.py ../Nestly-Portfolio/After 1440
+python browser_portfolio.py ../Nestly-Portfolio/Mobile 390
+python browser_market.py ../Nestly-Portfolio/Switch 390 --switch
 python build.py
 ```
 
 Install Playwright with python -m pip install playwright and have Chrome available. browser_check.py checks responsive interactions at 320, 360, 390, 768, 1024, 1440 and 1920 pixels. browser_market.py starts with an empty catalogue under production policy and exercises ownership checks, room sorting, account recovery, booking and review moderation.
 
-The test scripts remove the database connection from their own process and run local servers. They never need customer credentials.
+By default the browser scripts run local servers using disposable data. Only pass --live to browser_portfolio.py to exercise the public portfolio on the existing alias. It creates a private guest booking and cancels it. No customer credentials are needed.
 
 See [the handoff](HANDOFF.md) for remaining operational work.
 

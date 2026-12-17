@@ -28,14 +28,21 @@ class Marketplace(Journey):
     def launch(self,admin,password):
         assert self.origin.startswith('http://127.0.0.1:')
         o=self.start()
-        assert o.locator('.opening').is_visible() and not o.locator('.pgcard').count()
-        self.capture(o,'01-home',mobile=True)
-        self.link(o,"Explore PGs")
-        self.capture(o,'02-search',mobile=True)
-        assert o.locator('.opening').is_visible()
-        self.link(o,'Compare')
-        self.capture(o,'03-compare-empty')
-        self.link(o,'Home')
+        switching = "--switch" in sys.argv
+        if switching:
+            assert o.locator(".portfolio-strip").is_visible()
+            self.link(o,"Explore PGs")
+            assert o.locator(".pgcard").count()==15
+            self.link(o,"Home")
+        else:
+            assert o.locator('.opening').is_visible() and not o.locator('.pgcard').count()
+            self.capture(o,'01-home',mobile=True)
+            self.link(o,"Explore PGs")
+            self.capture(o,'02-search',mobile=True)
+            assert o.locator('.opening').is_visible()
+            self.link(o,'Compare')
+            self.capture(o,'03-compare-empty')
+            self.link(o,'Home')
         self.link(o,"List your PG")
         old=secrets.token_urlsafe(24)
         self.fill(o,name="Anu",email="owner-two@qa.invalid",password=old)
@@ -76,6 +83,8 @@ class Marketplace(Journey):
         self.button(a,"Verify & activate")
         self.logout(a)
         self.link(a,"Explore PGs")
+        assert not a.locator(".portfolio-strip").count()
+        assert a.locator(".pgcard").count()==1
         def price(order,total):
             with a.expect_navigation():
                 a.locator('[name=sort]').select_option(order)
@@ -88,7 +97,7 @@ class Marketplace(Journey):
         o.close()
         a.close()
         self.genuine(admin,password,"Olive Place")
-        print("PASS production mode, empty launch, code recovery, two verified homes, ordered room offers, all seven widths")
+        print("PASS", "portfolio switch" if switching else "empty launch", "code recovery, two verified homes, ordered room offers, all seven widths")
 
 
 if __name__=="__main__":
@@ -97,7 +106,7 @@ if __name__=="__main__":
             os.environ.pop(key,None)
         admin='admin@qa.invalid'
         password=secrets.token_urlsafe(24)
-        os.environ.update(NESTLY_DATA_DIR=tmp,NESTLY_DEMO="0",OPENAI_API_KEY="",
+        os.environ.update(NESTLY_DATA_DIR=tmp,NESTLY_DEMO="0",NESTLY_PORTFOLIO="1" if "--switch" in sys.argv else "0",OPENAI_API_KEY="",
                           NESTLY_ADMIN_EMAIL=admin,NESTLY_ADMIN_PASSWORD=password)
         from app import app, DEMO
         assert not DEMO
