@@ -8,7 +8,8 @@
 - [x] Support multi-topic, room-specific replies, visit times, changes and cancellation. No new schema, real transactions or external messages.
 - [x] Restore the encrypted pre-release archive in an isolated PostgreSQL cluster. Check every original table and sequence and rehearse two production builds. Do not commit the private archive or restore into a running installation.
 - [x] All 61 unit tests passed. Disposable browser checks covered all three roles, switching to genuine inventory, the 15 homes and 45 images in Chrome, booking, cancellation, bed release, visits and a selected single room through sign-in. A first visual pass found an uneven visitor grid and clipped date on narrow screens. Both were corrected and rechecked. The initial PostgreSQL harness reused a database with different disposable admin credentials. Sharing one temporary bootstrap credential across those test runs fixed the harness.
-- [ ] Verify the merged SHA on the production alias and repeat the two guest journeys. See README for the commands. Check that no genuine inventory is active before conducting live booking tests.
+- [x] PR #6 merged as 32fc258. The production alias matched and the desktop booking journey passed. An immediate mobile return from the details page occasionally lost search filters before the deferred script ran. The follow-up on the same branch renders the filtered return link on the server with the property anchor. The local browser regression deliberately omits that script on the detail page.
+- [ ] Verify the follow-up SHA on the production alias and repeat the two guest journeys. See README for the commands. Check that no genuine inventory is active before conducting live booking tests.
 
 ## Hosted verification · PR 4 · December 17
 

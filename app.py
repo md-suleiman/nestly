@@ -395,6 +395,11 @@ def explore():
 
 @app.route("/pg/<int:pid>")
 def detail(pid):
+    # The return link must work before the deferred browser script has run.
+    # Never redirect to a supplied host or path. Only restore an Explore query.
+    base, _, query = (request.referrer or "").partition("?")
+    if base in ("http://" + request.host + "/explore", "https://" + request.host + "/explore"):
+        g.results_link = url_for("explore") + ("?" + query if query else "") + f"#home-{pid}"
     if g.portfolio:
         p = portfolio.restore(portfolio.home(pid), request.args.get("unit",type=int), request.args.get("move_in",""))
         units = p["units"]

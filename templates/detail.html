@@ -3,7 +3,7 @@
 {% block title %}{{p.name}}{% endblock %}
 {% block content %}
 <div class="wrap page listing">
-  <a class="back" href="{{'/dashboard' if p.status=='workspace' else '/explore'}}" data-back>← {{'Dashboard' if p.status=='workspace' else 'Explore PGs'}}</a>
+  <a class="back" href="{{'/dashboard' if p.status=='workspace' else g.results_link or '/explore'}}" data-back>← {{'Dashboard' if p.status=='workspace' else 'Explore PGs'}}</a>
   <div class="line title-row">
     <div>
       <div class="eyebrow green">{{p.gender|upper if p.portfolio else 'ILLUSTRATIVE CATALOGUE' if p.demo else 'APPROVED LISTING'}}</div>

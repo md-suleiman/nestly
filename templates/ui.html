@@ -84,7 +84,7 @@
 
 {% macro card(p,eager=false) %}
   {% set details=url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date|default(move_date) or none) %}
-  <article class="pgcard" data-home-id="{{p.id}}">
+  <article class="pgcard" data-home-id="{{p.id}}" {% if request.endpoint=='explore' %}id="home-{{p.id}}"{% endif %}>
     <div class="photo-wrap">
       <a class="cardphoto" href="{{details}}" aria-label="View {{p.name}}">
         {% if p.cover %}<img loading="{{'eager' if eager else 'lazy'}}" decoding="async" src="{{p.cover}}" alt="Accommodation at {{p.name}}">{% else %}<span>Photo unavailable</span>{% endif %}

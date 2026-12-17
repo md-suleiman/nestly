@@ -322,3 +322,14 @@ class Portfolio(TestCase):
         self.assertEqual(len(state["bookings"]),1)
         self.assertEqual(len(state["alerts"]),1)
         self.assertEqual(self.db.execute("select count(*) from bookings").fetchone()[0],0)
+
+    def test_return_before_javascript_keeps_filters_and_origin(self):
+        query="?q=Bangalore&facility=Wi-Fi&facility=Meals&sort=initial"
+        url="/pg/900001"
+        result=self.c.get(url,headers={"Referer":"http://localhost/explore"+query})
+        self.assertIn('href="/explore'+query.replace("&","&amp;")+'#home-900001" data-back',result.text)
+        self.assertIn('id="home-900001"',self.page("/explore"+query))
+        for origin in ("https://unrelated.invalid/explore","http://localhost/compare"):
+            page=self.c.get(url,headers={"Referer":origin+query})
+            self.assertIn('href="/explore" data-back',page.text)
+            self.assertNotIn("unrelated.invalid",page.text)
