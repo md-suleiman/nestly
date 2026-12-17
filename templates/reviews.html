@@ -15,7 +15,7 @@
 {% set ratings=p.display_stats %}
 <section id="reviews" class="listing-section">
   <div class="line">
-    <h2>{{'Illustrative feedback' if p.demo else 'Resident reviews'}}</h2>
+    <h2>{{'Reviews' if p.portfolio else 'Illustrative feedback' if p.demo else 'Resident reviews'}}</h2>
     {% if not p.demo and not practice_account and (not me or me.role=='student') %}
       {% if not me %}<a class="outline" href="/login?resume=review&amp;pg={{p.id}}">Log in to verify residency</a>
       {% elif verification and verification.status=='approved' %}
@@ -24,13 +24,13 @@
       {% else %}<a href="#verify" data-open="verify" class="outline">Verify residency</a>{% endif %}
     {% endif %}
   </div>
-  {% if p.demo %}<p>These ratings illustrate the catalogue experience. Only independently verified residents can review genuine homes.</p>{% endif %}
+  {% if p.demo and not p.portfolio %}<p>These ratings illustrate the catalogue experience. Only independently verified residents can review genuine homes.</p>{% endif %}
   {% if p.feedback %}
   <div class="review-overview">
     <div class="overall">
       <strong>{{'%.1f'|format(ratings.overall)}}</strong><span> / 5</span>
       <div>{{stars(ratings.overall)}}</div>
-      <b>{{p.feedback|length}} {{'illustrative ratings' if p.demo else ('approved review' if p.feedback|length==1 else 'approved reviews')}}</b>
+      <b>{{p.feedback|length}} {{'reviews' if p.portfolio else 'illustrative ratings' if p.demo else ('approved review' if p.feedback|length==1 else 'approved reviews')}}</b>
     </div>
     <div class="distribution" aria-label="Rating distribution">
       {% for number in range(5,0,-1) %}
@@ -54,7 +54,7 @@
   </details>
   <div class="feedback-summary">
     {% if ai_summary and not p.demo %}<b>AI summary of recorded ratings</b><p>{{ai_summary}}</p>
-    {% else %}<b>{{'Illustrative overview' if p.demo else 'Deposit experiences'}}</b>
+    {% else %}<b>{{'Illustrative overview' if p.demo and not p.portfolio else 'Deposit experiences'}}</b>
       {% set disputes=p.feedback|selectattr('dispute')|list|length %}{% set delays=p.feedback|selectattr("refund","equalto","Delayed")|list|length %}
       <p>{{disputes or "No"}} {{'dispute' if disputes==1 else 'disputes'}} reported · {{delays or "No"}} delayed {{'refund' if delays==1 else 'refunds'}}</p>
     {% endif %}
@@ -66,10 +66,10 @@
   </div>
   <div id="review-list">
     {% for r in p.feedback|sort(attribute='created', reverse=true) %}
-    {% set author=(r.resident_context if r.source=='sample' else 'Stay feedback') if p.demo else r.name %}
-    <article class="review-item {{'sample-review' if p.demo}}" data-stars="{{r.overall}}" data-dispute="{{r.dispute}}">
+    {% set author=(r.resident_context if r.source=='sample' else 'Stay feedback') if p.demo and not p.portfolio else r.name %}
+    <article class="review-item {{'sample-review' if p.demo and not p.portfolio}}" data-stars="{{r.overall}}" data-dispute="{{r.dispute}}">
       <div class="review-author">
-        <span class="person" aria-hidden="true">{{author[0]|upper}}</span>
+        <span class="person" aria-hidden="true">{{author[0]|upper}}{{author.split()[-1][0] if p.portfolio}}</span>
         <div><b>{{author}}</b><small class="block"><time>{{r.created}}</time> · {{'Resident at review' if r.refund=='Still resident' else 'Past stay' if r.residency_status=='previously' else 'Stay feedback'}}</small></div>
         <div>{{stars(r.overall)}} <b>{{r.overall}}/5</b></div>
       </div>
@@ -82,9 +82,11 @@
       </div>
       <div class="deposit-note {{'disputed' if r.dispute}}">
         <b>{{'Deposit details' if p.demo else 'Resident-reported deposit'}} · ₹{{'{:,}'.format(r.amount)}}</b> <span>{{'During stay' if r.refund=='Still resident' else 'Refund ' ~ ('received' if r.refund=='Returned' else r.refund|lower)}}{{' · Dispute reported' if r.dispute}}</span>
-        <p>{{r.experience}}</p>
+        {% if r.experience %}<p>{{r.experience}}</p>{% endif %}
       </div>
-      {% if not p.demo %}
+      {% if p.portfolio and r.photo %}
+        <button class="review-photo" data-photo="{{r.photo.path}}"><img loading="lazy" src="{{r.photo.path}}" alt="Photo from {{p.name}}">View photo</button>
+      {% elif not p.demo %}
         {% for ph in p.photos if ph.source=='resident' and ph.uploader==r.student %}
           <button type="button" class="review-photo" data-photo="{{ph.path}}"><img loading="lazy" src="{{ph.path}}" alt="{{ph.caption or 'Resident photograph'}}">Photo by this resident · {{ph.created}}</button>
         {% endfor %}

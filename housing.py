@@ -265,6 +265,13 @@ def units_for(p):
 
 @bp.get("/pg/<int:pid>/rooms")
 def rooms(pid):
+    import portfolio
+    if g.get("portfolio"):
+        p = portfolio.home(pid)
+        units = portfolio.units(p)
+        selected = request.args.get("unit",type=int)
+        units.sort(key=lambda unit: unit["id"]!=selected)
+        return view("rooms",p=p,units=units,manage=False)
     p=dict(property_for(pid))
     p["cover"]=one("""select path from photos where pg=? and source='owner'
         and status='published' order by is_cover desc,id limit 1""",pid)
@@ -296,6 +303,9 @@ def choose(pid):
     draft=dict(pg=pid,room=number("room",1,2**31-1),bed=number("bed",1,2**31-1),
                version=number("version",1,2**31-1),move_in=valid_date(field("move_in")),
                nonce=secrets.token_urlsafe(18))
+    if g.get("portfolio"):
+        import portfolio
+        return portfolio.choose(draft)
     p,r,b=current_offer(draft)
     session["draft"]=draft
     if catalogue.example(p):

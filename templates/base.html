@@ -21,7 +21,7 @@
             <path d="m8 19 12-10 12 10M12 18v12h6v-8h5v8h5V18" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
             <path d="m26 10 4 3" stroke="#ffbe77" stroke-width="3" stroke-linecap="round" />
           </svg>Nestly<span>.</span></a>
-          <nav aria-label="Primary navigation"><a href="/" class="{{'active' if request.endpoint=='home'}}">{{icon('home',17)}} Home</a><a class="{{'active' if request.endpoint in ('explore','detail','stay.rooms','stay.checkout')}}"
+          <nav aria-label="Primary navigation"><a href="/" class="{{'active' if request.endpoint=='home'}}">{{icon('home',17)}} Home</a><a class="{{'active' if request.endpoint in ('explore','detail','stay.rooms','stay.checkout','portfolio.checkout')}}"
                                                   href="/explore">{{ icon('compass', 17) }} Explore PGs</a><a class="{{'active' if request.endpoint=='compare'}}" href="/compare">{{ icon('compare', 17) }} Compare<span data-count>{{" (" ~ comparison|length ~ ")" if comparison}}</span>
             </a>
           </nav>
@@ -45,7 +45,17 @@
           </div>
         </div>
       </header>
-      {% if me or trial_active %}
+      {% if portfolio %}
+        <div class="portfolio-strip"><div class="wrap">
+          <span><b>Portfolio</b> · Fictional homes and reviews. Bookings and enquiries stay private to your session.</span>
+          <div class="folio-nav">
+            {% for key,label,symbol in [('bookings','My bookings','calendar'),('saved','Saved PGs','heart'),('enquiries','Enquiries','mail'),('notifications','Notifications','bell')] %}
+              <a href="{{url_for('portfolio.hub',tab=key)}}" {{'aria-current=page' if tab==key}}>{{icon(symbol,16)}} {{label}}{% if key=='notifications' %}{% set n=activity.alerts|rejectattr("read")|list|length %}{% if n %} ({{n}}){% endif %}{% endif %}</a>
+            {% endfor %}
+          </div>
+        </div></div>
+      {% endif %}
+      {% if (me and (not portfolio or me.role!='student')) or trial_active %}
         <div class="shortcuts"><div class="wrap">
           {% if me %}
           {% if me.role=="student" %}<a href="/dashboard#saved">{{icon('heart',16)}} Saved</a>

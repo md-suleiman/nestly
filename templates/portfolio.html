@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% set title={'bookings':'My bookings','saved':'Saved PGs','enquiries':'Enquiries and visits','notifications':'Notifications'}[tab] %}
+{% block title %}{{k.name if k else title}}{% endblock %}
+{% block content %}
+<div class="wrap page journey portfolio-hub">
+{% if k %}
+  <a class="back" href="/my-stays">← My bookings</a>
+  <p class="eyebrow green">BOOKING · {{k.ref}}</p>
+  <h1>{{ {'accepted':'Request accepted', 'confirmed':'Booking confirmed', 'past':'Move-in date passed', 'cancelled':'Booking cancelled', 'expired':'Request expired'}[k.status] }}</h1>
+  <div class="profile-grid">
+    <section class="panel">
+      <a class="stay-summary" href="/pg/{{p.id}}"><img src="{{p.cover}}" alt=""><div><h2>{{p.name}}</h2><span>{{p.locality}} · {{p.city}}</span></div></a>
+      <dl class="charges">
+        <div><dt>Room {{k.cost.number}}</dt><dd>{{k.cost.sharing}} · Bed {{k.label}}</dd></div>
+        <div><dt>Move-in</dt><dd>{{k.move_in}}</dd></div>
+      </dl>
+      <h3>Booking timeline</h3>
+      <ol class="stay-steps">
+        <li>Request submitted<small>{{stamp(k.created)}}</small></li>
+        <li>Owner accepted<small>{{stamp(k.created)}}</small></li>
+        {% if k.confirmed %}<li>Booking confirmed<small>{{stamp(k.confirmed)}}</small></li>{% endif %}
+        {% if k.status=='past' %}<li>Move-in date passed</li>{% elif k.cancelled %}<li>Cancelled · Bed released<small>{{stamp(k.cancelled)}}</small></li>
+        {% elif k.status=='accepted' %}<li class="next-step">Confirm by {{stamp(k.until)}}</li>
+        {% elif k.status=='expired' %}<li>Expired · Bed released</li>{% endif %}
+      </ol>
+      {% if k.status=='confirmed' %}<a class="outline" href="/my-stays">View my bookings</a>
+      {% elif k.status!='accepted' %}<a class="outline" href="/pg/{{p.id}}/rooms">Select room</a>{% endif %}
+    </section>
+    <section class="panel">
+      <h2>Move-in costs</h2>
+      {% with cost=k.cost %}{% include "cost.html" %}{% endwith %}
+      {% if k.status=='accepted' %}
+      <p class="quiet-note">This portfolio booking won’t reserve a real room or take payment.</p>
+      <form method="post">{{token()}}<input type="hidden" name="action" value="confirm"><button>Confirm booking</button></form>
+      {% endif %}
+      {% if k.status in ('accepted','confirmed') %}
+      <details class="cancel-stay"><summary>Cancel booking</summary><p>The bed will be released immediately. There is no cancellation fee.</p>
+        <form method="post">{{token()}}<input type="hidden" name="action" value="cancel"><button class="outline">Confirm cancellation</button></form>
+      </details>
+      {% endif %}
+    </section>
+  </div>
+{% else %}
+  <div class="line sectiontitle"><h1>{{title}}</h1><a class="outline" href="/explore">Explore PGs</a></div>
+  {% if tab=='saved' %}
+  <div id="saved"></div><div class="grid">{% for p in saved %}{{card(p)}}{% else %}<p>Use the heart on a PG to save it here.</p>{% endfor %}</div>
+  {% elif tab=='bookings' %}
+  {% for records,label in [(data.bookings|selectattr('status','in',['accepted','confirmed'])|list,'Upcoming'),(data.bookings|rejectattr('status','in',['accepted','confirmed'])|list,'History')] if records %}
+    <h2>{{label}}</h2>
+    {% for b in records %}
+    <article class="stay-row">
+      <a class="stay-summary" href="/pg/{{b.pg}}"><img src="{{homes[b.pg].cover}}" alt=""><div><h3>{{b.name}}</h3><small>{{b.ref}} · Room {{b.cost.number}} · Bed {{b.label}}</small></div></a>
+      <div>Move-in · {{b.move_in}}<small class="block">₹{{'{:,}'.format(b.cost.total)}} initial cost</small></div>
+      <span class="state" data-state="{{b.status}}">{{'Awaiting confirmation' if b.status=='accepted' else b.status|title}}</span>
+      <a class="{{'button' if b.status=='accepted' else 'outline'}}" href="{{b.url}}">{{'Review & confirm' if b.status=='accepted' else 'View booking'}}</a>
+    </article>
+    {% endfor %}
+  {% else %}<p class="empty">Choose a room in Explore to start your first booking.</p>{% endfor %}
+  {% elif tab=='enquiries' %}
+    <div class="message-grid">
+    {% for m in data.enquiries %}
+      <article class="panel" id="{{m.ref}}">
+        <div class="line"><h2><a href="/pg/{{m.pg}}">{{m.name}}</a></h2><span class="state" data-state="approved">{{'Visit scheduled' if m.visit else 'Answered'}}</span></div>
+        <small>{{m.created}}</small><p>{{m.question}}</p>
+        <div class="quiet-note"><b>Owner response</b><br>{{m.response}}</div>
+        <div class="actions"><a class="outline" href="/pg/{{m.pg}}/rooms#enquiry">Ask another question</a><a href="/pg/{{m.pg}}/rooms">Select room →</a></div>
+      </article>
+    {% else %}<p>Questions and scheduled visits will appear here when you contact a property.</p>{% endfor %}
+    </div>
+  {% else %}
+    {% if data.alerts|rejectattr("read")|list %}<form method="post">{{token()}}<button class="outline">Mark all as read</button></form>{% endif %}
+    {% for n in data.alerts %}
+      <a class="stay-row" href="{{n.link}}"><span>{% if not n.read %}<b class="green">New · </b>{% endif %}{{n.text}}</span><small>{{n.created}} →</small></a>
+    {% else %}<p>Booking updates and replies will appear here.</p>{% endfor %}
+  {% endif %}
+{% endif %}
+</div>
+{% endblock %}

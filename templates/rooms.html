@@ -80,16 +80,16 @@
   {% else %}
     {% include 'choose.html' %}
   {% endif %}
-  {% if not manage and not (p.demo and p.status=='approved') %}
+  {% if p.portfolio or not manage and not (p.demo and p.status=='approved') %}
     <section id="enquiry" class="panel">
-      <h2>Ask a question or request a visit</h2>
-      {% if not me %}<a class="button" href="/login?resume={{'visit' if request.args.intent=='visit' else 'question'}}&amp;pg={{p.id}}">{{'Log in to request a visit' if request.args.intent=='visit' else 'Log in to contact owner'}}</a>
-      {% elif me.role=='student' and practice_account==p.demo %}
-        <form method="post" action="/pg/{{p.id}}/enquiry">{{token()}}
+      <h2>Ask a question or request a visit</h2>{% if p.portfolio %}<a href="/my-stays?tab=enquiries">View enquiries and visits →</a>{% endif %}
+      {% if not me and not p.portfolio %}<a class="button" href="/login?resume={{'visit' if request.args.intent=='visit' else 'question'}}&amp;pg={{p.id}}">{{'Log in to request a visit' if request.args.intent=='visit' else 'Log in to contact owner'}}</a>
+      {% elif p.portfolio or me.role=='student' and practice_account==p.demo %}
+        <form method="post" action="{{url_for('portfolio.enquiry',pid=p.id) if p.portfolio else '/pg/' ~ p.id ~ '/enquiry'}}">{{token()}}
           <label>Message<textarea name="question" required maxlength="800"></textarea></label>
-          <label><span id="visit-title">Request a visit on{{' (optional)' if request.args.intent!='visit'}}</span><input type="date" name="visit" min="{{today}}" {{'required' if request.args.intent=='visit'}}></label>
+          <label><span id="visit-title">Request a visit on{{' (optional)' if request.args.intent!='visit'}}</span><input type="date" name="visit" min="{{first_visit or today}}" {{'required' if request.args.intent=='visit'}}></label>
           <small>Choose “Ask a question” for a general enquiry. Keep identity documents and payment details private.</small>
-          <button>Send to owner</button>
+          <button>{{'Send enquiry' if p.portfolio else 'Send to owner'}}</button>
         </form>
       {% elif practice_account %}<p>Use the private demonstration home on your dashboard.</p>
       {% else %}<p>Booking requests and enquiries are available to student accounts.</p>{% endif %}

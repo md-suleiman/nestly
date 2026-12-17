@@ -110,3 +110,11 @@ CREATE TABLE IF NOT EXISTS recovery_codes (
     digest TEXT NOT NULL UNIQUE,
     created BIGINT NOT NULL
 );
+
+-- A signed browser session holds the random capability. Never joins marketplace records.
+CREATE TABLE IF NOT EXISTS portfolio_spaces (
+    visitor TEXT PRIMARY KEY,
+    content TEXT NOT NULL,
+    updated BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS portfolio_updated ON portfolio_spaces(updated);

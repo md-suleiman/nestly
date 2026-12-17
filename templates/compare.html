@@ -30,7 +30,7 @@
       {% for p in items %}<article>
         {% if p.cover %}<img src="{{p.cover}}" alt="Accommodation at {{p.name}}">{% endif %}
         <div>
-        <small>{{'Illustrative · ' if p.demo}}{{p.locality}}</small>
+        <small>{{'Illustrative · ' if p.demo and not p.portfolio}}{{p.locality}}</small>
         <h2><a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none)}}">{{p.name}}</a></h2>
         {% if p.changed_offer %}<p role="status">Selected room unavailable. Showing the next matching room.</p>{% endif %}
         {% if p.outside_filters %}<p>No rooms match the saved filters.</p>{% endif %}
@@ -42,7 +42,7 @@
         </form>
         {% endif %}
         <div class="actions">{{booking_link(p)}}<a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none)}}">View details</a>
-        {% if not p.demo and (not me or me.role=='student') %}{% if p.bookable %}<a href="/pg/{{p.id}}/rooms#enquiry">Ask a question</a>{% endif %}<a href="/pg/{{p.id}}/rooms?intent=visit#enquiry">Request a visit</a>{% endif %}
+        {% if p.portfolio or not p.demo and (not me or me.role=='student') %}{% if p.bookable %}<a href="/pg/{{p.id}}/rooms#enquiry">Ask a question</a>{% endif %}<a href="/pg/{{p.id}}/rooms?intent=visit#enquiry">{{'Schedule a visit' if p.portfolio else 'Request a visit'}}</a>{% endif %}
         <form method="post">{{token()}}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{p.id}}"><button class="textbtn" aria-label="Remove {{p.name}}">Remove</button></form></div>
         </div></article>{% endfor %}
     </div>
@@ -56,7 +56,7 @@
                 <th scope="col">Comparison</th>
                 {% for p in items %}
                   <th scope="col">
-                    <a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none)}}">{{ p.name }}</a>{% if p.demo %}<small class="block">Illustrative</small>{% endif %}
+                    <a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none)}}">{{ p.name }}</a>{% if p.demo and not p.portfolio %}<small class="block">Illustrative</small>{% endif %}
                   </th>
                 {% endfor %}
               </tr>
@@ -74,7 +74,7 @@
                       {% elif key in ['rent','deposit','fees','initial'] %}₹{{ '{:,}'.format(p[key]) }}
                       {% elif key == 'score' %}{{ p.display_score ~ '/100' if p.display_score is not none else score_status(p) }}
                       {% elif key == 'reviews' %}
-                        {{ p.feedback|length }} {{'illustrative' if p.demo else 'approved'}}{% if p.feedback %} · {{'%.1f'|format(p.display_stats.overall)}}/5<p>“{{p.feedback[0].body|truncate(180)}}”</p>{% endif %}
+                        {{ p.feedback|length }} {{'reviews' if p.portfolio else 'illustrative' if p.demo else 'approved'}}{% if p.feedback %} · {{'%.1f'|format(p.display_stats.overall)}}/5<p>“{{p.feedback[0].body|truncate(180)}}”</p>{% endif %}
                       {% elif key == 'rooms' %}{{ p.rooms }}{% if p.managed or p.simulated %} · {{p.free_beds}} {{'simulated' if p.simulated}} {{'bed' if p.free_beds==1 else 'beds'}} open{% else %} reported by owner{% endif %}
                       {% elif key == 'locality' %}{{ p.locality }}, {{ p.city }}
                       {% elif key == 'facilities' %}{{ p.amenities|join(', ') }}

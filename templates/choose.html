@@ -1,14 +1,17 @@
-{% set trial=p.demo and p.status=='approved' %}
+{% set trial=p.demo and not p.portfolio and p.status=='approved' %}
 {% if trial %}<p class="fiction-note">Fictional home · Simulated prices and beds are private to this session.</p>{% endif %}
-{% if units|selectattr("open")|list %}<p>Choose a bed and move-in date. Review the costs before sending a request.</p>{% endif %}
-{% if not trial and (not me or me.role=='student') %}
-<div class="actions"><a class="outline" href="{{'#enquiry' if me else '?intent=question#enquiry'}}" data-intent="question">{{icon('mail',17)}} Ask a question</a><a class="outline" href="{{'#enquiry' if me else '?intent=visit#enquiry'}}" data-intent="visit">{{icon('calendar',17)}} Request a visit</a></div>
+{% if p.active_booking %}<p>You have a booking here. Cancel it before choosing a different room.</p>{% elif units|selectattr("open")|list %}<p>Choose a bed and move-in date. Review the costs before sending a request.</p>{% endif %}
+{% if not trial and (p.portfolio or not me or me.role=='student') %}
+<div class="actions"><a class="outline" href="{{'#enquiry' if me or p.portfolio else '?intent=question#enquiry'}}" data-intent="question">{{icon('mail',17)}} Ask a question</a><a class="outline" href="{{'#enquiry' if me or p.portfolio else '?intent=visit#enquiry'}}" data-intent="visit">{{icon('calendar',17)}} {{'Schedule a visit' if p.portfolio else 'Request a visit'}}</a></div>
 {% endif %}
 {% for r in units %}
+{% if p.portfolio and not r.open and not p.active_booking %}
+  <p class="occupied-unit">Room {{r.number}} · {{r.sharing}} · All beds occupied</p>
+{% else %}
 <article class="panel choice unit" id="room-{{r.id}}">
   <div class="unit-description">
     {% set photo=r.photos[0].path if r.photos else p.cover %}
-    {% if photo %}<button class="photo-open unit-photos" data-photo="{{photo}}" aria-label="Open accommodation photograph"><img src="{{photo}}" alt="{{r.category if r.photos else 'Property photo'}}"><small>{{'Room photo' if r.photos else 'Property photo'}}</small></button>{% endif %}
+    {% if photo and (not p.portfolio or loop.first) %}<button class="photo-open unit-photos" data-photo="{{photo}}" aria-label="Open accommodation photograph"><img src="{{photo}}" alt="{{r.category if r.photos else 'Property photo'}}"><small>{{'Room photo' if r.photos else 'Property photo'}}</small></button>{% endif %}
     {% for ph in r.photos[1:] %}<button class="outline" data-photo="{{ph.path}}">Photo {{loop.index+1}}</button>{% endfor %}
     <h2>{{r.category}}</h2>
     <p>Room {{r.number}} · {{r.sharing}} sharing</p>
@@ -20,7 +23,10 @@
   </div>
   <div>
     <div class="line"><h3>Select a bed</h3><span class="state" data-state="{{'approved' if r.open}}">{{r.open}} of {{r.beds|length}} {{'bed' if r.open==1 and r.beds|length==1 else 'beds'}} open</span></div>
-    {% if r.current %}
+    {% if p.active_booking %}
+      {% for bed in r.beds %}<p>Bed {{bed.label}} · {{bed.state|title}}</p>{% endfor %}
+      {% if p.active_booking.bed in r.beds|map(attribute='id')|list %}<a class="button" href="{{p.active_booking.url}}">View booking</a>{% endif %}
+    {% elif r.current %}
       <p>You have an active simulation here.</p><a class="button" href="/simulation/{{r.current.id}}">Continue simulation</a>
     {% else %}
       <form method="post" action="/pg/{{p.id}}/choose" class="choose-bed">
@@ -38,7 +44,7 @@
         <label>Move-in date<input name="move_in" type="date" required min="{{today}}" value="{{move_date if move_date>=today else ''}}"></label>
         {% if trial %}
           <button>Continue as demo student</button><small class="block">Start a private simulation. No account required.</small>
-        {% elif not me or (me.role=='student' and practice_account==p.demo) %}
+        {% elif p.portfolio or not me or (me.role=='student' and practice_account==p.demo) %}
           <input type="hidden" name="review" value="1"><button>Review booking</button><small class="block">No charge to request a bed.</small>
         {% else %}<p>Sign in as a student to request a bed here.</p>{% endif %}
         {% endif %}
@@ -46,4 +52,5 @@
     {% endif %}
   </div>
 </article>
+{% endif %}
 {% else %}<p class="panel">The owner hasn’t listed individual beds yet. Ask about availability below.</p>{% endfor %}
