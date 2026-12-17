@@ -199,7 +199,9 @@ def shared():
         practice_account=shared_account(g.get("user")),
         demo=DEMO,
         portfolio=g.get("portfolio"),
+        first_look=portfolio.first_look() if g.get("portfolio") else False,
         activity=portfolio.state() if g.get("portfolio") else None,
+        visit_slots=portfolio.SLOTS,
         first_visit=portfolio.first_visit() if g.get("portfolio") else None,
         localities=tuple(portfolio.AREAS) if g.get("portfolio") else LOCALITIES,
         facilities=FACILITIES,
@@ -260,7 +262,8 @@ def home():
     return view(
         "home",
         items=rec,
-        sections=portfolio.sections(rec) if g.portfolio else [],
+        sections=portfolio.sections(rec) if g.portfolio else {},
+        category=request.args.get("collection","recommended"),
         suggestions=suggestions(),
         featured=[p for p in rec if p["featured"]],
         available_count=len(rec),
@@ -314,6 +317,9 @@ def explore():
     if limits["sharing"] not in ("","Single","Double","Triple","Four or more"):
         abort(400,"Choose a listed sharing type.")
     session["search_limits"]=limits
+    collection = a.get("collection","") if g.portfolio else ""
+    if g.portfolio and not collection:
+        session["browse"] = dict(q=q[:96], gender=a.get("gender","")[:15], **limits)
     for p in visible(**limits, move_in=move_in, order=a.get("sort")):
         if a.get("bookable") and not p["bookable"]:
             continue
@@ -348,7 +354,14 @@ def explore():
         "price_desc": lambda p: -p["rent"],
         "distance": lambda p: p["distance"] if p["distance"] is not None else math.inf,
     }
-    result.sort(key=sorts.get(a.get("sort"), lambda p: -(p["display_score"] if p["display_score"] is not None else -1)))
+    title = ""
+    if collection:
+        groups = portfolio.sections(result)
+        if collection not in groups:
+            abort(400, "Choose a listed collection.")
+        title, result = groups[collection]
+    if not collection or a.get("sort"):
+        result.sort(key=sorts.get(a.get("sort"), lambda p: -(p["display_score"] if p["display_score"] is not None else -1)))
     active=[]
     def filter_link(label,*keys,value=None):
         args=a.to_dict(flat=False)
@@ -359,10 +372,12 @@ def explore():
             elif key in args:
                 args[key]=[v for v in args[key] if v!=value]
         active.append((label,url_for("explore",**args)))
+    if title:
+        filter_link(title,"collection")
     if a.get("q") or area: filter_link(a.get("q") or area,"q","area")
     if rent is not None: filter_link(f"Rent up to ₹{rent:,.0f}","rent")
     if score is not None: filter_link(f"Trust Score ≥ {score:g}","score")
-    if dist is not None: filter_link(f"Within {dist:g} km","distance")
+    if dist is not None: filter_link(f"Within {dist:g} km straight-line","distance")
     if origin: filter_link("Current location" if a.get("lat") else "From "+a["origin"],"origin","lat","lon","distance")
     for key,label in [("move_in","Move by "+move_in),("gender",a.get("gender")),("sharing",a.get("sharing")),
                       ("available","Available rooms"),("bookable","Bookable beds"),("featured","Featured")]:
@@ -381,12 +396,10 @@ def explore():
 @app.route("/pg/<int:pid>")
 def detail(pid):
     if g.portfolio:
-        p = portfolio.home(pid)
-        p["preferred_room"] = request.args.get("unit",type=int) or session.get("compare_rooms",{}).get(str(pid))
-        units = portfolio.units(p)
-        offer(p, units, move_in=move_date())
-        session["recent"] = [pid] + [i for i in session.get("recent",[]) if pid != i][:2]
-        return view("detail", p=p, units=units, stays=[], verification=None, mine=None, ai_summary=None)
+        p = portfolio.restore(portfolio.home(pid), request.args.get("unit",type=int), request.args.get("move_in",""))
+        units = p["units"]
+        session["recent"] = [pid] + [i for i in session.get("recent",[]) if pid != i][:14]
+        return view("detail", p=p, units=units, move_date=p["travel_date"], stays=[], verification=None, mine=None, ai_summary=None)
     owned = one("select * from pgs where id=? and owner=? and status='workspace' and demo=1",pid,g.user["id"]) if shared_account(g.user) and g.user["role"]=="owner" else None
     p = details(g.db, owned or public_pg(pid))
     p["preferred_room"]=request.args.get("unit",type=int) or session.get("compare_rooms",{}).get(str(pid))
@@ -528,6 +541,8 @@ def compare():
             pid=number("pg",1,2**31-1)
             for key in ("compare_rooms","room_filters"):
                 session[key]={k:v for k,v in session.get(key,{}).items() if k!=str(pid)}
+            if g.portfolio:
+                session["offer_choices"]={k:v for k,v in session.get("offer_choices",{}).items() if k!=str(pid)}
         elif action == "preference":
             priority = request.form.get("priority")
             if priority not in ("location", "budget", "trust"): abort(400)
@@ -541,9 +556,13 @@ def compare():
             selections=session.get("room_filters",{})
             details_pg=dict(public_pg(pid))
             details_pg["amenities"]=details_pg["facilities"].split(",")
-            offer(details_pg,portfolio.units(details_pg) if g.portfolio else room_data(pid).get(pid,[]),move_in=move_date(),**selections.get(str(pid),{}))
+            date_for_room = portfolio.choice(pid).get("date","") if g.portfolio else move_date()
+            offer(details_pg,portfolio.units(details_pg) if g.portfolio else room_data(pid).get(pid,[]),
+                  move_in=date_for_room,**selections.get(str(pid),{}))
             if not any(u["id"]==unit and u.get("matching_beds") for u in details_pg["units"]):
                 abort(409,"Choose a room within your search preferences.")
+            if g.portfolio:
+                portfolio.remember(pid, unit, date_for_room)
             session["compare_rooms"]={**session.get("compare_rooms",{}),str(pid):unit}
         elif action in ("add", "remove", "replace"):
             pid = number("pg", 1, 2**31)
@@ -568,14 +587,24 @@ def compare():
                     constraints[str(pid)]=session["search_limits"]
                 if request.form.get("unit") and not request.form.get("automatic"):
                     choices[str(pid)]=number("unit",1,2**31-1)
+            if g.portfolio and action=="add" and pid in ids and request.form.get("unit"):
+                chosen = request.form.get("unit",type=int)
+                portfolio.remember(pid,chosen,request.form.get("move_in",""),request.form.get("quote"))
+                choices[str(pid)] = chosen
             session["room_filters"]={k:v for k,v in constraints.items() if int(k) in ids}
             session["compare_rooms"]={k:v for k,v in choices.items() if int(k) in ids}
         else: abort(400)
         if not request.headers.get("X-Nestly-Fragment") and not request.headers.get("X-Nestly-Action"): return redirect(url_for("compare"))
     if request.method=="POST" and request.headers.get("X-Nestly-Action")=="compare":
         return dict(ids=ids)
-    homes = {p["id"]:p for p in visible(preferred=session.get("compare_rooms",{}),move_in=move_date(),keep_unavailable=True,
-        constraints=session.get("room_filters",{}),order="initial" if session.get("priority","budget")=="budget" else "price")}
+    price_order = "initial" if session.get("priority","budget")=="budget" else "price"
+    if g.portfolio:
+        homes = {pid:portfolio.restore(dict(row), session.get("compare_rooms",{}).get(str(pid)),
+                    order=price_order, **session.get("room_filters",{}).get(str(pid), {}))
+                 for pid,row in portfolio.catalogue().items()}
+    else:
+        homes = {p["id"]:p for p in visible(preferred=session.get("compare_rooms",{}),move_in=move_date(),
+                    keep_unavailable=True,constraints=session.get("room_filters",{}),order=price_order)}
     items = [homes[pid] for pid in ids if pid in homes]
     for home in items:
         home["offers"]=home.get("units",[])
@@ -625,6 +654,12 @@ def register():
 def resume_student(uid,account):
     target=request.args.get("resume")
     if account!="student": return done("dashboard","Signed in. Student actions require a student account.")
+    if g.portfolio and target=="portfolio" and session.get("portfolio_draft"):
+        return done("portfolio.checkout","Review your selected bed and move-in date.")
+    if g.portfolio and target=="rooms":
+        pid=request.args.get("pg", type=int)
+        portfolio.home(pid)
+        return done("stay.rooms","Signed in.",pid=pid,unit=request.args.get("unit",type=int),move_in=request.args.get("move_in"))
     if target=="booking" and session.get("draft"):
         return done("stay.checkout","Review your selected bed and move-in date.")
     pid=request.args.get("pg",type=int)
@@ -644,7 +679,7 @@ def resume_student(uid,account):
 def start_session(uid):
     if session.get("uid") not in (None, uid):
         session.clear()
-    comparison={key:session[key] for key in ("compare","preferred","priority","compare_rooms","room_filters","search_limits","move_date","draft","trial_key","trial_role","space","recent","portfolio_draft","openings") if key in session}
+    comparison={key:session[key] for key in ("compare","preferred","priority","compare_rooms","room_filters","search_limits","move_date","draft","trial_key","trial_role","space","recent","portfolio_draft","openings","first_look","offer_choices","browse") if key in session}
     session.clear()
     session.update(comparison)
     session["uid"]=uid
@@ -688,7 +723,10 @@ def login():
 
 @app.post("/logout")
 def logout():
+    seen = session.get("first_look")
     session.clear()
+    if seen:
+        session["first_look"] = True
     return redirect(url_for("home"))
 
 
@@ -805,7 +843,7 @@ def dashboard():
             key=lambda p: p["display_score"],
             reverse=True,
         )[:3],
-        saved=sorted((p for p in available if p["id"] in saved),key=lambda p:p["name"]),
+        saved=sorted((portfolio.restore(portfolio.home(p["id"])) if g.portfolio else p for p in available if p["id"] in saved),key=lambda p:p["name"]),
         practice_stays=rows(
             """select s.*,p.name,p.locality,p.city,f.id feedback_id,f.body,f.overall,
                       f.created feedback_created
@@ -815,7 +853,7 @@ def dashboard():
             uid,
         ) if shared_account(g.user) else [],
         own_reviews=rows("select r.body,r.status,r.overall,r.created,p.name from reviews r join pgs p on p.id=r.pg where r.student=? and p.demo=0 and r.status<>'illustrative' order by r.id desc",uid),
-        activity=rows(
+        residency_requests=rows(
             "select p.name,p.id,v.status,v.submitted_at,r.status reviewstatus from verifications v join pgs p on p.id=v.pg left join reviews r on r.pg=v.pg and r.student=v.student where v.student=? and p.demo=0 and v.status<>'illustrative'",
             uid,
         ),

@@ -6,7 +6,7 @@ Read README.md and HANDOFF.md before changing the application. Check the current
 - Keep the Flask/Jinja application server-rendered. Reuse its routes, templates, validation helpers and database access patterns.
 - Authorize every mutation on the server. Keep CSRF checks, role checks and owner-to-listing checks in place; frontend visibility is not authorization.
 - Use the portfolio fallback only while no public genuine listings exist. Never enable shared local accounts or role switching in production. Keep all portfolio activity isolated from genuine tables and never label fictional reviews verified.
-- Use portfolio_data.py for read-only homes and feedback, portfolio.py for visitor state, and the existing inventory offer logic for pricing.
+- Use portfolio_data.py for read-only homes, portfolio_reviews.py for dated fictional reviews, portfolio.py for visitor state, and the existing inventory offer logic for pricing.
 - Genuine Trust Scores must use approved, listing-specific resident data only. Featured placement must not enter score calculations.
 - Keep ownership documents and resident evidence private to administrators. Validate and re-encode uploaded images; do not trust filename extensions or browser MIME types.
 - SQLite is the local/test backend; PostgreSQL is the hosted backend. Keep both schemas and their migration behavior aligned. Do not copy local runtime data to production.

@@ -267,11 +267,10 @@ def units_for(p):
 def rooms(pid):
     import portfolio
     if g.get("portfolio"):
-        p = portfolio.home(pid)
-        units = portfolio.units(p)
-        selected = request.args.get("unit",type=int)
-        units.sort(key=lambda unit: unit["id"]!=selected)
-        return view("rooms",p=p,units=units,manage=False)
+        p = portfolio.restore(portfolio.home(pid),request.args.get("unit",type=int),
+                              request.args.get("move_in",""),any_date=request.args.get("dates")=="any")
+        units = sorted(p["units"],key=lambda unit: unit["id"]!=p["preferred_room"])
+        return view("rooms",p=p,units=units,manage=False,move_date=p["travel_date"])
     p=dict(property_for(pid))
     p["cover"]=one("""select path from photos where pg=? and source='owner'
         and status='published' order by is_cover desc,id limit 1""",pid)

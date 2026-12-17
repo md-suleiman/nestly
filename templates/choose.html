@@ -1,6 +1,7 @@
 {% set trial=p.demo and not p.portfolio and p.status=='approved' %}
 {% if trial %}<p class="fiction-note">Fictional home · Simulated prices and beds are private to this session.</p>{% endif %}
-{% if p.active_booking %}<p>You have a booking here. Cancel it before choosing a different room.</p>{% elif units|selectattr("open")|list %}<p>Choose a bed and move-in date. Review the costs before sending a request.</p>{% endif %}
+{% if p.portfolio and (p.changed_offer or p.price_changed) %}<p role="status" class="quiet-note">The selected offer changed. Check the current bed, date and price before continuing.</p>{% endif %}
+{% if p.active_booking %}<p>You have a booking here. Cancel it before choosing a different room.</p>{% elif units|selectattr("open")|list %}<p>Choose a bed and move-in date.</p>{% endif %}
 {% if not trial and (p.portfolio or not me or me.role=='student') %}
 <div class="actions"><a class="outline" href="{{'#enquiry' if me or p.portfolio else '?intent=question#enquiry'}}" data-intent="question">{{icon('mail',17)}} Ask a question</a><a class="outline" href="{{'#enquiry' if me or p.portfolio else '?intent=visit#enquiry'}}" data-intent="visit">{{icon('calendar',17)}} {{'Schedule a visit' if p.portfolio else 'Request a visit'}}</a></div>
 {% endif %}
@@ -30,7 +31,7 @@
       <p>You have an active simulation here.</p><a class="button" href="/simulation/{{r.current.id}}">Continue simulation</a>
     {% else %}
       <form method="post" action="/pg/{{p.id}}/choose" class="choose-bed">
-        {{token()}}<input type="hidden" name="room" value="{{r.id}}"><input type="hidden" name="version" value="{{r.version}}">
+        {{token()}}{% if p.portfolio %}<input type="hidden" name="quote" value="{{r.quote}}">{% endif %}<input type="hidden" name="room" value="{{r.id}}"><input type="hidden" name="version" value="{{r.version}}">
         <fieldset><legend class="sr">Available beds</legend>
           {% for bed in r.beds %}
           <label class="bed-option">

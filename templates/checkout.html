@@ -23,8 +23,9 @@
       {% if not me and not trial and not p.portfolio %}<p>Sign in to send your request. We’ll keep this bed and date selected.</p><a class="button" href="/login?resume=booking">Sign in to continue</a>
       {% else %}<form method="post">{{token()}}<input type="hidden" name="nonce" value="{{draft.nonce}}">
         <label class="check"><input type="checkbox" name="terms" value="yes" required>I agree to the costs, deposit and cancellation terms.</label>
+        {% if p.portfolio %}<p class="quiet-note">This request won’t reserve a real bed, contact an owner or take payment.</p>{% endif %}
         <button>{{'Send simulated request' if trial else 'Send booking request'}}</button>
-        <small class="block">No payment is taken. A request still needs approval and confirmation.</small>
+        {% if not p.portfolio %}<small class="block">No payment is taken. A request still needs approval and confirmation.</small>{% endif %}
       </form>{% endif %}
     </div>
   </div>

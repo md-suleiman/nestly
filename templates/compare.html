@@ -6,7 +6,7 @@
     <p id="comparison-error" role="alert" hidden>Could not update your comparison. Please try again.</p>
     <div class="eyebrow green">{{ icon('compare', 17) }} SIDE BY SIDE</div>
     <h1>Compare homes</h1>
-    {% if move_date %}<p>Open beds by {{move_date}} · <a href="/explore?move_in={{move_date}}">Change move-in date</a></p>{% endif %}
+    {% if move_date and not portfolio %}<p>Open beds by {{move_date}} · <a href="/explore?move_in={{move_date}}">Change move-in date</a></p>{% endif %}
     <p class="intro">Compare up to three homes. Budget priority selects the lowest move-in cost unless you pick a room. {% if demo %}Illustrative homes support simulations only and are excluded from mixed recommendations.{% endif %}</p>
     {% for id in unavailable %}
       <form class="inlineform" method="post">
@@ -31,8 +31,10 @@
         {% if p.cover %}<img src="{{p.cover}}" alt="Accommodation at {{p.name}}">{% endif %}
         <div>
         <small>{{'Illustrative · ' if p.demo and not p.portfolio}}{{p.locality}}</small>
-        <h2><a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none)}}">{{p.name}}</a></h2>
-        {% if p.changed_offer %}<p role="status">Selected room unavailable. Showing the next matching room.</p>{% endif %}
+        <h2><a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date or none)}}">{{p.name}}</a></h2>
+        {% if p.travel_date %}<small class="block">Move-in · {{p.travel_date}}</small>{% endif %}
+        {% if p.price_changed %}<p role="status">Costs changed. Review the updated offer.</p>{% endif %}
+        {% if p.changed_offer %}<p role="status">Selected room unavailable. {{'Review availability to choose again.' if p.portfolio else 'Showing the next matching room.'}}</p>{% endif %}
         {% if p.outside_filters %}<p>No rooms match the saved filters.</p>{% endif %}
         {% if p.preferred_room or p.outside_filters %}<form method="post">{{token()}}<input type="hidden" name="pg" value="{{p.id}}"><button class="textbtn">Reset room choice</button><input type="hidden" name="action" value="reset-room"></form>{% endif %}
         {% if p.offers and p.bookable %}
@@ -41,8 +43,8 @@
           <button class="fallback-submit">Compare room</button>
         </form>
         {% endif %}
-        <div class="actions">{{booking_link(p)}}<a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none)}}">View details</a>
-        {% if p.portfolio or not p.demo and (not me or me.role=='student') %}{% if p.bookable %}<a href="/pg/{{p.id}}/rooms#enquiry">Ask a question</a>{% endif %}<a href="/pg/{{p.id}}/rooms?intent=visit#enquiry">{{'Schedule a visit' if p.portfolio else 'Request a visit'}}</a>{% endif %}
+        <div class="actions">{{booking_link(p)}}<a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date or none)}}">View details</a>
+        {% if p.portfolio or not p.demo and (not me or me.role=='student') %}{% if p.bookable %}<a href="/pg/{{p.id}}/rooms?unit={{p.offer_id}}#enquiry">Ask a question</a>{% endif %}<a href="/pg/{{p.id}}/rooms?unit={{p.offer_id or ''}}&amp;intent=visit#enquiry">{{'Schedule a visit' if p.portfolio else 'Request a visit'}}</a>{% endif %}
         <form method="post">{{token()}}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{p.id}}"><button class="textbtn" aria-label="Remove {{p.name}}">Remove</button></form></div>
         </div></article>{% endfor %}
     </div>
@@ -67,9 +69,9 @@
                   <th scope="row">{{ label }}</th>
                   {% for p in items %}
                     <td data-home="{{ p.name }}" class="{{'leading-cost' if key in ('rent','initial') and p.bookable and (items|selectattr('bookable')|map(attribute=key)|unique|list|length>1) and p[key]==items|selectattr('bookable')|map(attribute=key)|min}}">
-                      {% if key=='distance' %}{{('%.1f km from '|format(p.distance)) ~ preferred if p.distance is not none else ('No coordinates' if preferred else 'Choose Location priority below')}}
+                      {% if key=='distance' %}{{('%.1f km straight-line from '|format(p.distance)) ~ preferred if p.distance is not none else ('No coordinates' if preferred else 'Choose Location priority below')}}
                       {% elif key=='types' %}{{p.sharing}}{% if p.types and p.types!=p.sharing %} · All types: {{p.types}}{% endif %}
-                      {% elif key=='hygiene' %}{{p.display_stats.hygiene if p.display_stats.hygiene is not none else 'Not rated'}}
+                      {% elif p.self_catering and key in ('hygiene','food_score') %}Self-catering{% elif key=='hygiene' %}{{p.display_stats.hygiene if p.display_stats.hygiene is not none else 'Not rated'}}
                       {% elif key=='fees' and not p.bookable and not p.simulated %}Not listed
                       {% elif key in ['rent','deposit','fees','initial'] %}₹{{ '{:,}'.format(p[key]) }}
                       {% elif key == 'score' %}{{ p.display_score ~ '/100' if p.display_score is not none else score_status(p) }}

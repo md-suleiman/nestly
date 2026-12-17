@@ -8,7 +8,7 @@
     <title>
       {% block title %}Find your student home{% endblock %} · Nestly</title><link rel="icon" href="/static/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/product.css"><link rel="stylesheet" href="/static/market.css"><script defer src="/static/product.js"></script><script defer src="/static/app.js"></script>
   </head>
-  <body data-user="{{me.id if me else ''}}">
+  <body {{'data-catalogue' if portfolio}} data-user="{{me.id if me else ''}}">
     <header>
       <div class="navwrap">
         <a href="/" class="brand" aria-label="Nestly home">
@@ -25,37 +25,40 @@
                                                   href="/explore">{{ icon('compass', 17) }} Explore PGs</a><a class="{{'active' if request.endpoint=='compare'}}" href="/compare">{{ icon('compare', 17) }} Compare<span data-count>{{" (" ~ comparison|length ~ ")" if comparison}}</span>
             </a>
           </nav>
+          {% if portfolio and (not me or me.role=='student' or request.endpoint not in ('dashboard','profile','stay.enquiries','stay.notifications')) %}
+          <div class="folio-nav" role="navigation" aria-label="Your activity">
+            {% for key,label,symbol in [('bookings','My bookings','calendar'),('saved','Saved','heart'),('enquiries','Enquiries','mail'),('notifications','Notifications','bell')] %}
+              <a href="{{url_for('portfolio.hub',tab=key)}}" {{'aria-current=page' if tab==key}}>{{icon(symbol,17)}} <span>{{label}}{% if key=='notifications' %}{% set n=activity.alerts|rejectattr("read")|list|length %}{% if n %} ({{n}}){% endif %}{% endif %}</span></a>
+            {% endfor %}
+          </div>
+          {% endif %}
           <div class="account">
             {% if me %}
-              <a class="bell" href="/notifications" aria-label="Notifications, {{unread}} unread">{{icon('bell',21)}}{% if unread %}<span class="unread">{{unread if unread<10 else '9+'}}</span>{% endif %}</a>
+              {% if not portfolio or me.role!='student' %}<a class="bell" href="/notifications" aria-label="Notifications, {{unread}} unread">{{icon('bell',21)}}{% if unread %}<span class="unread">{{unread if unread<10 else '9+'}}</span>{% endif %}</a>{% endif %}
               <a class="button" href="/dashboard">Dashboard</a>
               <details class="account-menu">
                 <summary aria-label="Profile menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.7 20a7.4 7.4 0 0 1 14.6 0" stroke-linecap="round"/></svg></summary>
                 <div class="menu-items">
                   <b>{{ me.name }}</b><small>{{ me.role|title }} account</small>
-                  <a href="/notifications">Notifications · {{unread}} unread</a>
+                  {% if portfolio and me.role=='student' %}<a href="/notifications">Account updates ({{unread}})</a>{% endif %}
                   <a href="/profile">View profile</a>
                   <a href="/profile?edit=1">Edit profile</a>
                   <form method="post" action="/logout">{{ token() }}<button class="textbtn">Log out</button></form>
                 </div>
               </details>
             {% else %}
-              <a class="loginlink" href="/login">Log in</a><a class="button" href="/register">Sign up</a>
+              {% set resume_query = '?resume=portfolio' if request.endpoint=='portfolio.checkout' else '?resume=rooms&pg=' ~ p.id ~ '&unit=' ~ (p.preferred_room or p.offer_id or '') ~ '&move_in=' ~ move_date if portfolio and p and request.endpoint in ('detail','stay.rooms') else '' %}<a class="loginlink" href="/login{{resume_query}}">Log in</a><a class="button" href="/register{{resume_query}}">Sign up</a>
             {% endif %}
           </div>
         </div>
       </header>
-      {% if portfolio %}
-        <div class="portfolio-strip"><div class="wrap">
-          <span><b>Portfolio</b> · Fictional homes and reviews. Bookings and enquiries stay private to your session.</span>
-          <div class="folio-nav">
-            {% for key,label,symbol in [('bookings','My bookings','calendar'),('saved','Saved PGs','heart'),('enquiries','Enquiries','mail'),('notifications','Notifications','bell')] %}
-              <a href="{{url_for('portfolio.hub',tab=key)}}" {{'aria-current=page' if tab==key}}>{{icon(symbol,16)}} {{label}}{% if key=='notifications' %}{% set n=activity.alerts|rejectattr("read")|list|length %}{% if n %} ({{n}}){% endif %}{% endif %}</a>
-            {% endfor %}
-          </div>
-        </div></div>
+      {% if first_look %}
+      <aside class="welcome-note" aria-label="About this catalogue">
+        <span>These homes and reviews are fictional. You can try booking without a real reservation.</span>
+        <button type="button" aria-label="Dismiss notice" class="textbtn">×</button>
+      </aside>
       {% endif %}
-      {% if (me and (not portfolio or me.role!='student')) or trial_active %}
+      {% if (me and (not portfolio or me.role!='student' and request.endpoint in ('dashboard','profile','stay.enquiries','stay.notifications'))) or trial_active %}
         <div class="shortcuts"><div class="wrap">
           {% if me %}
           {% if me.role=="student" %}<a href="/dashboard#saved">{{icon('heart',16)}} Saved</a>

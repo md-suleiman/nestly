@@ -70,3 +70,15 @@ Selected from the existing downloaded Pexels collection. Photographs illustrate 
 - `13871332.jpg` — [A Bed Near the Window](https://www.pexels.com/photo/a-bed-near-the-window-13871332/).
 - `16889725.jpg` — [Chairs and Table near Window in Room](https://www.pexels.com/photo/chairs-and-table-near-window-in-room-16889725/).
 - `15591111.jpg` — [Clean White Bathroom Sinks](https://www.pexels.com/photo/clean-white-bathroom-sinks-15591111/).
+
+- 35618225.jpg — [Pexels photo 35618225](https://www.pexels.com/photo/35618225/).
+
+- 6180740.jpg — [Pexels photo 6180740](https://www.pexels.com/photo/6180740/).
+
+- 6899357.jpg — [Pexels photo 6899357](https://www.pexels.com/photo/6899357/).
+
+- 26859040.jpg — [Pexels photo 26859040](https://www.pexels.com/photo/26859040/).
+
+- 16436954.jpg — [Pexels photo 16436954](https://www.pexels.com/photo/16436954/).
+
+- 7546279.jpg — [Pexels photo 7546279](https://www.pexels.com/photo/7546279/).

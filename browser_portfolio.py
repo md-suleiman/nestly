@@ -12,29 +12,121 @@ from browser_customer import Journey
 from inventory import today
 from portfolio import first_visit
 
-WIDTHS = (320,360,390,768,1024,1440,1920)
+WIDTHS = (320,360,390,768,1024,1363,1366,1440,1920)
 
 
 class PortfolioJourney(Journey):
     def check(self,p,name,selector=None):
-        expect(p.locator(".portfolio-strip")).to_contain_text("Fictional homes and reviews")
+        expect(p.locator("body[data-catalogue]")).to_be_visible()
+        expect(p.locator(".portfolio-strip")).to_have_count(0)
         text=p.locator("body").inner_text().casefold()
         assert not any(x in text for x in ("simulat","demo student","illustrative","seeded catalogue","practice account","verified resident")),name
         p.wait_for_load_state("load")
         original=p.viewport_size
         for w in WIDTHS:
-            p.set_viewport_size(dict(width=w,height=860))
+            p.set_viewport_size(dict(width=w,height=936 if w==1363 else 900))
+            if self.out and name=="03-explore" and self.width==1440:
+                p.evaluate("window.scrollTo(0,0)")
+                p.wait_for_function("() => [...document.querySelectorAll('.pgcard img')].every(i=>i.getBoundingClientRect().top>=innerHeight || i.naturalWidth)")
+                p.screenshot(path=self.out/f"width-{w}.png",animations="disabled")
+            if name=="03-explore" and w in (1363,1440):
+                p.evaluate("window.scrollTo(0,0)")
+                expect(p.locator(".pgcard a.button").first).to_be_in_viewport(ratio=1)
+            if name=="04-detail" and w<=390:
+                expect(p.locator(".phone-book a.button")).to_be_in_viewport(ratio=1)
+                assert p.evaluate("""() => parseFloat(getComputedStyle(document.body).paddingBottom)
+                    >= document.querySelector('.phone-book').offsetHeight""")
             overflow=p.evaluate("""() => document.documentElement.scrollWidth-innerWidth""")
             assert overflow<=1,(name,w,overflow)
         p.set_viewport_size(original)
         self.capture(p,name,selector,mobile=True)
         print("PASS",name,flush=True)
 
+    def saved_offer(self):
+        """Disposable local account only, including checkout sign-in and slow scripts."""
+        from datetime import date, timedelta
+        import time
+        assert self.origin.startswith("http://127.0.0.1:")
+        day=(date.fromisoformat(today())+timedelta(days=14)).isoformat()
+        p=self.start()
+        password=secrets.token_urlsafe(18)
+        self.link(p,"Sign up")
+        self.signup(p,"student",password)
+        self.logout(p)
+        def slow(route):
+            time.sleep(.5)
+            route.continue_()
+        p.route("**/static/product.js",slow,times=1)
+        self.link(p.locator("header"),"Explore PGs")
+        self.fill(p.locator(".filters"),q="Unlisted Address")
+        self.button(p,"Search PGs")
+        expect(p.locator(".no-results")).to_contain_text("No homes match")
+        self.link(p.locator(".no-results"),"Show all PGs")
+        self.fill(p.locator(".filters"),q="Aster",move_in=day)
+        p.locator("[name=sharing]").select_option("Single")
+        self.button(p,"Search PGs")
+        card=p.locator(".pgcard")
+        expect(card).to_contain_text("31,550")
+        card.locator(".save-control").press("Enter")
+        expect(card.locator(".save-control")).to_have_attribute("aria-pressed","true")
+        self.link(p.locator(".folio-nav"),"Saved")
+        expect(card).to_contain_text("11,050")
+        expect(card).to_contain_text(day)
+        card.locator(".compare-control").click()
+        expect(card.locator(".compare-control")).to_have_attribute("aria-pressed","true")
+        p.locator('header [href="/compare"]').click()
+        expect(p.locator("main")).to_contain_text("31,550")
+        self.link(p.locator(".compare-heads"),"Request booking")
+        room=p.locator(".choice").first
+        expect(room).to_contain_text("202 · Single")
+        room.locator(".bed-option input:enabled").first.check()
+        expect(room.locator("[name=move_in]")).to_have_value(day)
+        self.button(room,"Review booking")
+        self.link(p.locator("header"),"Log in")
+        self.fill(p,email="student-walk@qa.invalid",password=password)
+        self.button(p,"Log in")
+        expect(p.locator("main")).to_contain_text("31,550")
+        expect(p.locator("main")).to_contain_text(day)
+        self.capture(p,"19-selected-single",mobile=True)
+        p.locator("[name=terms]").check()
+        self.button(p,"Send booking request")
+        self.button(p,"Confirm booking")
+        self.link(p.locator("header"),"Saved")
+        self.link(p.locator(".pgcard"),"View details")
+        self.link(p.locator("aside"),"Ask a question")
+        self.fill(p,question="Security deposit, monthly rent and coffee?")
+        self.button(p,"Send enquiry")
+        expect(p.locator(".message-grid")).to_contain_text("31,550")
+        self.link(p.locator("header"),"Dashboard")
+        for label in ("1 My bookings","1 Enquiries and visits","3 Unread updates"):
+            expect(p.locator(".task-links").first).to_contain_text(label)
+        for width in WIDTHS:
+            p.set_viewport_size(dict(width=width,height=845))
+            levels=p.locator(".visitor-activity a").evaluate_all("items=>items.map(el=>el.offsetTop)")
+            assert len(set(levels))==(2 if width<=980 else 1),(width,levels)
+            assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        self.capture(p,"20-activity",mobile=True)
+        assert not self.errors,self.errors
+        p.close()
+        print("PASS saved single, date, login, dashboard counts and slow JavaScript")
+
     def run(self,all_homes):
         p=self.start()
         p.set_default_timeout(45000)
+        expect(p.locator(".welcome-note")).to_contain_text("homes and reviews are fictional")
         self.check(p,"01-home")
+        p.locator(".welcome-note button").press("Enter")
+        expect(p.locator(".welcome-note")).not_to_be_visible()
         self.check(p,"02-cards",".collection")
+        top=p.locator('.category-tabs a',has_text='Top-rated')
+        if self.width<=600:
+            top.tap()
+        else:
+            top.press("Enter")
+        expect(p.locator(".collection .pgcard")).to_have_count(6)
+        self.link(p.locator('.all-link'),"View all 6 PGs →")
+        expect(p.locator(".pgcard")).to_have_count(6)
+        self.link(p.locator("header"),"Home")
         self.fill(p,q="Bengaluru, Kora")
         self.button(p,"Search PGs")
         expect(p.locator(".pgcard")).to_have_count(2)
@@ -54,9 +146,18 @@ class PortfolioJourney(Journey):
         totals=[int(x.split("₹")[-1].replace(",","")) for x in p.locator(".move-cost").all_inner_texts()]
         assert totals and totals==sorted(totals)
         expect(p.locator("[name=sort]")).to_have_value("initial")
+        last=p.locator(".pgcard").last
+        last.scroll_into_view_if_needed()
+        offset=p.evaluate("scrollY")
+        self.link(last,"View details")
+        p.locator('a[data-back]').click()
+        expect(p.locator("[name=sort]")).to_have_value("initial")
+        expect(p.locator(".filters [name=rent]")).to_have_value("10000")
+        p.wait_for_function("y=>Math.abs(scrollY-y)<20",arg=offset,timeout=5000)
         self.link(p.locator("header"),"Explore PGs")
         expect(p.locator(".pgcard")).to_have_count(15)
         expect(p.locator(".pgcard a.button",has_text="Request booking")).to_have_count(15)
+        expect(p.locator(".welcome-note")).to_have_count(0)
         self.check(p,"03-explore")
         cards=p.locator(".pgcard")
         names=cards.locator("h3").all_inner_texts()
@@ -70,6 +171,12 @@ class PortfolioJourney(Journey):
             assert len(set(photos))==3 and not set(photos)&paths,name
             paths.update(photos)
             assert 8<=p.locator(".review-item").count()<=20
+            assert p.locator(".review-item:visible").count()==3
+            if all_homes:
+                for width in WIDTHS:
+                    p.set_viewport_size(dict(width=width,height=900))
+                    assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),(name,width)
+                p.set_viewport_size(dict(width=self.width,height=900))
             if name==names[0]:
                 self.check(p,"04-detail")
                 p.locator(".gallery-main").click()
@@ -78,6 +185,8 @@ class PortfolioJourney(Journey):
                 p.keyboard.press("Escape")
                 self.check(p,"06-reviews","#reviews")
                 self.check(p,"07-feedback","#review-list")
+                p.locator("#all-reviews").click()
+                assert p.locator(".review-item:visible").count()==p.locator(".review-item").count()
                 p.locator("#review-list summary").first.click()
                 p.locator("#review-order").select_option("low")
                 p.locator("#review-filter").select_option("4")
@@ -104,7 +213,7 @@ class PortfolioJourney(Journey):
         expect(p.locator(".match-panel")).to_contain_text("Highest Trust Score")
         p.reload()
         expect(p.locator(".compare-heads article")).to_have_count(2)
-        self.link(p.locator(".folio-nav"),"Saved PGs")
+        self.link(p.locator(".folio-nav"),"Saved")
         expect(p.locator(".pgcard")).to_have_count(1)
         self.check(p,"10-saved")
         self.link(p.locator(".pgcard"),"View details")
@@ -115,9 +224,19 @@ class PortfolioJourney(Journey):
         p.locator(".message-grid a",has_text="Select room").first.click()
         p.locator('a[data-intent="visit"]').click()
         self.fill(p,question="Can I visit in the afternoon?",visit=first_visit())
+        p.locator("#enquiry select[name=slot]").select_option("15:00")
         self.button(p,"Send enquiry")
         expect(p.locator("main")).to_contain_text("Visit scheduled")
+        expect(p.locator(".message-grid")).to_contain_text("Visit times (IST)")
         self.check(p,"11-enquiries")
+        expect(p.locator(".message-grid")).to_contain_text("15:00 IST")
+        p.locator(".message-grid summary").click()
+        p.locator(".message-grid select[name=slot]").select_option("17:30")
+        self.button(p,"Reschedule visit")
+        expect(p.locator(".message-grid")).to_contain_text("17:30 IST")
+        p.locator(".message-grid summary").click()
+        self.button(p,"Cancel visit")
+        expect(p.locator(".message-grid")).to_contain_text("Visit cancelled")
         self.link(p.locator("header"),"Explore PGs")
         self.link(first,"Request booking")
         self.check(p,"12-rooms")
@@ -151,6 +270,8 @@ class PortfolioJourney(Journey):
         self.check(p,"18-cancelled")
         self.link(p.locator("main"),"Select room")
         expect(p.locator(".bed-option input").first).to_be_enabled()
+        self.link(p.locator(".folio-nav"),"My bookings")
+        expect(p.locator("main")).to_contain_text("Cancelled")
         self.link(p.locator("header"),"Home")
         expect(p.locator("main")).to_contain_text("Recently viewed")
         assert not self.errors,self.errors
@@ -175,7 +296,10 @@ if __name__=="__main__":
         try:
             with pw.chromium.launch(channel="chrome") as browser:
                 walk=PortfolioJourney(browser,origin,sys.argv[1],int(sys.argv[2]))
-                walk.run("--quick" not in sys.argv)
+                if "--offer-only" not in sys.argv:
+                    walk.run("--quick" not in sys.argv)
+                if not live and "--quick" not in sys.argv:
+                    walk.saved_offer()
         finally:
             if not live:
                 server.shutdown()

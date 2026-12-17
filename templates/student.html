@@ -8,7 +8,7 @@
       <a class="button" href="/explore">Explore PGs</a><a class="outline" href="/compare">Compare homes</a>
     </div>
     {% if portfolio %}
-    <div class="task-links">
+    <div class="task-links visitor-activity">
       <a href="/my-stays">{{icon('calendar',20)}} <b>{{activity.bookings|length}}</b> My bookings</a>
       <a href="#saved">{{icon('heart',20)}} <b>{{saved|length}}</b> Saved homes</a>
       <a href="/my-stays?tab=enquiries">{{icon('mail',20)}} <b>{{activity.enquiries|length}}</b> Enquiries and visits</a>
@@ -51,7 +51,7 @@
     </section>
     <section class="panel">
       <h2>{{icon("shield",20)}} Your residency requests</h2>
-      {% for v in activity %}
+      {% for v in residency_requests %}
         <div class="entry">
           <a href="/pg/{{v.id}}#residency-request"><b>{{v.name}}</b></a>
           <span class="state" data-state="{{v.status}}">{{v.status|title}}</span><small class="block">Submitted {{v.submitted_at or 'before date tracking began'}}</small>

@@ -30,7 +30,7 @@
     </div>
     {% endif %}
   </div>
-  <div class="anchors">{% for id,name in [('overview','Overview'),('rooms','Rooms'),('facilities','Facilities'),('reviews','Reviews'),('trust-score','Trust Score'),('location','Location')] %}<a href="#{{id}}">{{name}}</a>{% endfor %}</div>
+  <div class="anchors">{% for id,name in [('overview','Overview'),('rooms','Rooms'),('facilities','Facilities'),('trust-score','Trust Score'),('reviews','Reviews'),('location','Location')] %}<a href="#{{id}}">{{name}}</a>{% endfor %}</div>
   <div class="listing-columns">
   <aside class="price-panel panel">
     {% if p.demo and not p.portfolio %}<span class="fiction-note">Illustrative · No real accommodation</span>{% endif %}
@@ -45,11 +45,13 @@
       <div><dt>{{'First month total' if p.bookable or p.demo else 'Rent + deposit'}}</dt><dd>₹{{'{:,}'.format(p.initial)}}</dd></div>
     </dl>
     {% if not p.active_booking and p.bookable and (p.portfolio or not p.demo and (not me or me.role=='student')) %}<label>Move-in date<input id="panel-date" type="date" min="{{today}}" value="{{move_date or [today,p.next_date]|max}}"></label>{% endif %}
+    {% if p.portfolio and p.changed_offer %}<p role="status">Your chosen room isn’t available for this date. Please choose another offer.</p>
+    {% elif p.price_changed %}<p role="status">The costs changed. Review the current price before continuing.</p>{% endif %}
     {{booking_link(p)}}
-    {% if p.managed and move_date %}<small class="block">Availability by {{move_date}} · <a href="/pg/{{p.id}}/rooms">Other dates</a></small>{% endif %}
+    {% if p.managed and move_date %}<small class="block">Availability by {{move_date}} · <a href="/pg/{{p.id}}/rooms{{'?dates=any' if p.portfolio}}">Other dates</a></small>{% endif %}
     {% if p.portfolio or not p.demo %}
       {% if p.bookable and (not me or me.role=="student") %}<h3>Contact owner</h3>{% endif %}
-      {% if p.portfolio or not me or me.role=='student' %}<div class="actions"><a href="/pg/{{p.id}}/rooms?intent=question#enquiry">Ask a question</a><a href="/pg/{{p.id}}/rooms?intent=visit#enquiry">{{'Schedule a visit' if p.portfolio else 'Request a visit'}}</a></div>{% endif %}
+      {% if p.portfolio or not me or me.role=='student' %}<div class="actions"><a href="/pg/{{p.id}}/rooms?{% if p.portfolio and p.offer_id %}unit={{p.offer_id}}&amp;{% endif %}intent=question#enquiry">Ask a question</a><a href="/pg/{{p.id}}/rooms?{% if p.portfolio and p.offer_id %}unit={{p.offer_id}}&amp;{% endif %}intent=visit#enquiry">{{'Schedule a visit' if p.portfolio else 'Request a visit'}}</a></div>{% endif %}
       {% if p.publish and not practice_account %}<a class="outline" data-contact="{{p.id}}" data-csrf="{{session.csrf}}" href="mailto:{{p.contact|urlencode}}">{{icon('mail',16)}} Email owner</a><small class="block">{{p.contact}} · Admin-checked address</small>{% endif %}
     {% endif %}
   </aside>
@@ -59,7 +61,7 @@
       {% if p.rules %}<h3>House rules</h3><p class="house-rules">{{p.rules}}</p>{% endif %}
       <h3 id="facilities">Facilities</h3>
       <div class="amenities">{% for f in p.amenities %}<span>{{icon(f,19)}} {{f}}</span>{% else %}<small>No facilities listed.</small>{% endfor %}</div>
-      <div class="twocol"><div><h3>{{icon('food',18)}} Meals</h3><p>{{p.food}}</p></div><div><h3>{{icon('shield',18)}} Safety</h3><p>{{p.safety}}</p></div></div>
+      <div class="twocol"><div><h3>{{icon('food',18)}} {{'Self-catering' if p.self_catering else 'Meals'}}</h3><p>{{p.food}}</p></div><div><h3>{{icon('shield',18)}} Safety</h3><p>{{p.safety}}</p></div></div>
     </section>
     <section id="rooms" class="listing-section">
       <h2>{{'Simulated room options' if p.demo and not p.portfolio else 'Rooms and availability'}}</h2>
@@ -74,12 +76,11 @@
         </article>{% endif %}
       {% else %}<p>The owner has not published individual beds or cancellation terms. Ask about availability before making plans.</p>{% endfor %}
     </section>
-    {% include 'reviews.html' %}
     <section class="listing-section trustbox" id="trust-score">
       <h3>{{ icon("shield") }} Trust Score</h3>
       {% if p.display_score is not none %}
         <strong class="score">{{p.display_score}}</strong> / 100
-        <p>{{'Based on feedback for this home.' if p.portfolio else 'Illustrative score based on seeded catalogue feedback.' if p.demo else 'Based on approved reviews and verified resident evidence.'}} Each category contributes 20%.</p>
+        <p>{{'Based on feedback for this home.' if p.portfolio else 'Illustrative score based on seeded catalogue feedback.' if p.demo else 'Based on approved reviews and verified resident evidence.'}} {{'Self-catering · The four applicable categories contribute 25% each.' if p.self_catering else 'Each category contributes 20%.'}}</p>
         {% for key,n in (p.presentation_parts if p.demo else p.parts).items() %}
           {% if n is not none %}<div class="line"><small>{{key}}</small><b>{{n}} / 100</b></div><progress max="100" value="{{n}}" aria-label="{{key}}"></progress>{% endif %}
         {% endfor %}
@@ -91,6 +92,7 @@
       {% endif %}
       <a href="/trust">Full scoring method</a>
     </section>
+    {% include 'reviews.html' %}
     <section class="listing-section" id="location">
       <h2>Location</h2><p>{{'Illustrative address · ' if p.demo and not p.portfolio}}{% if not p.portfolio %}{{p.address}}, {% endif %}{{p.locality}}, {{p.city}}</p>
       <a class="outline" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/search?query={{((p.locality ~ ', ' ~ p.city) if p.demo else (p.address ~ ', ' ~ p.locality ~ ', ' ~ p.city))|urlencode}}">View {{'locality' if p.demo else 'address'}} on map ↗</a>

@@ -30,7 +30,7 @@
       <h2>Move-in costs</h2>
       {% with cost=k.cost %}{% include "cost.html" %}{% endwith %}
       {% if k.status=='accepted' %}
-      <p class="quiet-note">This portfolio booking won’t reserve a real room or take payment.</p>
+
       <form method="post">{{token()}}<input type="hidden" name="action" value="confirm"><button>Confirm booking</button></form>
       {% endif %}
       {% if k.status in ('accepted','confirmed') %}
@@ -60,10 +60,22 @@
     <div class="message-grid">
     {% for m in data.enquiries %}
       <article class="panel" id="{{m.ref}}">
-        <div class="line"><h2><a href="/pg/{{m.pg}}">{{m.name}}</a></h2><span class="state" data-state="approved">{{'Visit scheduled' if m.visit else 'Answered'}}</span></div>
+        <div class="line"><h2><a href="/pg/{{m.pg}}">{{m.name}}</a></h2><span class="state" data-state="{{'cancelled' if m.cancelled else 'approved'}}">{{'Visit cancelled' if m.cancelled else 'Past visit' if visit_passed(m) else 'Visit scheduled' if m.visit else 'Answered'}}</span></div>
         <small>{{m.created}}</small><p>{{m.question}}</p>
-        <div class="quiet-note"><b>Owner response</b><br>{{m.response}}</div>
-        <div class="actions"><a class="outline" href="/pg/{{m.pg}}/rooms#enquiry">Ask another question</a><a href="/pg/{{m.pg}}/rooms">Select room →</a></div>
+        {% if m.visit %}
+        <p>{{icon('calendar',16)}} {{m.visit}} · {{m.slot or '16:00'}} IST</p>
+        {% if not m.cancelled and not visit_passed(m) %}<details><summary>Manage visit</summary>
+          <form method="post" action="{{url_for('portfolio.change_visit',ref=m.ref)}}">
+            {{token()}}
+            <label>New date<input type="date" min="{{first_visit}}" name="visit" required value="{{m.visit}}"></label>
+            <label>Time (IST)<select name="slot" required><option value="">Choose time</option>{% for slot in visit_slots %}<option>{{slot}}</option>{% endfor %}</select></label>
+            <button name="action" value="reschedule">Reschedule visit</button>
+          </form>
+          <form method="post" action="{{url_for('portfolio.change_visit',ref=m.ref)}}" data-confirm="Cancel this visit?">{{token()}}<button class="outline" name="action" value="cancel">Cancel visit</button></form>
+        </details>{% endif %}
+        {% endif %}
+        {% if m.response and not m.response.startswith('Your visit is scheduled for ') %}<div class="quiet-note"><b>Owner response</b><br>{{m.response}}</div>{% endif %}
+        <div class="actions"><a class="outline" href="/pg/{{m.pg}}/rooms?unit={{m.unit or ''}}#enquiry">Ask another question</a><a href="/pg/{{m.pg}}/rooms?unit={{m.unit or ''}}">Select room →</a></div>
       </article>
     {% else %}<p>Questions and scheduled visits will appear here when you contact a property.</p>{% endfor %}
     </div>

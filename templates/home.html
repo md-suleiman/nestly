@@ -27,16 +27,19 @@
   <div class="wrap discover">
 
     {% if portfolio %}
-    {% for title,group in sections if group %}
-    <section class="collection">
-      <div class="line sectiontitle">
-        <h2>{{title}}</h2>
-        {% if loop.first %}<a class="outline" href="/explore">Explore all PGs →</a>{% endif %}
+    {% set current=category if category in sections else 'recommended' %}
+    {% set title,group=sections[current] %}
+    <section id="homes" class="collection">
+      <div class="category-tabs" role="navigation" aria-label="Browse PGs">
+        {% for key,(label,homes) in sections.items() if key!='recent' or homes %}
+          <a href="{{url_for('home',collection=key,_anchor='homes')}}" {{'aria-current=page' if key==current}}>{{label}} <span>{{homes|length}}</span></a>
+        {% endfor %}
       </div>
-      <div class="grid">{% for p in group %}{{card(p,title=='Recommended PGs')}}{% endfor %}</div>
+      {% if group %}<div class="all-link"><a class="textbtn" href="{{url_for('explore',collection=current,move_in=move_date or none)}}">View all {{group|length}} PGs →</a></div>{% endif %}
+      <div class="grid">{% for p in group %}{{card(p,loop.index<=3)}}{% else %}
+        <p class="empty">No matching homes right now. <a href="/explore">Explore all PGs</a></p>
+      {% endfor %}</div>
     </section>
-    {% endfor %}
-    <div class="center"><a class="outline" href="/explore">View all PGs</a></div>
     {% elif not items %}{% include "opening.html" %}
     {% else %}<div class="line sectiontitle">
       <div>
