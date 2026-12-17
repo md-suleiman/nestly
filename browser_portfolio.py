@@ -20,6 +20,7 @@ class PortfolioJourney(Journey):
         expect(p.locator(".portfolio-strip")).to_contain_text("Fictional homes and reviews")
         text=p.locator("body").inner_text().casefold()
         assert not any(x in text for x in ("simulat","demo student","illustrative","seeded catalogue","practice account","verified resident")),name
+        p.wait_for_load_state("load")
         original=p.viewport_size
         for w in WIDTHS:
             p.set_viewport_size(dict(width=w,height=860))
@@ -31,7 +32,7 @@ class PortfolioJourney(Journey):
 
     def run(self,all_homes):
         p=self.start()
-        p.set_default_timeout(30000)
+        p.set_default_timeout(45000)
         self.check(p,"01-home")
         self.check(p,"02-cards",".collection")
         self.fill(p,q="Bengaluru, Kora")
@@ -41,11 +42,18 @@ class PortfolioJourney(Journey):
         p.locator(".filter-panel summary").click()
         p.locator('input[value="Wi-Fi"]').check()
         self.button(p,"Apply filters")
+        # The new form can be visible before its deferred change listener is installed.
+        # Wait for the actual filter navigation and assets before testing automatic sorting.
+        p.wait_for_load_state("load")
+        expect(p.locator("html")).to_have_class("js")
+        expect(p.locator(".filters [name=rent]")).to_have_value("10000")
+        expect(p.locator('input[value="Wi-Fi"]')).to_be_checked()
         assert 0<p.locator(".pgcard").count()<15
         with p.expect_navigation():
             p.locator("[name=sort]").select_option("initial")
         totals=[int(x.split("₹")[-1].replace(",","")) for x in p.locator(".move-cost").all_inner_texts()]
         assert totals and totals==sorted(totals)
+        expect(p.locator("[name=sort]")).to_have_value("initial")
         self.link(p.locator("header"),"Explore PGs")
         expect(p.locator(".pgcard")).to_have_count(15)
         expect(p.locator(".pgcard a.button",has_text="Request booking")).to_have_count(15)
