@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% macro control(kind,id,choices) %}
-  <form method="post" class="mod" action="/admin/{{ kind }}/{{ id }}">{{ token() }}{% for val,txt in choices %}
+  <form method="post" class="mod" action="/admin/{{ kind }}/{{ id }}">{{ token() }}
+    {% if kind=='listing' %}<label class="owner-message">Feedback to owner (required for rejection)<input name="feedback" maxlength="600"></label>{% endif %}
+    {% for val,txt in choices %}
     <button class="outline" name="action" value="{{ val }}">{{ txt }}</button>
 {% endfor %}
 </form>
@@ -24,7 +26,7 @@
           <p>{{ p.address }}, {{ p.locality }}, {{ p.city }} · ₹{{ p.rent }} rent · ₹{{ p.deposit }} deposit</p>
           <details>
             <summary>Review listing information</summary>
-            <p>{{ p.description }}</p>
+            <p>{{ p.description }}</p>{% if p.rules %}<p>House rules · {{p.rules}}</p>{% endif %}
             <p>{{ p.food }} {{ p.safety }}</p>
             <p>{{ p.facilities }} · {{ p.rooms }} rooms · {{ p.contact }}</p>
             {% for img in g.db.execute("select path from photos where pg=? and source='owner'",(p.id,)) %}
@@ -35,6 +37,8 @@
           </details>
           <details>
             <summary>Owner and contact check · {{'Checked' if p.verified_by else 'Pending'}}</summary>
+            {% if p.proof %}<p>{{p.authority}} · <a href="/admin/ownership/{{p.id}}" target="_blank" rel="noopener">Open private ownership document</a></p>
+            {% elif not demo %}<p>Ask the owner to submit proof of authority before approval.</p>{% endif %}
             <p>{{p.manager}} · Account {{p.owner_email}} · Listing {{p.contact}}</p>
             <p>Confirm identity, authority to list and access to this mailbox independently. Public email also requires owner opt-in.</p>
             <form method="post" action="/admin/contacts/{{p.id}}/verify">{{token()}}<input type="hidden" name="contact" value="{{p.contact}}">

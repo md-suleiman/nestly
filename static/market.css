@@ -1,0 +1,104 @@
+/* Shared marketplace surfaces */
+:root { --ink-green:#123f35; --edge:#d6e2dc; --leaf:#17634f; --wash:#eff6f1; }
+body { text-rendering:optimizeLegibility; }
+:focus-visible { outline:3px solid #bd6217; outline-offset:3px; }
+main { min-height:56vh; }
+main :is(h1,h2,h3) { text-wrap:balance; overflow-wrap:anywhere; }
+main :is(small,p,li,summary), .menu-items b { overflow-wrap:anywhere; }
+.hero h1 { font-size:clamp(2.4rem,4.3vw,4rem); letter-spacing:-.045em; }
+.hero h1 em { margin-left:.03em; }
+.hero .popular a { padding:6px 12px; border-color:#ffffff78; }
+.hero .mainsearch :is(label,button):focus-within { outline:2px solid #287760; outline-offset:2px; border-radius:5px; }
+.hero .mainsearch button:focus-visible { outline-color:#c66a28; }
+.opening { display:flex; justify-content:center; align-items:center; gap:clamp(25px,5vw,90px); padding:clamp(32px,4.8vw,80px) 0; }
+.opening h2 { margin:0; font-size:clamp(1.4rem,2vw,1.95rem); letter-spacing:-.035em; }
+.opening p { margin:10px 0 20px; line-height:1.55; max-width:48ch; color:#49615c; }
+.opening>svg { width:clamp(210px,23vw,350px); flex:none; }
+.opening .actions { gap:20px; }
+.opening .actions a { display:inline-flex; align-items:center; gap:8px; font-weight:600; }
+.opening .actions a:not(.button) { color:var(--leaf); font-size:.93rem; }
+.pgcard .move-cost { display:block; margin-top:4px; color:var(--ink-green); }
+.pgcard .rating,.trustpill { font-variant-numeric:tabular-nums; }
+.pgcard .card-actions :is(.button,button) { min-height:42px; }
+.pgcard .card-actions .button { line-height:1.3; }
+.pgcard .cardbody { gap:8px; }
+.pgcard .cardfoot { align-items:flex-start; }
+.leading-cost { background:#e5f4e7; font-weight:700; color:#174637; }
+@media(min-width:780px) {
+  .grid:not(.review-scores)>.pgcard:only-child { max-width:465px; }
+  .pgcard .cardphoto img { transition:transform .2s ease; }
+  .pgcard .cardphoto:hover img { transform:scale(1.03); }
+  .price-panel { max-height:calc(100dvh - 36px); overflow:auto; scrollbar-width:thin; }
+}
+.price-panel .selected-room { background:var(--wash); color:var(--ink-green); padding:10px; line-height:1.5; font-size:.92rem; }
+.price-panel h3 { margin:1.2rem 0 .25rem; font-size:1rem; }
+.price-panel input { margin:4px 0 12px; }
+.house-rules,.review-body { white-space:pre-line; }
+#review-list { display:grid; gap:16px; margin-block:12px; }
+#review-list .review-item { background:white; padding:clamp(15px,2vw,26px); border:1px solid var(--edge); border-radius:12px; }
+#review-list .review-author { margin-bottom:10px; }
+#review-list .review-body { font-size:1rem; line-height:1.68; color:#203e37; margin-block:14px; }
+#review-list .deposit-note { background:#f3f7f5; border-left:3px solid #89b7a3; border-radius:4px; }
+#review-list .disputed { background:#fff5e9; border-color:#db9f53; }
+#review-list .subratings span { background:none; border:1px solid var(--edge); padding:5px 10px; font-size:.86rem; border-radius:6px; }
+.stars[role=img] { display:inline-flex; align-items:center; vertical-align:middle; gap:1px; }
+.overall .stars>svg { width:21px; height:21px; }
+.read-rest { font-size:.95em; text-decoration:underline; }
+#recovery-code { display:block; overflow-wrap:anywhere; background:var(--wash); padding:15px; user-select:all; }
+.authority { margin:15px 0; padding:16px; background:var(--wash); border:1px solid var(--edge); border-radius:10px; min-width:0; }
+.authority legend { padding:0 6px; font-weight:700; }
+.mod .owner-message { flex:1 1 100%; max-width:560px; }
+.progress { list-style:none; display:flex; gap:4px; padding:0; margin:28px 0 18px; }
+.progress li { flex:1; min-width:0; border-top:4px solid var(--edge); padding:10px 2px 0; color:#526660; font-size:.91rem; }
+.progress li.reached { border-color:#62a58a; color:var(--ink-green); }
+.progress li[aria-current] { font-weight:700; color:#11473b; border-color:#11473b; }
+.overview .task-links a { border-radius:9px; transition:background .15s ease; }
+.overview .task-links a:hover { background:var(--wash); }
+.owner-listing h3 { margin-block:12px 4px; }
+.owner-listing .owner-feedback .entry { padding:16px; border:1px solid var(--edge); border-radius:8px; margin-top:12px; }
+.owner-listing .owner-feedback .entry p { margin-bottom:0; }
+.booking-row :is(.actions,h3) { min-width:0; }
+.admin-stats span { line-height:1.3; }
+@media(max-width:780px) {
+  html { scroll-padding-bottom:90px; }
+  .opening { flex-direction:column; text-align:center; padding-block:26px; gap:14px; }
+  .opening .actions { justify-content:center; gap:14px; }
+  .opening>svg { width:min(54vw,230px); }
+  .hero .popular a { padding:8px; }
+  .price-panel { max-height:none; }
+  .hero h1 { font-size:clamp(1.95rem,8.9vw,2.8rem); }
+  .progress { flex-direction:column; margin-block:16px; }
+  .progress li { border-top:0; border-left:4px solid var(--edge); padding:5px 12px; }
+  .task-links a { overflow-wrap:anywhere; }
+  .phone-book { padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
+}
+@media(max-width:400px) {
+  .hero .popular b { display:none; }
+  .hero .popular { gap:6px; }
+  .hero .popular a { font-size:.78rem; }
+  .opening .actions { flex-direction:column; }
+  .pgcard .card-actions .button { width:100%; }
+}
+/* Make primary actions easy to scan on the smallest cards and phones. */
+.overview .task-links { gap:9px; background:none; border:none; }
+.overview .task-links a { border:1px solid var(--edge); }
+.overview .task-links b { margin-right:0; }
+.pgcard .mini-ratings:empty { display:none; }
+.pgcard .card-actions { display:grid; grid-template-columns:1fr auto; align-items:center; }
+.pgcard .card-actions .button { grid-column:1/-1; grid-row:1; width:100%; font-size:.93rem; }
+.pgcard .card-actions>a:first-child { justify-self:start; }
+@media(min-width:1100px) {
+  .compare-heads article { max-width:100%; }
+  .compare-heads article:only-child { max-width:520px; }
+  .compare-heads img { height:190px; }
+}
+@media(max-width:600px) {
+  .review-author .stars>svg { width:16px; height:16px; }
+  .listing .previews figcaption { display:none; }
+  .listing .title-row .actions { gap:8px; }
+  .listing .title-row .outline { padding-inline:10px; font-size:.86rem; }
+  .phone-book .button { min-height:44px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { transition:none!important; scroll-behavior:auto!important; animation:none!important; }
+}

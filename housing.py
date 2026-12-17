@@ -71,12 +71,13 @@ def booking_notice(bid, student, owner, text, demo, system=False):
 
 
 def expire():
-    run("update simulations set status='expired', expires=null where expires<=?",now())
+    if g.get("fixtures"):
+        run("update simulations set status='expired', expires=null where expires<=?",now())
     # Writers are serialized. Reads also exclude elapsed holds in the live inventory join.
     for b in rows(
         """select k.id,k.student,p.owner,p.demo from bookings k join beds b on b.id=k.bed
-                 join rooms r on r.id=b.room join pgs p on p.id=r.pg where k.expires<=?""",
-        now(),
+                 join rooms r on r.id=b.room join pgs p on p.id=r.pg where k.expires<=? and (p.demo=0 or ?=1)""",
+        now(),int(g.get("fixtures",False)),
     ):
         run("update bookings set status='expired',expires=null where id=?", b["id"])
         booking_notice(
@@ -299,7 +300,7 @@ def choose(pid):
     session["draft"]=draft
     if catalogue.example(p):
         session.setdefault("trial_key",secrets.token_urlsafe(32))
-    elif not g.user:
+    elif not g.user and not request.form.get("review"):
         return redirect(url_for("login",resume="booking"))
     return redirect(url_for("stay.checkout"))
 
@@ -311,7 +312,7 @@ def checkout():
         abort(409,"This booking step is no longer active. Check your bookings before starting again.")
     p,r,bed=current_offer(draft)
     trial=catalogue.example(p)
-    if not trial and not g.user:
+    if not trial and not g.user and request.method=="POST":
         return redirect(url_for("login",resume="booking"))
     if request.method=="POST":
         if request.form.get("nonce")!=draft["nonce"]:
@@ -324,6 +325,8 @@ def checkout():
 
 def student_home(pid):
     p = property_for(pid)
+    if catalogue.example(p):
+        abort(403)
     if bool(p["demo"]) != shared_account(g.user):
         abort(403)
     return p
@@ -752,6 +755,10 @@ def verify_contact(pid):
     p = one("select * from pgs where id=? and demo=0", pid)
     if not p:
         abort(404)
+    if not g.get("fixtures") and request.form.get("decision")=="verify":
+        proof=one("select proof from listing_profiles where pg=?",pid)
+        if not proof or not proof["proof"]:
+            abort(409,"The owner must submit an ownership document before verification.")
     if field("contact") != p["contact"]:
         abort(409, "The contact address changed. Review the listing again.")
     verify = field("decision")

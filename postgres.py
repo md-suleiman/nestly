@@ -32,7 +32,6 @@ def open_database():
 
 
 def migrate():
-    import model
 
     with psycopg.connect(
         os.environ["DATABASE_URL"], row_factory=dict_row, connect_timeout=8
@@ -49,9 +48,7 @@ def migrate():
                 "insert into users(name,email,password,role) values(?,?,?,?)",
                 ("Administrator", email, generate_password_hash(password), "admin"),
             )
-        model.seed_production_sample_catalogue(db)
         db.execute(Path(__file__).with_name("housing.sql").read_text())
-        model.seed_workspace_room(db)
 
 
 if __name__=="__main__":

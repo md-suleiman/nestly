@@ -1,0 +1,26 @@
+<section class="opening">
+  <svg viewBox="0 0 288 160" aria-hidden="true" fill="none" stroke="#205849" stroke-linejoin="round" stroke-linecap="round" stroke-width="2">
+    <path d="M61 138a94 94 0 1 1 170 0Z" fill="#e2f0e6" stroke="none"/>
+    <circle cx="210" cy="37" r="18" fill="#f5bb73" stroke="none"/>
+    <path d="M18 139H6m274 0h-12M22 139h240M61 40h41m-31 0a9 9 0 0118 0" />
+    <path fill="#9ac6b2" d="M42 139V80h58v59m83 0V61h46v78"/>
+    <path fill="#fffdf6" d="M132 22l56 47v70H77V69Z"/>
+    <path fill="#26745c" d="M67 69l65-55 65 55-6 7-59-50-59 50Z"/>
+    <path fill="#e9b374" d="M119 139v-30a13 13 0 0126 0v30"/>
+    <circle cx="132" cy="58" r="9" fill="#fee0a2"/>
+    <path fill="#c5e2dc" d="M90 80h16v21H90zm68 0h16v21h-16zm0 30h16v16h-16zm-68 0h16v16H90z"/>
+    <path d="M119 79h26m-84 12v9m0 9v9m144-45v10m12-10v10m-12 11v10m12-10v10m-79 16v2"/>
+    <path fill="#6da990" d="M245 123c27 0 11-48 0-48s-27 48 0 48ZM40 119c18 0 17-24 6-27 4-23-23-22-20 1-12 8-5 26 14 26Z"/>
+    <path d="M245 139v-34m0 8 6-7M37 139V97m0 14-6-6"/>
+    <path d="M34 147h35m15 0h9m112 0h36"/>
+  </svg>
+  <div>
+    <h2>No PGs listed yet</h2>
+    <p>Homes will appear here after we check each listing and its owner. {{'Manage a PG? Submit your property for review.' if not me or me.role=='owner'}}</p>
+    <div class="actions">
+      {% if not me or me.role=='owner' %}<a class="button" href="{{'/owner/new' if me else '/register?role=owner'}}">{{icon('home',17)}} List your PG</a>
+      {% elif me.role=='admin' %}<a class="outline" href="/dashboard#listings">Review listings</a>{% endif %}
+      <a href="/trust">How Trust Scores work {{icon('shield',16)}}</a>
+    </div>
+  </div>
+</section>

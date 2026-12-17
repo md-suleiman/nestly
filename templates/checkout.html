@@ -20,11 +20,12 @@
     <div class="panel">
       <h2>Cost per bed</h2>
       {% with cost=r %}{% include 'cost.html' %}{% endwith %}
-      <form method="post">{{token()}}<input type="hidden" name="nonce" value="{{draft.nonce}}">
+      {% if not me and not trial %}<p>Sign in to send your request. We’ll keep this bed and date selected.</p><a class="button" href="/login?resume=booking">Sign in to continue</a>
+      {% else %}<form method="post">{{token()}}<input type="hidden" name="nonce" value="{{draft.nonce}}">
         <label class="check"><input type="checkbox" name="terms" value="yes" required>I agree to the costs, deposit and cancellation terms.</label>
         <button>{{'Send simulated request' if trial else 'Send booking request'}}</button>
         <small class="block">No payment is taken. A request still needs approval and confirmation.</small>
-      </form>
+      </form>{% endif %}
     </div>
   </div>
 </div>

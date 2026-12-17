@@ -63,7 +63,8 @@ if (REMOTE or HOSTED) and not secret:
     raise RuntimeError("Set NESTLY_SECRET_KEY before deployment.")
 app = Flask(__name__)
 app.register_blueprint(housing.bp)
-app.register_blueprint(catalogue.bp)
+if DEMO:
+    app.register_blueprint(catalogue.bp)
 app.config.update(SECRET_KEY=secret or private_key("session.key"),
                   MAX_CONTENT_LENGTH=4*1024*1024, SESSION_COOKIE_HTTPONLY=True,
                   SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=HOSTED or os.getenv("NESTLY_COOKIE_SECURE")=="1")
@@ -81,8 +82,17 @@ if not REMOTE:
 
 @app.before_request
 def prepare():
+    g.fixtures = DEMO
     if request.endpoint == "static":
+        if not DEMO and request.path.startswith("/static/images/") and request.path != "/static/images/hero.jpg":
+            abort(404)
         return
+    if not DEMO:
+        if request.endpoint in {"practice_review","practice_photo","practice_media"}:
+            abort(404)
+        if "trial_key" in session:
+            for key in ("trial_key","trial_role","draft","_flashes"):
+                session.pop(key,None)
     if "csrf" not in session:
         session["csrf"] = secrets.token_urlsafe(32)
     if request.method == "POST" and not hmac.compare_digest(
@@ -94,7 +104,8 @@ def prepare():
     g.db = database()
     write = request.method == "POST"
     sweep = not write and (request.endpoint == "dashboard" or request.blueprint=="stay") and one(
-        "select id from bookings where expires<=? limit 1",housing.now())
+        """select k.id from bookings k join beds b on b.id=k.bed join rooms r on r.id=b.room
+           join pgs p on p.id=r.pg where k.expires<=? and (p.demo=0 or ?=1) limit 1""",housing.now(),int(DEMO))
     if write or sweep:
         g.db.execute("select pg_advisory_xact_lock(615272)" if REMOTE else "BEGIN IMMEDIATE")
         housing.expire()
@@ -102,16 +113,23 @@ def prepare():
             g.db.commit()
     g.user = one("""select u.id,u.role,u.name,u.email,u.demo from users u
         left join session_epochs e on e.account=u.id
-        where u.id=? and u.active=1 and coalesce(e.epoch,0)=?""",
-        session.get("uid"),session.get("epoch",0))
+        where u.id=? and u.active=1 and coalesce(e.epoch,0)=? and (u.demo=0 or ?=1)""",
+        session.get("uid"),session.get("epoch",0),int(DEMO))
+    if not DEMO and session.get("compare"):
+        ids=session["compare"]
+        visible_ids={r["id"] for r in rows("select id from pgs where demo=0 and id in ("+
+                     ",".join("?" for _ in ids)+")",*ids)}
+        if len(visible_ids)!=len(ids):
+            session["compare"]=[x for x in ids if x in visible_ids]
+            session["compare_rooms"]={k:v for k,v in session.get("compare_rooms",{}).items() if int(k) in visible_ids}
     if write and g.user:
         if request.files:
             throttle("upload",g.user["id"],30)
         if request.endpoint=="report":
             throttle("report",g.user["id"],10)
     if not g.user and "uid" in session:
-        session.pop("uid",None)
-        session.pop("epoch",None)
+        session.clear()
+        session["csrf"]=secrets.token_urlsafe(32)
 
 
 def opaque_key(value):
@@ -172,30 +190,27 @@ def shared():
         food_keys=FOOD,
         safety_keys=SAFETY,
         comparison=session.get("compare", []),
-        saved_ids={r["pg"] for r in rows("select pg from favourites where student=?",g.user["id"])} if g.get("user") and g.user["role"]=="student" else set(),
+        saved_ids={r["pg"] for r in rows("select f.pg from favourites f join pgs p on p.id=f.pg where f.student=? and (p.demo=0 or ?=1)",g.user["id"],int(DEMO))} if g.get("user") and g.user["role"]=="student" else set(),
         move_date=move_date(),
-        trial_active=bool(session.get("trial_key")),
+        trial_active=DEMO and bool(session.get("trial_key")),
     )
+
+
+# The production predicate is reused by discovery, autocomplete and direct URLs.
+PUBLIC = ("p.status='approved' and (u.active=1 or (p.demo=1 and u.demo=1 and u.role='owner'))"
+          if DEMO else "p.status='approved' and p.demo=0 and u.demo=0 and u.active=1 and u.role='owner'")
 
 
 def public_pg(pid):
-    p = one(
-        """select p.* from pgs p join users u on u.id=p.owner
-        where p.id=? and p.status='approved'
-        and (u.active=1 or (p.demo=1 and u.demo=1 and u.role='owner'))""",
-        pid,
-    )
+    p = one("select p.* from pgs p join users u on u.id=p.owner where p.id=? and "+PUBLIC,pid)
     if not p:
         abort(404)
     return p
 
 
 def visible(**filters):
-    return listing_offers(details_for(g.db, rows(
-            """select p.* from pgs p join users u on u.id=p.owner
-            where p.status='approved'
-            and (u.active=1 or (p.demo=1 and u.demo=1 and u.role='owner'))"""
-        )),**filters)
+    listings=rows("select p.* from pgs p join users u on u.id=p.owner where "+PUBLIC)
+    return listing_offers(details_for(g.db,listings),**filters)
 
 
 def genuine_pg(pid):
@@ -219,23 +234,20 @@ def coordinate(s, limit):
 
 @app.route("/")
 def home():
-    ps = visible()
-    rec = sorted(ps, key=lambda p: p["display_score"] if p["display_score"] is not None else -1, reverse=True)
-    bangalore = rec
+    ps = visible(move_in=move_date(),keep_unavailable=True)
+    rec = sorted(ps, key=lambda p: (p["bookable"],p["display_score"] if p["display_score"] is not None else -1), reverse=True)
     return view(
         "home",
-        items=bangalore,
+        items=rec,
         suggestions=suggestions(),
-        featured=[p for p in bangalore if p["featured"]],
-        available_count=len(bangalore),
+        featured=[p for p in rec if p["featured"]],
+        available_count=len(rec),
     )
 
 
 def suggestions():
     places={*LOCALITIES, "Bangalore"}
-    for p in rows("""select p.name,p.city,p.locality from pgs p join users u on u.id=p.owner
-                     where p.status='approved' and
-                     (u.active=1 or (p.demo=1 and u.demo=1 and u.role='owner'))"""):
+    for p in rows("select p.name,p.city,p.locality from pgs p join users u on u.id=p.owner where "+PUBLIC):
         places.update((p["city"],p["locality"],p["name"]))
     return sorted(places)
 
@@ -266,7 +278,11 @@ def explore():
         session["move_date"]=move_in
     else:
         session.pop("move_date",None)
-    for p in visible(sharing=a.get("sharing"), facilities=a.getlist("facility"), move_in=move_in):
+    limits = dict(sharing=a.get("sharing",""), facilities=sorted(set(a.getlist("facility")) & set(FACILITIES)), budget=rent)
+    if limits["sharing"] not in ("","Single","Double","Triple","Four or more"):
+        abort(400,"Choose a listed sharing type.")
+    session["search_limits"]=limits
+    for p in visible(**limits, move_in=move_in, order=a.get("sort")):
         if a.get("bookable") and not p["bookable"]:
             continue
         p["distance"] = km(*origin, p) if origin else None
@@ -295,7 +311,7 @@ def explore():
         if a.get("available") and not p["rooms"]: continue
         result.append(p)
     sorts = {
-        "initial": lambda p: p["initial"],
+        "initial": lambda p: (not (p["bookable"] or p.get("simulated")), p["initial"]),
         "price": lambda p: p["rent"],
         "price_desc": lambda p: -p["rent"],
         "distance": lambda p: p["distance"] if p["distance"] is not None else math.inf,
@@ -317,12 +333,13 @@ def explore():
     if dist is not None: filter_link(f"Within {dist:g} km","distance")
     if origin: filter_link("Current location" if a.get("lat") else "From "+a["origin"],"origin","lat","lon","distance")
     for key,label in [("move_in","Move by "+move_in),("gender",a.get("gender")),("sharing",a.get("sharing")),
-                      ("available","Available rooms"),("bookable","Real bookings"),("featured","Featured")]:
+                      ("available","Available rooms"),("bookable","Bookable beds"),("featured","Featured")]:
         if a.get(key): filter_link(label,key)
     for f in a.getlist("facility"): filter_link(f,"facility",value=f)
     return view(
         "explore",
         items=result,
+        has_listings=bool(result) or bool(one("select 1 from pgs p join users u on u.id=p.owner where "+PUBLIC+" limit 1")),
         suggestions=suggestions(),
         active=active,
     )
@@ -336,6 +353,8 @@ def detail(pid):
     p["preferred_room"]=request.args.get("unit",type=int) or session.get("compare_rooms",{}).get(str(pid))
     units=housing.units_for(p)
     offer(p,units,move_in=move_date())
+    profile=one("select rules from listing_profiles where pg=?",pid)
+    p["rules"]=profile["rules"] if profile else ""
     p["publish"]=one("select pg from contact_settings where pg=? and publish=1 and verified_by is not null",pid)
     if not p["demo"] and not shared_account(g.user) and (not g.user or g.user["id"]!=p["owner"]):
         track_event(pid,"view")
@@ -384,7 +403,7 @@ def contact_event(pid):
 @app.get("/selections")
 def selections():
     return dict(compare=session.get("compare",[]),user=str(g.user["id"]) if g.user else "",
-                saved=[row["pg"] for row in rows("select pg from favourites where student=?",g.user["id"])] if g.user else [])
+                saved=[row["pg"] for row in rows("select f.pg from favourites f join pgs p on p.id=f.pg where f.student=? and (p.demo=0 or ?=1)",g.user["id"],int(DEMO))] if g.user else [])
 
 
 @app.post("/pg/<int:pid>/save")
@@ -417,7 +436,7 @@ def recommendation(items, priority, preferred):
         return [], "Select at least two homes to compare."
     only_examples=all(p["demo"] for p in items)
     if not only_examples:
-        items=[p for p in items if not p["demo"]]
+        items=[p for p in items if not p["demo"] and not p.get("outside_filters")]
     items=[p for p in items if (not p.get("managed") or p["bookable"]) and not p.get("trial") and p.get("rooms",1)>0]
     if not items:
         return [], "No selected home has available accommodation."
@@ -460,7 +479,11 @@ def compare():
     ids = session.get("compare", [])
     if request.method == "POST":
         action = request.form.get("action", "add")
-        if action == "preference":
+        if action=="reset-room":
+            pid=number("pg",1,2**31-1)
+            for key in ("compare_rooms","room_filters"):
+                session[key]={k:v for k,v in session.get(key,{}).items() if k!=str(pid)}
+        elif action == "preference":
             priority = request.form.get("priority")
             if priority not in ("location", "budget", "trust"): abort(400)
             session["priority"] = priority
@@ -468,10 +491,14 @@ def compare():
         elif action=="offer":
             pid=number("pg",1,2**31-1)
             unit=number("unit",1,2**31-1)
-            if pid not in ids or not any(
-                    r["id"]==unit and any(b["state"]=="available" and (not move_date() or b["available_from"]<=move_date()) for b in r["beds"])
-                    for r in room_data(pid).get(pid,[])):
-                abort(409,"This offer is no longer available.")
+            if pid not in ids:
+                abort(409,"Choose a property in this comparison.")
+            selections=session.get("room_filters",{})
+            details_pg=dict(public_pg(pid))
+            details_pg["amenities"]=details_pg["facilities"].split(",")
+            offer(details_pg,room_data(pid).get(pid,[]),move_in=move_date(),**selections.get(str(pid),{}))
+            if not any(u["id"]==unit and u.get("matching_beds") for u in details_pg["units"]):
+                abort(409,"Choose a room within your search preferences.")
             session["compare_rooms"]={**session.get("compare_rooms",{}),str(pid):unit}
         elif action in ("add", "remove", "replace"):
             pid = number("pg", 1, 2**31)
@@ -490,14 +517,20 @@ def compare():
                 else: flash("Compare up to three homes. Remove one to add another.")
             session["compare"] = ids
             choices=session.get("compare_rooms",{})
-            if action=="add" and request.form.get("unit"):
-                choices[str(pid)]=number("unit",1,2**31-1)
+            constraints=session.get("room_filters",{})
+            if action=="add" and str(pid) not in choices:
+                if request.form.get("filtered") and session.get("search_limits"):
+                    constraints[str(pid)]=session["search_limits"]
+                if request.form.get("unit") and not request.form.get("automatic"):
+                    choices[str(pid)]=number("unit",1,2**31-1)
+            session["room_filters"]={k:v for k,v in constraints.items() if int(k) in ids}
             session["compare_rooms"]={k:v for k,v in choices.items() if int(k) in ids}
         else: abort(400)
         if not request.headers.get("X-Nestly-Fragment") and not request.headers.get("X-Nestly-Action"): return redirect(url_for("compare"))
     if request.method=="POST" and request.headers.get("X-Nestly-Action")=="compare":
         return dict(ids=ids)
-    homes = {p["id"]:p for p in visible(preferred=session.get("compare_rooms",{}),move_in=move_date(),keep_unavailable=True)}
+    homes = {p["id"]:p for p in visible(preferred=session.get("compare_rooms",{}),move_in=move_date(),keep_unavailable=True,
+        constraints=session.get("room_filters",{}),order="initial" if session.get("priority","budget")=="budget" else "price")}
     items = [homes[pid] for pid in ids if pid in homes]
     for home in items:
         home["offers"]=home.get("units",[])
@@ -564,7 +597,7 @@ def resume_student(uid,account):
 def start_session(uid):
     if session.get("uid") not in (None, uid):
         session.clear()
-    comparison={key:session[key] for key in ("compare","preferred","priority","compare_rooms","move_date","draft","trial_key","trial_role") if key in session}
+    comparison={key:session[key] for key in ("compare","preferred","priority","compare_rooms","room_filters","search_limits","move_date","draft","trial_key","trial_role") if key in session}
     session.clear()
     session.update(comparison)
     session["uid"]=uid
@@ -578,16 +611,16 @@ def login():
         identity = request.form.get("email","").strip().lower()
         password = request.form.get("password","")
         if not identity or not password:
-            return view("auth", signup=False, error="Enter your email or username and password."), 400
-        if len(identity)>254 or len(password)>256 or ("@" in identity and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",identity)):
-            return view("auth", signup=False, error="Enter a valid email address or username."), 400
-        email = identity + DOMAIN if identity in ALIASES else identity
+            return view("auth", signup=False, error="Enter your email or username and password." if DEMO else "Enter your email and password."), 400
+        if len(identity)>254 or len(password)>256 or ((not DEMO or "@" in identity) and not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",identity)):
+            return view("auth", signup=False, error="Enter a valid email address or username." if DEMO else "Enter a valid email address."), 400
+        email = identity + DOMAIN if DEMO and identity in ALIASES else identity
         key = opaque_key((request.remote_addr or "") + "|" + email)
         now = int(time.time())
         attempt = one("select * from login_attempts where key=?", key)
         if attempt and now - attempt["started"] < 600 and attempt["attempts"] >= 10:
             return view("auth", signup=False, error="Too many attempts. Try again in ten minutes."), 429
-        u = one("select * from users where email=? and active=1", email)
+        u = one("select * from users where email=? and active=1 and (demo=0 or ?=1)", email,int(DEMO))
         if not u or not check_password_hash(u["password"], password):
             throttle("failed-login",request.remote_addr,60,600)
             if not attempt or now - attempt["started"] >= 600:
@@ -595,7 +628,7 @@ def login():
             else:
                 run("update login_attempts set attempts=attempts+1 where key=?", key)
             g.db.commit()
-            return view("auth", signup=False, error="Incorrect email/username or password. Please try again.")
+            return view("auth", signup=False, error="Incorrect email/username or password. Please try again." if DEMO else "Incorrect email or password. Please try again.")
         run("delete from login_attempts where key=?", key)
         start_session(u["id"])
         if request.args.get("resume"): return resume_student(u["id"],u["role"])
@@ -612,6 +645,50 @@ def logout():
     return redirect(url_for("home"))
 
 
+@app.post("/profile/recovery")
+@role("student","owner")
+def issue_code():
+    if g.user["demo"]:
+        abort(403)
+    uid=g.user["id"]
+    throttle("recovery-issue",uid,6,900)
+    current=request.form.get("password","")
+    stored=one("select password from users where id=?",uid)
+    if len(current)>256 or not check_password_hash(stored["password"],current):
+        g.db.commit()
+        return view("recovery",issue=True,error="Check your current password and try again."),400
+    code=secrets.token_hex(16)
+    run("""insert into recovery_codes(account,digest,created) values(?,?,?)
+           on conflict(account) do update set digest=excluded.digest,created=excluded.created""",
+        uid,opaque_key("recovery:"+code),int(time.time()))
+    housing.notify(uid,"New recovery code issued. Previous codes no longer work.","/profile")
+    g.db.commit()
+    return view("recovery",code=code)
+
+
+@app.route("/recover",methods=["GET","POST"])
+def recover():
+    if request.method=="GET":
+        return view("recovery")
+    email=request.form.get("email","").strip().lower()
+    code=request.form.get("code","").strip().lower()
+    password=request.form.get("password","")
+    throttle("recovery-ip",request.remote_addr,25,900)
+    throttle("recovery-account",email[:254],8,900)
+    row=one("""select u.id from users u join recovery_codes r on u.id=r.account
+               where u.active=1 and u.demo=0 and u.role in ('student','owner') and u.email=? and r.digest=?""",
+            email[:254],opaque_key("recovery:"+code[:64]))
+    if not row or len(email)>254 or len(code)!=32 or not 5<=len(password)<=256:
+        g.db.commit()
+        return view("recovery",error="Check your email, single-use code and new password (5–256 characters)."),400
+    run("delete from recovery_codes where account=?",row["id"])
+    run("update users set password=? where id=?",generate_password_hash(password),row["id"])
+    invalidate(row["id"])
+    housing.notify(row["id"],"Password reset. Create a fresh recovery code in Settings.","/profile")
+    session.clear()
+    return done("login","Password updated. Log in with your new password.")
+
+
 @app.route("/profile", methods=["GET","POST"])
 @role()
 def profile():
@@ -620,12 +697,15 @@ def profile():
         if g.user["demo"] or g.user["role"] == "admin": abort(403)
         current = request.form.get("current_password","")
         password = request.form.get("new_password","")
+        throttle("password-change",g.user["id"],8,900)
         stored = one("select password from users where id=?",g.user["id"])
         if len(current)>256 or not check_password_hash(stored["password"], current):
+            g.db.commit()
             return view("profile",password_error="Your current password is incorrect."),400
         if not 5 <= len(password) <= 256:
             return view("profile",password_error="Use a password between 5 and 256 characters."),400
         run("update users set password=? where id=?",generate_password_hash(password),g.user["id"])
+        run("delete from recovery_codes where account=?",g.user["id"])
         invalidate(g.user["id"])
         start_session(g.user["id"])
         housing.notify(g.user["id"],"Your password changed. Other sessions were signed out.","/profile")
@@ -645,8 +725,8 @@ def dashboard():
             "admin",
             **journey,
             pgs=listing_offers([dict(p,amenities=p["facilities"].split(",")) for p in rows(
-                """select p.*,u.name manager,u.email owner_email,c.verified_by,c.publish from pgs p
-                   join users u on u.id=p.owner left join contact_settings c on c.pg=p.id
+                """select p.*,u.name manager,u.email owner_email,c.verified_by,c.publish,l.authority,l.proof,l.rules,l.feedback from pgs p
+                   join users u on u.id=p.owner left join contact_settings c on c.pg=p.id left join listing_profiles l on l.pg=p.id
                    where p.demo=0 order by case when p.status='pending' then 0 else 1 end,p.id desc""")]),
             verifies=rows(
                "select v.*,p.name pgname,u.name username from verifications v join pgs p on p.id=v.pg join users u on u.id=v.student where v.status<>'illustrative' and p.demo=0 order by case when v.status='pending' then 0 else 1 end,v.id desc"
@@ -661,7 +741,7 @@ def dashboard():
         )
     if g.user["role"] == "owner":
         practice=int(shared_account(g.user))
-        items=details_for(g.db,rows("select * from pgs where owner=? and demo=? order by id desc",uid,practice))
+        items=details_for(g.db,rows("select p.*,l.feedback owner_feedback,l.authority,c.verified_by from pgs p left join listing_profiles l on l.pg=p.id left join contact_settings c on c.pg=p.id where p.owner=? and p.demo=? order by p.id desc",uid,practice))
         for p in listing_offers(items):
             p["messages"]=one("select count(*) n from enquiries where pg=?",p["id"])["n"]
             counts={r["event"]:r["quantity"] for r in rows("select event,quantity from pg_activity where pg=? and practice=?",p["id"],practice)}
@@ -669,8 +749,8 @@ def dashboard():
             p["enquiries"]=counts.get("enquiry",0)
             p["saves"]=counts.get("save",0) if practice else one("select count(*) as n from favourites f join users u on u.id=f.student where f.pg=? and u.demo=0",p["id"])["n"]
         return view("owner",items=items,**journey)
-    available=visible()
-    saved={row["pg"] for row in rows("select pg from favourites where student=?",uid)}
+    available=visible(move_in=move_date(),keep_unavailable=True)
+    saved={row["pg"] for row in rows("select f.pg from favourites f join pgs p on p.id=f.pg where f.student=? and (p.demo=0 or ?=1)",uid,int(DEMO))}
     return view(
         "student",**journey,
         items=sorted(
@@ -687,9 +767,9 @@ def dashboard():
                where s.student=? order by s.start_date desc""",
             uid,
         ) if shared_account(g.user) else [],
-        own_reviews=rows("select r.body,r.status,r.overall,r.created,p.name from reviews r join pgs p on p.id=r.pg where r.student=? and r.status<>'illustrative' order by r.id desc",uid),
+        own_reviews=rows("select r.body,r.status,r.overall,r.created,p.name from reviews r join pgs p on p.id=r.pg where r.student=? and p.demo=0 and r.status<>'illustrative' order by r.id desc",uid),
         activity=rows(
-            "select p.name,p.id,v.status,v.submitted_at,r.status reviewstatus from verifications v join pgs p on p.id=v.pg left join reviews r on r.pg=v.pg and r.student=v.student where v.student=? and v.status<>'illustrative'",
+            "select p.name,p.id,v.status,v.submitted_at,r.status reviewstatus from verifications v join pgs p on p.id=v.pg left join reviews r on r.pg=v.pg and r.student=v.student where v.student=? and p.demo=0 and v.status<>'illustrative'",
             uid,
         ),
     )
@@ -703,6 +783,9 @@ def stored_image(folder,name):
 
 @app.route("/media/<name>")
 def media(name):
+    if not DEMO and not one("""select ph.id from photos ph join pgs p on p.id=ph.pg
+            join users u on u.id=ph.uploader where ph.path=? and p.demo=0 and u.demo=0""","/media/"+name):
+        abort(404)
     public_photo = one(
         """select ph.id from photos ph join pgs p on p.id=ph.pg
         join users u on u.id=p.owner join users author on author.id=ph.uploader
@@ -733,6 +816,16 @@ def media(name):
     return stored_image("media", name)
 
 
+@app.get("/admin/ownership/<int:pid>")
+@role("admin")
+def ownership_document(pid):
+    row=one("""select l.proof from listing_profiles l join pgs p on l.pg=p.id
+               where l.pg=? and p.demo=0""",pid)
+    if not row or not row["proof"]:
+        abort(404)
+    return stored_image("ownership",row["proof"])
+
+
 @app.route("/evidence/<int:vid>")
 @role("admin")
 def evidence(vid):
@@ -756,6 +849,7 @@ def edit(pid=None):
     )
     if pid and not p:
         abort(404)
+    profile=one("select * from listing_profiles where pg=?",pid) if pid else None
     if request.method == "POST":
         data = {
             k: field(k, 1600 if k in ("description", "food", "safety") else 160)
@@ -833,9 +927,26 @@ def edit(pid=None):
                 int(is_cover),
             )
         if not data["demo"]:
+            authority=request.form.get("authority","Owner")
+            if authority not in ("Owner","Authorized manager"):
+                abort(400,"Select your relationship to the property.")
+            rules=request.form.get("rules","").strip()
+            if len(rules)>1200:
+                abort(400,"Keep house rules under 1,200 characters.")
+            upload=request.files.get("proof")
+            proof=profile["proof"] if profile else None
+            replacing=bool(upload and upload.filename)
+            if replacing:
+                proof=save_image("ownership",upload=upload)
+            if not DEMO and not proof:
+                abort(400,"Add a redacted document showing your authority to list this property.")
+            run("""insert into listing_profiles(pg,authority,proof,rules) values(?,?,?,?)
+                   on conflict(pg) do update set authority=excluded.authority,proof=excluded.proof,
+                   rules=excluded.rules,feedback=''""",pid,authority,proof,rules)
             run("""insert into contact_settings(pg,publish) values(?,?)
                    on conflict(pg) do update set publish=excluded.publish""",pid,int(request.form.get("publish")=="yes"))
-            if p and p["contact"]!=data["contact"]:
+            if p and (replacing or not profile or profile["authority"]!=authority or
+                     any(p[k]!=data[k] for k in ("name","city","locality","address","contact"))):
                 run("update contact_settings set verified_by=null where pg=?",pid)
             housing.alert_admins("Listing awaiting review · "+data["name"],"/dashboard#listings")
         return done("dashboard", "Listing saved." if data["demo"] else "Listing submitted for admin verification.")
@@ -849,7 +960,7 @@ def edit(pid=None):
         if p
         else []
     )
-    return view("edit", p=dict(p) if p else {}, owner_photos=owner_photos,
+    return view("edit", p=dict(p) if p else {}, owner_photos=owner_photos, ownership=profile,
                 managed=one("select id from rooms where pg=?",pid),
                 contact=one("select * from contact_settings where pg=?",pid))
 
@@ -974,7 +1085,7 @@ def verify(pid):
 
 def checked_stays(pid):
     # This lookup supplies deposit terms only. It never authorizes resident feedback.
-    return rows("""select k.id,k.unit,k.deposit,k.checked_in from bookings k
+    return rows("""select k.id,k.unit,k.deposit,k.checked_in,k.checked_out from bookings k
                    join beds b on b.id=k.bed join rooms r on r.id=b.room
                    where k.student=? and r.pg=? and k.checked_in is not null order by k.id desc""",
                 g.user["id"],pid)
@@ -1001,6 +1112,8 @@ def review(pid):
     refund = field("refund")
     if refund not in ("Still resident", "Returned", "Delayed", "Denied"):
         abort(400)
+    if (residency_status=="currently") != (refund=="Still resident"):
+        abort(400,"Select a refund outcome for a previous stay, or Still resident for a current stay.")
     if rc:
         rid = rc["id"]
         run(
@@ -1042,8 +1155,13 @@ def review(pid):
     stays = checked_stays(pid)
     if stays or request.form.get("stay"):
         stay = number("stay", 1, 2**31-1)
-        if not any(s["id"]==stay for s in stays):
+        record=next((s for s in stays if s["id"]==stay),None)
+        if not record:
             abort(400, "Select your own checked-in stay at this home.")
+        if not record["checked_out"] and residency_status!="currently":
+            abort(400,"This stay is still active. Choose Currently staying or ask the owner to record checkout.")
+        if record["checked_out"] and residency_status=="currently":
+            abort(400,"You have checked out of that room. Choose a previous stay.")
         run("""insert into review_stays(review,booking) values(?,?)
                on conflict(review) do update set booking=excluded.booking""",rid,stay)
     housing.alert_admins("Resident review awaiting moderation","/dashboard#reviews")
@@ -1271,10 +1389,19 @@ def moderate(kind, oid):
         )
     ):
         abort(400, "Approve residency before publishing a review.")
+    if kind=="listing" and action=="approved" and not DEMO:
+        if not one("""select 1 from listing_profiles l join contact_settings c on c.pg=l.pg
+                      where l.pg=? and l.proof is not null and c.verified_by is not null""",oid):
+            abort(409,"Check the ownership document and confirm the contact before approving this home.")
     if str(row[col])==action:
         return done("dashboard","That choice is already saved.")
     if kind=="report" and row["status"]!="pending":
         abort(409,"Another moderator handled this report.")
+    if kind=="listing":
+        feedback=request.form.get("feedback","").strip() if action in ("rejected","inactive") else ""
+        if len(feedback)>600 or (not DEMO and action=="rejected" and not feedback):
+            abort(400,"Tell the owner what to correct in up to 600 characters.")
+        run("update listing_profiles set feedback=? where pg=?",feedback,oid)
     housing.audit(kind,oid,action)
     if kind == "report" and action == "hide photo":
         if not row["photo"]:
@@ -1300,6 +1427,7 @@ def moderate(kind, oid):
     return done("dashboard", "Moderation decision saved.")
 
 
+@app.errorhandler(500)
 @app.errorhandler(400)
 @app.errorhandler(403)
 @app.errorhandler(404)
@@ -1308,6 +1436,9 @@ def moderate(kind, oid):
 @app.errorhandler(413)
 @app.errorhandler(429)
 def errors(e):
+    if e.code==500:
+        # Avoid querying an unavailable database while rendering the error page.
+        g.user=None
     return view("error", error=e), e.code
 
 

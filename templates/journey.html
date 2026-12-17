@@ -41,7 +41,7 @@
       <h2>{{icon("key")}} {{'Booking oversight' if me.role=='admin' else 'My bookings' if me.role=='student' else 'Bookings & requests'}}</h2>
       <small>{{bookings|selectattr('status','equalto','pending')|list|length}} pending · {{arrivals|length}} upcoming · {{occupied|length}} checked in</small>
     </div>
-    {% for b in bookings %}{{record(b)}}{% else %}<p>{{'Choose a bed on a genuine listing to request accommodation.' if me.role=='student' else 'No active requests or stays.'}}</p>{% endfor %}
+    {% for b in bookings %}{{record(b)}}{% else %}<p>{{'Choose a room and bed to request a booking.' if me.role=='student' else 'No active requests or stays.'}}</p>{% endfor %}
     {% if past %}<details class="archive"><summary>Booking history &amp; statements ({{past|length}})</summary>
     {% for b in past %}{{record(b)}}{% endfor %}</details>{% endif %}
   </section>

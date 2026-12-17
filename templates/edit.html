@@ -24,6 +24,12 @@
         </label>
       {% endfor %}
       {% if not practice_account %}
+        <label>House rules (optional)<textarea name="rules" maxlength="1200">{{ownership.rules if ownership else ''}}</textarea></label>
+        <fieldset class="authority"><legend>Ownership verification</legend>
+          <label>Your role<select name="authority">{% for value in ('Owner','Authorized manager') %}<option {{'selected' if ownership and ownership.authority==value}}>{{value}}</option>{% endfor %}</select></label>
+          <label>{{'Replace ownership document' if ownership and ownership.proof else 'Proof of ownership or management authority'}}<input name="proof" type="file" accept="image/jpeg,image/png,image/webp" {{'required' if not demo and not (ownership and ownership.proof)}}></label>
+          <small>Only administrators can open this document. Include your name, the address and your authority to list. Cover ID numbers, signatures and financial details before uploading.</small>
+        </fieldset>
         <label class="check"><input type="checkbox" name="publish" value="yes" {{'checked' if contact and contact.publish}}>Show my contact email publicly after an administrator checks it.</label>
         <small>Enquiries work without public email. Contact check {{'complete' if contact and contact.verified_by else 'pending'}}.</small>
       {% endif %}
@@ -68,6 +74,7 @@
                                                                            {{'required' if not p}}>
       </label>
       <label>Photo caption<input name="photo_caption" maxlength="160"></label>
+      <small>Use JPG, PNG or WebP. Keep all files in this submission under 4 MB combined.</small>
       <button>{{ "Save listing" if practice_account else "Submit for verification" }}</button>
     </form>
     {% if p %}

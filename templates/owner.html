@@ -14,10 +14,12 @@
         <div class="owner-listing-head">
           {% if p.cover %}<img class="owner-thumb" src="{{p.cover}}" alt="Cover photograph for {{p.name}}">{% endif %}
           <div>
-            <small>{{ "Private listing" if p.status=="workspace" else p.status|title }}{{' · Featured' if p.featured}}</small>
+            <small class="state" data-state="{{p.status}}">{{ "Private listing" if p.status=="workspace" else p.status|title }}{{' · Featured' if p.featured}}</small>
+            {% if p.owner_feedback %}<p class="notice">Review feedback · {{p.owner_feedback}}</p>{% endif %}
+            {% if p.status=='pending' %}<p>Under review. Set up rooms and beds now so students can request them once approved.</p>{% elif p.status=='rejected' %}<p>Edit your listing and resubmit it for review.</p>{% endif %}
             <h3>{% if p.status in ("workspace","approved") %}<a href="/pg/{{p.id}}">{{p.name}}</a>{% else %}{{p.name}}{% endif %}</h3>
             <p>{{ p.address }}, {{ p.locality }}, {{ p.city }}</p>
-            <p><b>₹{{ '{:,}'.format(p.rent) }}</b> / month · ₹{{ '{:,}'.format(p.deposit) }} deposit · {{p.sharing}} sharing · {{p.gender}}</p>
+            <p><b>₹{{ '{:,}'.format(p.rent) }}</b> / month · ₹{{ '{:,}'.format(p.deposit) }} deposit · {{p.sharing ~ ' sharing' if p.sharing!='Unspecified' else 'Sharing not specified'}}{{' · ' ~ p.gender if p.gender!='Unspecified'}}</p>
             <p>{% if p.managed %}{{p.occupied}} of {{p.capacity}} beds occupied · {% endif %}{{p.rooms}} {{"room" if p.rooms==1 else "rooms"}} available{% if p.managed %} · {{p.free_beds}} open {{"bed" if p.free_beds==1 else "beds"}}{% else %} · Add individual beds to take requests{% endif %}</p>
             <div class="checks">{% for facility in p.amenities %}<span class="chip">{{facility}}</span>{% endfor %}</div>
           </div>
@@ -31,7 +33,7 @@
         </div>
         <div class="metrics owner-analytics" aria-label="Listing analytics"><span><b>{{p.views}}</b> views</span><span><b>{{p.enquiries}}</b> contact clicks</span><span><b>{{p.saves}}</b> saves</span><span><b>{{p.messages}}</b> enquiries &amp; visits</span></div>
         <section id="feedback-{{p.id}}" class="owner-feedback"><h3>{{icon("star",18)}} {{'Illustrative feedback' if p.demo else 'Resident feedback'}}</h3>
-        {% if p.feedback %}<p>{{p.feedback|length}} reviews · {{'%.1f'|format(p.display_stats.overall)}}/5 overall · Food {{p.display_food_score}}/5 · Safety {{p.display_safety_score}}/5</p>{% endif %}
+        {% if p.feedback %}<p>{{p.feedback|length}} {{'review' if p.feedback|length==1 else 'reviews'}} · {{'%.1f'|format(p.display_stats.overall)}}/5 overall · Food {{p.display_food_score}}/5 · Safety {{p.display_safety_score}}/5</p>{% endif %}
         {% for r in p.feedback %}<article class="entry"><small>{{r.created}} · <span class="stars"><span class="filled">{{"★"*r.overall}}</span></span> {{r.overall}}/5</small><p>{{r.body}}</p></article>
         {% else %}<p>No feedback for this listing yet.</p>{% endfor %}</section>
       </article>

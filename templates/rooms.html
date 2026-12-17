@@ -39,7 +39,7 @@
   <div class="unit-grid">
   {% for r in units %}
     <article class="panel unit" id="room-{{r.id}}">
-      <div class="line"><span class="eyebrow green">ROOM {{r.number}}</span><span class="state" data-state="{{'approved' if r.open}}">{{r.open}} of {{r.beds|length}} beds open</span></div>
+      <div class="line"><span class="eyebrow green">ROOM {{r.number}}</span><span class="state" data-state="{{'approved' if r.open}}">{{r.open}} of {{r.beds|length}} {{'bed' if r.beds|length==1 else 'beds'}} open</span></div>
       <h2>{{r.category}}</h2>
       <p>{{r.sharing}} sharing{% if r.facilities %} · {{r.facilities|replace(',', ' · ')}}{% endif %}</p>
       <div class="unit-description">{% if r.photos %}<div class="unit-photos">{% for ph in r.photos %}<a href="{{ph.path}}"><img src="{{ph.path}}" alt="{{ph.caption}}"></a>{% endfor %}</div>{% endif %}
@@ -83,7 +83,7 @@
   {% if not manage and not (p.demo and p.status=='approved') %}
     <section id="enquiry" class="panel">
       <h2>Ask a question or request a visit</h2>
-      {% if not me %}<a class="button" href="/login?resume={{'visit' if request.args.intent=='visit' else 'question'}}&amp;pg={{p.id}}">Log in to request a bed or visit</a>
+      {% if not me %}<a class="button" href="/login?resume={{'visit' if request.args.intent=='visit' else 'question'}}&amp;pg={{p.id}}">{{'Log in to request a visit' if request.args.intent=='visit' else 'Log in to contact owner'}}</a>
       {% elif me.role=='student' and practice_account==p.demo %}
         <form method="post" action="/pg/{{p.id}}/enquiry">{{token()}}
           <label>Message<textarea name="question" required maxlength="800"></textarea></label>

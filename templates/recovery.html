@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Account recovery{% endblock %}
+{% block content %}
+<div class="wrap page auth">
+<h1>{{ "Your recovery code" if code else ("Account recovery" if issue else "Reset password") }}</h1>
+{% if code %}
+<section class="panel"><p>Save this code in your password manager. You’ll only see it once.</p>
+<code id="recovery-code">{{code}}</code>
+<p>Use it with your email on the login page if you forget your password. Never share it.</p>
+<a class="outline" href="/profile">Back to profile</a></section>
+{% else %}
+<form method="post" class="panel">{{ token() }}
+<p class="auth-error" role="alert" {{'hidden' if not error}}>{{error or ""}}</p>
+{% if issue %}<label>Current password<input type="password" name="password" autocomplete="current-password" maxlength="256" required></label>
+<button>Create recovery code</button>
+{% else %}
+<p>Enter the single-use code you saved from your profile. If you’re still signed in on another device, you can create one there with your current password.</p>
+<label>Email<input type="email" name="email" maxlength="254" autocomplete="username" required value="{{request.form.get('email','')}}"></label>
+<label>Recovery code<input name="code" minlength="32" maxlength="32" autocomplete="off" spellcheck="false" required></label>
+<label>New password<input type="password" name="password" id="account-password" minlength="5" maxlength="256" autocomplete="new-password" required></label>
+<button type="button" class="password-toggle" aria-controls="account-password">Show password</button>
+<button type="submit">Reset password</button>
+{% endif %}</form><p><a href="{{'/profile' if issue else '/login'}}">Go back</a></p>
+{% endif %}</div>{% endblock %}

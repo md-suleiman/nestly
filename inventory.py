@@ -21,11 +21,13 @@ def timestamp(epoch):
 
 def property_for(pid, *, manage=False):
     p = one(
-        """select p.*,u.active from pgs p join users u on u.id=p.owner
+        """select p.*,u.active,u.demo owner_fixture from pgs p join users u on u.id=p.owner
                where p.id=?""",
         pid,
     )
     user = g.user
+    if p and not g.get("fixtures") and (p["demo"] or p["owner_fixture"]):
+        abort(404)
     if p and example(p) and not manage:
         return p
     if not p or not p["active"]:
@@ -43,6 +45,8 @@ def property_for(pid, *, manage=False):
 def room_data(pid=None, photos=False):
     """Group the live bed join once per catalogue request, including future openings."""
     where = " where r.pg=?" if pid is not None else ""
+    if not g.get("fixtures"):
+        where += (" and " if where else " where ")+"exists (select 1 from pgs pg where pg.id=r.pg and pg.demo=0)"
     args = (pid,) if pid is not None else ()
     units = {}
     homes = {}
@@ -96,7 +100,7 @@ def room_data(pid=None, photos=False):
     return homes
 
 
-def offer(p, rooms, sharing="", facilities=(), move_in=""):
+def offer(p, rooms, sharing="", facilities=(), move_in="", budget=None, order="price"):
     """Choose one matching unit. Never combine one room's price with another's amenities."""
     p['units']=rooms
     if example(p):
@@ -114,7 +118,12 @@ def offer(p, rooms, sharing="", facilities=(), move_in=""):
             and set(facilities) <= set(p["amenities"])
         )
     matches = []
+    dates = [max(today(), b["available_from"]) for r in rooms for b in r["beds"] if b["state"]=="available"]
+    p["first_opening"] = min(dates, default=None)
     for room in rooms:
+        room["matching_beds"] = 0
+        if budget is not None and room["rent"] > budget:
+            continue
         if sharing and room["sharing"] != sharing:
             continue
         extras = room["facilities"].split(",") if room["facilities"] else []
@@ -133,12 +142,21 @@ def offer(p, rooms, sharing="", facilities=(), move_in=""):
     p["capacity"]=sum(len(r["beds"]) for r in rooms)
     p["rooms"] = len(matches)
     p["free_beds"] = sum(len(entry[1]) for entry in matches)
-    p["types"] = ", ".join(dict.fromkeys(r["sharing"] for r in rooms))
+    p["types"] = ", ".join(dict.fromkeys(r["sharing"] for r,_,_ in matches))
     if matches:
+        def price_key(match):
+            room = match[0]
+            if order == "initial":
+                return room["total"], room["rent"], room["id"]
+            return (-room["rent"] if order=="price_desc" else room["rent"]), room["total"], room["id"]
         preferred = p.get("preferred_room")
-        unit, beds, extras = next((m for m in matches if m[0]["id"]==preferred), matches[0])
+        selected = next((m for m in matches if m[0]["id"]==preferred), None)
+        p["changed_offer"] = bool(preferred and not selected)
+        unit, beds, extras = selected or min(matches,key=price_key)
         p.update(
             offer_id=unit["id"],
+            selected_unit=unit,
+            selected_beds=len(beds),
             rent=unit["rent"],
             deposit=unit["deposit"],
             fees=unit["fees"],
@@ -149,12 +167,19 @@ def offer(p, rooms, sharing="", facilities=(), move_in=""):
             next_date=min(b["available_from"] for b in beds),
         )
         return True
-    return not (sharing or facilities or move_in)
+    return not (sharing or facilities or move_in or budget is not None)
 
 
-def listing_offers(properties, preferred=None, keep_unavailable=False, **filters):
+def listing_offers(properties, preferred=None, keep_unavailable=False, constraints=None, **filters):
     grouped = room_data()
     if preferred:
         for p in properties:
             p["preferred_room"]=preferred.get(str(p["id"]))
-    return [p for p in properties if offer(p, grouped.get(p["id"], []), **filters) or keep_unavailable]
+    results = []
+    for p in properties:
+        limits = (constraints or {}).get(str(p["id"]), {})
+        fits = offer(p, grouped.get(p["id"], []), **filters, **limits)
+        if fits or keep_unavailable:
+            p["outside_filters"] = not fits and bool(limits)
+            results.append(p)
+    return results

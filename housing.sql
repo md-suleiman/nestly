@@ -96,3 +96,17 @@ CREATE TABLE IF NOT EXISTS simulations (
 CREATE UNIQUE INDEX IF NOT EXISTS single_simulation ON simulations(visitor,pg) WHERE status IN ('pending','accepted','confirmed');
 CREATE INDEX IF NOT EXISTS visitor_history ON simulations(visitor,id);
 CREATE INDEX IF NOT EXISTS simulation_expiry ON simulations(expires) WHERE expires IS NOT NULL;
+
+-- New records only. Existing homes stay visible and acquire these fields on edit.
+CREATE TABLE IF NOT EXISTS listing_profiles (
+    pg INTEGER PRIMARY KEY REFERENCES pgs,
+    authority TEXT NOT NULL CHECK(authority IN ('Owner','Authorized manager')),
+    proof TEXT REFERENCES uploads(name),
+    rules TEXT NOT NULL DEFAULT '',
+    feedback TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS recovery_codes (
+    account INTEGER PRIMARY KEY REFERENCES users,
+    digest TEXT NOT NULL UNIQUE,
+    created BIGINT NOT NULL
+);
