@@ -37,7 +37,7 @@
 </form>
 {% if not signup %}<p><a href="/recover">Forgot password?</a></p>{% endif %}
 <p>
-  <a href="{{url_for('login' if signup else 'register', resume=request.args.get('resume'), pg=request.args.get('pg'))}}">{{'Already registered? Log in' if signup else 'New to Nestly? Create an account'}}</a>
+  <a href="{{url_for('login' if signup else 'register', resume=request.args.get('resume'), pg=request.args.get('pg'), unit=request.args.get('unit'), move_in=request.args.get('move_in'))}}">{{'Already registered? Log in' if signup else 'New to Nestly? Create an account'}}</a>
 </p>
 
 </div>

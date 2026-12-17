@@ -29,7 +29,7 @@
 {% endmacro %}
 {% block content %}
 <div class="wrap page journey">
-  <a class="back" href="{{'/dashboard' if manage or p.status=="workspace" else '/pg/' ~ p.id}}">← {{'Dashboard' if manage or p.status=="workspace" else 'Listing'}}</a>
+  <a class="back" href="{{'/dashboard' if manage or p.status=="workspace" else url_for('detail',pid=p.id,unit=p.preferred_room or none,move_in=move_date or none) if p.portfolio else '/pg/' ~ p.id}}">← {{'Dashboard' if manage or p.status=="workspace" else 'Listing'}}</a>
   <div class="eyebrow green">{{ 'INVENTORY' if manage else 'ROOMS & PRICING' }} · {{ p.locality }}</div>
   <h1>{{ p.name }}</h1>
   {% if p.status=="workspace" %}<p class="notice">Shared demonstration workspace. No real accommodation or payments. Use fictional details only.</p>{% endif %}
@@ -82,13 +82,23 @@
   {% endif %}
   {% if p.portfolio or not manage and not (p.demo and p.status=='approved') %}
     <section id="enquiry" class="panel">
-      <h2>Ask a question or request a visit</h2>{% if p.portfolio %}<a href="/my-stays?tab=enquiries">View enquiries and visits →</a>{% endif %}
+      <h2>Contact owner</h2>
       {% if not me and not p.portfolio %}<a class="button" href="/login?resume={{'visit' if request.args.intent=='visit' else 'question'}}&amp;pg={{p.id}}">{{'Log in to request a visit' if request.args.intent=='visit' else 'Log in to contact owner'}}</a>
       {% elif p.portfolio or me.role=='student' and practice_account==p.demo %}
         <form method="post" action="{{url_for('portfolio.enquiry',pid=p.id) if p.portfolio else '/pg/' ~ p.id ~ '/enquiry'}}">{{token()}}
+          {% if p.portfolio %}
+          <div class="fields">
+            <label>Room<select name="unit">{% for r in units %}<option value="{{r.id}}">{{r.number}} · {{r.sharing}} · ₹{{'{:,}'.format(r.rent)}}/month</option>{% endfor %}</select></label>
+            <label><span id="visit-title">Visit date{{' (optional)' if request.args.intent!='visit'}}</span><input type="date" min="{{first_visit}}" name="visit" {{'required' if request.args.intent=='visit'}}></label>
+            <label>Time (IST)<select name="slot" {{'required' if request.args.intent=='visit'}}><option value="">Choose time</option>{% for slot in visit_slots %}<option>{{slot}}</option>{% endfor %}</select></label>
+          </div>
+          <label>Question<textarea name="question" maxlength="800" rows="3" {{'required' if request.args.intent!='visit'}}></textarea></label>
+          <small>Replies are automatic. No real visit, owner contact, reservation or payment occurs.</small>
+          {% else %}
           <label>Message<textarea name="question" required maxlength="800"></textarea></label>
           <label><span id="visit-title">Request a visit on{{' (optional)' if request.args.intent!='visit'}}</span><input type="date" name="visit" min="{{first_visit or today}}" {{'required' if request.args.intent=='visit'}}></label>
           <small>Choose “Ask a question” for a general enquiry. Keep identity documents and payment details private.</small>
+          {% endif %}
           <button>{{'Send enquiry' if p.portfolio else 'Send to owner'}}</button>
         </form>
       {% elif practice_account %}<p>Use the private demonstration home on your dashboard.</p>

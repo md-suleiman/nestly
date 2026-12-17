@@ -1,4 +1,9 @@
 // Server-rendered forms remain usable without JavaScript.
+const welcome = document.querySelector('.welcome-note');
+if (welcome) {
+  welcome.querySelector('button').addEventListener('click', () => welcome.remove());
+  window.addEventListener('pageshow', event => { if (event.persisted) welcome.remove(); });
+}
 const toast = document.querySelector('#feedback');
 let toastTimer;
 function announce(message, compare=false) {
@@ -71,6 +76,10 @@ document.addEventListener('submit',event=>{
   queue=queue.then(async()=>{
     const response=await fetch(form.getAttribute('action'),{method:'POST',headers:{'X-Nestly-Action':action},body:new FormData(form)});
     if(response.redirected){location.href=response.url;return;}
+    if (!response.ok && !response.headers.get('Content-Type')?.includes('application/json')){
+      announce(response.status===409?'This offer changed. Reopen the listing to review availability.':'Could not update this selection. Refresh and try again.');
+      return;
+    }
     const result=await response.json();
     if(!response.ok){announce(result.error || 'Unable to update this selection.',action==='compare');return;}
     if(action==='compare'){
@@ -114,10 +123,17 @@ document.addEventListener('click',e=>{
   if(trigger)showPhoto(photos.indexOf(trigger.dataset.photo));
   if(e.target.closest('.close-photo')||e.target===viewer)viewer.close();
   if(e.target.dataset.step)showPhoto(current+Number(e.target.dataset.step));
-  if(e.target.dataset.intent){
+  const intent=e.target.closest('[data-intent]')?.dataset.intent;
+  if(intent){
     const date=document.querySelector('#enquiry [name="visit"]');
     if(date){
-      date.required=e.target.dataset.intent==='visit';
+      date.required=intent==='visit';
+      const slot=date.form.elements.slot;
+      if(slot){
+        slot.required=date.required;
+        date.form.elements.question.required=!date.required;
+        if(!date.required)slot.value='';
+      }
       document.getElementById('visit-title').textContent=date.required?'Request a visit on':'Request a visit on (optional)';
       if(date.required)date.focus(); else date.value='';
     }
@@ -135,20 +151,49 @@ document.querySelectorAll('.choose-bed').forEach(f=>{
     date.min=bed.dataset.start;
     if(!date.value || date.value<date.min) date.value=date.min;
   }
-  f.addEventListener('change',selectBed);
+  if (document.body.hasAttribute('data-catalogue')) {
+    function syncRoom(){
+      const room=f.elements.room.value;
+      const prompt=document.querySelector('#enquiry select[name=unit]');
+      if(prompt) prompt.value=room;
+      for(const link of document.querySelectorAll('.account a[href*="resume=rooms"],.back[href*="/pg/"]')){
+        const url=new URL(link.href);
+        url.searchParams.set('unit',room);
+        url.searchParams.set('move_in',f.elements.move_in.value);
+        link.href=url;
+      }
+    }
+    f.addEventListener('change',()=>{selectBed();syncRoom();});
+  } else f.addEventListener('change',selectBed);
   selectBed();
 });
 const reviews=document.querySelector('#review-list');
 if(reviews){
   const originals=[...reviews.children];
   const order=document.querySelector('#review-order'), stars=document.querySelector('#review-filter');
+  const toggle=document.querySelector('#all-reviews');
+  let expanded=false;
   function render(){
     const rows=originals.filter(r=>!stars.value || (stars.value==='deposit'?r.dataset.dispute==='1':r.dataset.stars===stars.value));
     if(order.value!=='recent')rows.sort((a,b)=>(a.dataset.stars-b.dataset.stars)*(order.value==='low'?1:-1));
+    const shown=expanded ? rows.length : Math.min(3, rows.length);
+    rows.forEach((r,i)=>{ r.hidden=i>=shown; });
     reviews.replaceChildren(...rows);
-    document.querySelector('#review-result').textContent=rows.length?'Showing '+rows.length+' of '+originals.length:'No matching feedback. Choose all ratings to reset.';
+    toggle.hidden=rows.length<=3;
+    toggle.textContent=expanded?'Show fewer reviews':'See all '+rows.length+' reviews';
+    toggle.setAttribute('aria-expanded',String(expanded));
+    document.querySelector('#review-result').textContent=rows.length?'Showing '+shown+' of '+rows.length:'No matching reviews. Try all ratings.';
   }
-  order.addEventListener('change',render);stars.addEventListener('change',render);
+  toggle.addEventListener('click',()=>{
+    expanded=!expanded;
+    render();
+    if (!expanded) reviews.scrollIntoView({block:'start'});
+    const target=reviews.children[expanded?3:0];
+    target.tabIndex=-1;
+    target.focus({preventScroll:true});
+  });
+  for(const field of [order,stars]) field.addEventListener('change',()=>{expanded=false; render();});
+  render();
 }
 document.querySelectorAll('.star-picker').forEach(picker=>{
   function paint(){
@@ -171,9 +216,30 @@ document.querySelectorAll('[data-open]').forEach(link=>link.addEventListener('cl
   const target=document.getElementById(link.dataset.open);
   if(target)target.open=true;
 }));
+const visitForm=document.querySelector('#enquiry form');
+if(visitForm?.elements.slot){
+  const {visit,slot,question}=visitForm.elements;
+  visit.addEventListener('change',()=>{
+    slot.required=!!visit.value;
+    question.required=!visit.value;
+    if(!visit.value)slot.value='';
+  });
+  slot.addEventListener('change',()=>{if(slot.value)visit.required=true;});
+}
+if(document.querySelector('.explore')){
+  try {sessionStorage.setItem('nestly-results',location.href);}catch{}
+}
 const back=document.querySelector('[data-back]');
 if(back && document.referrer && new URL(document.referrer).origin===location.origin && new URL(document.referrer).pathname==='/explore'){
   back.href=document.referrer;
+  back.addEventListener('click',event=>{
+    let results;
+    try {results=sessionStorage.getItem('nestly-results');}catch{return;}
+    if(!event.ctrlKey && !event.metaKey && !event.shiftKey && history.length>1 && results===document.referrer){
+      event.preventDefault();
+      history.back();
+    }
+  });
 }
 document.querySelectorAll('.anchors a').forEach(a=>a.addEventListener('click',()=>{
   document.querySelectorAll('.anchors a').forEach(other=>other.toggleAttribute('data-active',other===a));
@@ -181,8 +247,9 @@ document.querySelectorAll('.anchors a').forEach(a=>a.addEventListener('click',()
 
 const moveDate = document.querySelector('#panel-date');
 if (moveDate) {
-  const links = document.querySelectorAll('.price-panel a.button, .phone-book a.button');
+  const links = document.querySelectorAll('.price-panel a[href*="/rooms"], .phone-book a.button, .room-teaser a, .account a[href*="resume=rooms"]');
   function syncDate() {
+    document.querySelectorAll('.listing input[type=hidden][name=move_in]').forEach(input=>input.value=moveDate.value);
     for (const link of links) {
       const url = new URL(link.href);
       if (moveDate.value) url.searchParams.set('move_in', moveDate.value);

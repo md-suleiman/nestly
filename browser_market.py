@@ -30,7 +30,7 @@ class Marketplace(Journey):
         o=self.start()
         switching = "--switch" in sys.argv
         if switching:
-            assert o.locator(".portfolio-strip").is_visible()
+            assert o.locator("body[data-catalogue]").is_visible()
             self.link(o,"Explore PGs")
             assert o.locator(".pgcard").count()==15
             self.link(o,"Home")
@@ -83,7 +83,7 @@ class Marketplace(Journey):
         self.button(a,"Verify & activate")
         self.logout(a)
         self.link(a,"Explore PGs")
-        assert not a.locator(".portfolio-strip").count()
+        assert not a.locator("body[data-catalogue]").count()
         assert a.locator(".pgcard").count()==1
         def price(order,total):
             with a.expect_navigation():

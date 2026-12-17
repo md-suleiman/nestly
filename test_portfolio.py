@@ -141,8 +141,8 @@ class Portfolio(TestCase):
         self.post(self.c,"/pg/900003/save")
         self.post(self.c,"/my-stays/900003/enquiry",question="What meals are served?")
         self.post(self.c,"/my-stays/900003/enquiry",status=400,question="Past slot?",visit=today())
-        self.post(self.c,"/my-stays/900003/enquiry",question="Can I visit?",visit=first_visit())
-        self.post(self.c,"/my-stays/900003/enquiry",status=409,question="Again?",visit=first_visit())
+        self.post(self.c,"/my-stays/900003/enquiry",question="Can I visit?",visit=first_visit(),slot="15:00")
+        self.post(self.c,"/my-stays/900003/enquiry",status=409,question="Again?",visit=first_visit(),slot="15:00")
         html=self.page("/my-stays?tab=enquiries")
         self.assertIn("menus rotate",html)
         self.assertIn("Visit scheduled",html)
@@ -186,3 +186,139 @@ class Portfolio(TestCase):
         with patch.dict(homes(today())[900001], joining_fee=600):
             self.post(self.c,"/my-stays/review",status=409,nonce=nonce,terms="yes")
         self.assertEqual(self.db.execute("select count(*) from portfolio_spaces").fetchone()[0],0)
+
+    def test_single_disclosure_including_direct_visits(self):
+        for path in ("/", "/pg/900001", "/compare", "/explore", "/pg/900001/rooms"):
+            client=self.app.test_client()
+            self.assertIn("homes and reviews are fictional",self.page(path,client))
+            self.assertNotIn("welcome-note",self.page("/",client))
+            self.assertNotIn("portfolio-strip",self.page(path,client))
+
+    def test_independent_collections_and_actual_history(self):
+        import re
+        def ids(url):
+            return [int(x) for x in re.findall('data-home-id="([0-9]+)"',self.page(url))]
+        groups={}
+        for name,count in (("recommended",15),("top",6),("featured",3),("budget",8)):
+            group=groups[name]=ids("/?collection="+name)
+            self.assertEqual(len(group),count)
+            self.assertEqual(group,ids("/explore?collection="+name))
+        self.assertIn(900001,set(groups["top"]) & set(groups["budget"]) & set(groups["featured"]))
+        self.assertLess(groups["top"].index(900005),groups["top"].index(900015))
+        with patch.dict(homes(today())[900001],featured=False):
+            self.assertEqual(groups["recommended"],ids("/"))
+            self.assertEqual(len(ids("/?collection=featured")),2)
+        self.assertEqual(ids("/?collection=recent"),[])
+        for pid in (900004,900002,900004):
+            self.page(f"/pg/{pid}")
+        self.assertEqual(ids("/explore?collection=recent"),[900004,900002])
+        self.page("/explore?rent=7000&q=Peenya")
+        self.assertEqual(ids("/")[0],900004)
+        self.assertEqual(set(ids("/?collection=budget")),{k for k,p in homes(today()).items() if p["rent"]<=7000})
+
+    def test_review_records_and_self_catering(self):
+        from model import FOOD
+        from portfolio_data import AREAS, LISTINGS
+        import portfolio_data
+        self.assertEqual({r[2] for r in LISTINGS},set(AREAS))
+        self.assertEqual(len({r["body"] for p in homes(today()).values() for r in p["feedback"]}),155)
+        self.assertGreater(len({i for p in homes(today()).values() for i,r in enumerate(p["feedback"]) if "photo" in r}),4)
+        for pid in (900007,900011):
+            p=homes(today())[pid]
+            self.assertIsNone(p["display_food_score"])
+            self.assertIsNone(p["presentation_parts"]["Food quality"])
+            self.assertFalse(any(k in r for r in p["feedback"] for k in FOOD))
+            html=self.page("/pg/"+str(pid))
+            self.assertIn("Self-catering",html)
+            self.assertNotIn("Food quality",html)
+            self.assertNotIn("Hygiene",html)
+            self.assertLess(html.index('id="trust-score"'),html.index('id="reviews"'))
+            self.post(self.c,"/compare",pg=pid)
+        self.assertGreaterEqual(self.page("/compare").count("Self-catering"),4)
+        with patch.object(portfolio_data,"LISTINGS",tuple(reversed(LISTINGS))):
+            self.assertIn("km straight-line distance",self.page("/explore?origin=Whitefield&sort=distance"))
+            self.assertEqual(AREAS["Whitefield"],(12.9698,77.75))
+
+    def test_registered_visitor_dashboard_totals(self):
+        link=self.book(self.c)
+        self.post(self.c,link,action="confirm")
+        self.post(self.c,"/my-stays/900001/enquiry",question="What is the monthly rent?")
+        self.post(self.c,"/register",name="Meera",email="guest@qa.invalid",role="student",password=secrets.token_urlsafe(16))
+        dashboard=self.page("/dashboard")
+        for metric in ("1</b> My bookings","1</b> Enquiries and visits","3</b> Unread updates"):
+            self.assertIn(metric,dashboard)
+        self.post(self.c,"/my-stays?tab=notifications")
+        self.assertIn("0</b> Unread updates",self.page("/dashboard"))
+
+    def test_room_quote_survives_save_compare_and_login(self):
+        from datetime import date,timedelta
+        day=(date.fromisoformat(today())+timedelta(days=14)).isoformat()
+        password=secrets.token_urlsafe(20)
+        self.post(self.c,"/register",name="Aditi",email="student@qa.invalid",role="student",password=password)
+        self.post(self.c,"/logout")
+        self.post(self.c,"/pg/900001/save",unit=9000011,move_in=day)
+        self.post(self.c,"/compare",pg=900001)
+        self.post(self.c,"/compare",pg=900002)
+        self.page("/explore?sharing=Double")
+        self.post(self.c,"/pg/900001/choose",room=9000011,bed=90000110,move_in=day,version=1)
+        redirect=self.post(self.c,"/login?resume=portfolio",email="student@qa.invalid",password=password)
+        self.assertEqual(redirect.location,"/my-stays/review")
+        for path in ("/my-stays?tab=saved","/compare","/pg/900001","/my-stays/review"):
+            page=self.page(path)
+            for label in ("11,050","31,550",day):
+                self.assertIn(label,page,path)
+        self.assertIn("won’t reserve a real bed",self.page("/my-stays/review"))
+        self.post(self.c,"/pg/900001/save",unit=9000011,quote="stale",status=409)
+        with patch.dict(homes(today())[900001],joining_fee=900):
+            self.assertIn("Costs changed",self.page("/compare"))
+            self.assertEqual(self.c.get("/my-stays/review").status_code,409)
+            self.assertIn("31,950",self.page("/my-stays?tab=saved"))
+        self.assertIn("chosen room isn’t available",self.page("/pg/900001?move_in="+today()))
+
+    def test_room_questions_and_visits(self):
+        from portfolio import reply
+        with self.app.test_request_context("/"):
+            self.app.preprocess_request()
+            p=homes(today())[900001]
+            self.assertIn("₹19,000",reply(p,"Security deposit?"))
+            self.assertNotIn(p["safety"],reply(p,"Security deposit?"))
+            self.assertIn("₹9,500",reply(p,"Monthly rent?"))
+            self.assertNotIn("₹",reply(p,"Coffee?"))
+            self.assertNotIn("beds",reply(p,"Is coffee available?"))
+            self.assertIn("15:00",reply(p,"Can I visit in the afternoon?"))
+        url="/my-stays/900001/enquiry"
+        self.post(self.c,url,status=400,visit=first_visit())
+        self.post(self.c,url,status=400,visit=first_visit(),slot="03:00")
+        redirect=self.post(self.c,url,visit=first_visit(),slot="10:00",unit=9000011,
+                           question="Monthly rent, security deposit, safety, meals and coffee?")
+        change="/my-stays/visit/"+redirect.location.split("#")[-1]
+        html=self.page("/my-stays?tab=enquiries")
+        for label in ("10:00 IST","11,050","20,000","31,550",p["safety"],p["food"],"Coffee service"):
+            self.assertIn(label,html)
+        self.post(self.app.test_client(),change,status=404,action="cancel")
+        self.post(self.c,change,action="reschedule",visit=first_visit(),slot="17:30")
+        self.assertIn("17:30 IST",self.page("/my-stays?tab=enquiries"))
+        self.post(self.c,change,action="cancel")
+        self.assertIn("Visit cancelled",self.page("/my-stays?tab=enquiries"))
+        self.post(self.c,change,action="reschedule",visit=first_visit(),slot="10:00",status=409)
+
+    def test_simultaneous_requests_same_guest_reserve_once(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        self.post(self.c,"/pg/900001/choose",room=9000010,bed=90000100,move_in=today(),version=1)
+        with self.c.session_transaction() as session:
+            form=dict(terms="yes",nonce=session["portfolio_draft"]["nonce"],csrf=session["csrf"])
+        key=self.app.config["SESSION_COOKIE_NAME"]
+        cookie=self.c.get_cookie(key).value
+        barrier=Barrier(2)
+        def send(_):
+            visitor=self.app.test_client()
+            visitor.set_cookie(key,cookie)
+            barrier.wait(timeout=10)
+            return visitor.post("/my-stays/review",data=form).status_code
+        with ThreadPoolExecutor(2) as pool:
+            self.assertEqual(sorted(pool.map(send,range(2))),[302,409])
+        state=json.loads(self.db.execute("select content from portfolio_spaces").fetchone()[0])
+        self.assertEqual(len(state["bookings"]),1)
+        self.assertEqual(len(state["alerts"]),1)
+        self.assertEqual(self.db.execute("select count(*) from bookings").fetchone()[0],0)

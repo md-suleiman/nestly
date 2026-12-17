@@ -350,13 +350,13 @@ def aggregate(row, records):
     p["sample_count"] = len(p["sample_reviews"])
     p["sample_stats"] = {
         key: round(mean(review[key] for review in p["sample_reviews"]), 1)
-        if p["sample_reviews"]
+        if p["sample_reviews"] and not (p.get("self_catering") and key in FOOD)
         else None
         for key in ("overall", "cleanliness", "management", *FOOD, *SAFETY)
     }
     p["sample_food_score"] = (
         round(mean(p["sample_stats"][key] for key in FOOD), 1)
-        if p["sample_reviews"]
+        if p["sample_reviews"] and not p.get("self_catering")
         else None
     )
     p["sample_safety_score"] = (
@@ -372,7 +372,7 @@ def aggregate(row, records):
         feedback = p["sample_reviews"]
         recent_limit = (date.today() - timedelta(days=30)).isoformat()
         p["presentation_parts"] = {
-            "Food quality": round(20 * mean(r[k] for r in feedback for k in FOOD), 1),
+            "Food quality": None if p.get("self_catering") else round(20 * mean(r[k] for r in feedback for k in FOOD), 1),
             "Safety": round(20 * mean(r[k] for r in feedback for k in SAFETY), 1),
             "Deposit transparency": round(100 * mean(r["amount"] == p["deposit"] and not r["dispute"]
                 and r["refund"] not in ("Delayed","Denied") for r in feedback), 1),
@@ -380,7 +380,7 @@ def aggregate(row, records):
             "Recent stay photos": 100 if any(recent_limit <= ph["created"] <= date.today().isoformat()
                 for ph in p["sample_photos"]) else 0,
         }
-        p["presentation_score"] = round(mean(p["presentation_parts"].values()))
+        p["presentation_score"] = round(mean(v for v in p["presentation_parts"].values() if v is not None))
     used = {p["cover"]}
     p["gallery"] = []
     for photo in p["photos"]:

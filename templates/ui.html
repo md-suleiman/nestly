@@ -34,8 +34,16 @@
     </div>
   </fieldset>
 {% endmacro %}
+{% macro context_inputs(p) %}
+  {% if p.portfolio and p.offer_id %}
+    <input name="move_in" type="hidden" value="{{p.travel_date|default(move_date)}}">
+    <input name="quote" type="hidden" value="{{p.selected_unit.quote}}">
+  {% endif %}
+{% endmacro %}
 {% macro booking_link(p,compact=false) %}
-{% if p.portfolio and p.active_booking %}
+{% if p.portfolio and p.changed_offer and not p.active_booking %}
+  <a class="button" href="/pg/{{p.id}}/rooms">Review availability</a>
+{% elif p.portfolio and p.active_booking %}
   <a class="button" href="{{p.active_booking.url}}">View booking</a>
 {% elif p.demo and not p.portfolio and p.status=='approved' %}
   {% if p.trial %}<a class="button" href="/simulation/{{p.trial.id}}">Continue simulation</a>
@@ -45,7 +53,7 @@
 {% elif me and me.role!='student' and not p.portfolio %}
   <a class="button" href="/pg/{{p.id}}/rooms">{{icon('bed',16)}} View rooms</a>
 {% elif p.bookable %}
-  <a class="button" href="{{url_for('stay.rooms',pid=p.id,unit=p.offer_id,move_in=move_date or none)}}">{{icon('key',16)}} Request booking</a>
+  <a class="button" href="{{url_for('stay.rooms',pid=p.id,unit=p.offer_id,move_in=p.travel_date|default(move_date) or none)}}">{{icon('key',16)}} Request booking</a>
 {% else %}
   <a class="button" href="/pg/{{p.id}}/rooms#enquiry">{{icon('mail',16)}} Contact owner</a>
 {% endif %}
@@ -57,7 +65,7 @@
   <a href="/login?resume=save&amp;pg={{p.id}}" class="save-control {{'outline' if full}}" aria-label="Save {{p.name}}">{{icon("heart",20)}}{% if full %} Save home{% endif %}</a>
 {% elif p.portfolio or me.role=='student' and (not practice_account or p.demo) %}
   <form method="post" action="/pg/{{p.id}}/save" data-action="save" data-id="{{p.id}}" data-title="{{p.name}}">
-    {{token()}}<input type="hidden" name="remove" value="{{'1' if selected}}">
+    {{token()}}{{context_inputs(p)}}{% if p.portfolio and p.offer_id %}<input type="hidden" name="unit" value="{{p.offer_id}}">{% endif %}<input type="hidden" name="remove" value="{{'1' if selected}}">
     <button class="save-control {{'outline' if full}}" aria-pressed="{{selected|string|lower}}" aria-label="{{'Remove saved home' if selected else 'Save home'}}" title="{{'Remove saved home' if selected else 'Save home'}}">{{icon("heart",20)}}{% if full %}<span>{{'Remove saved home' if selected else 'Save home'}}</span>{% endif %}</button>
   </form>
 {% endif %}
@@ -66,7 +74,7 @@
 {% macro compare_button(p,inline=true) %}
   {% set chosen=p.id in comparison %}
   <form method="post" action="/compare" {% if inline %}data-action="compare"{% endif %} data-id="{{p.id}}">
-    {{token()}}<input type="hidden" name="pg" value="{{p.id}}"><input type="hidden" name="action" value="{{'remove' if chosen else 'add'}}">
+    {{token()}}{{context_inputs(p)}}<input type="hidden" name="pg" value="{{p.id}}"><input type="hidden" name="action" value="{{'remove' if chosen else 'add'}}">
     {% if request.endpoint=='explore' %}<input type="hidden" name="filtered" value="1">{% endif %}
     {% if inline or not request.args.get('unit') %}<input type="hidden" name="automatic" value="1">{% endif %}
     {% if p.offer_id %}<input type="hidden" name="unit" value="{{p.offer_id}}">{% endif %}
@@ -75,7 +83,7 @@
 {% endmacro %}
 
 {% macro card(p,eager=false) %}
-  {% set details=url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=move_date or none) %}
+  {% set details=url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date|default(move_date) or none) %}
   <article class="pgcard" data-home-id="{{p.id}}">
     <div class="photo-wrap">
       <a class="cardphoto" href="{{details}}" aria-label="View {{p.name}}">
@@ -87,20 +95,23 @@
     </div>
     <div class="cardbody">
       <div class="line">
-        <span class="location">{{icon('pin',15)}} {{p.locality}}, {{p.city}}</span>
+        <span class="location">{{icon('pin',15)}} {{p.locality}}{{', ' ~ p.city if not p.portfolio}}</span>
         <a href="{{details}}#reviews" class="rating">{{icon('star',15)}} {% if p.feedback %}{{'%.1f'|format(p.display_stats.overall)}} <small>({{p.feedback|length}})</small>{% else %}No reviews{% endif %}</a>
       </div>
       <h3><a href="{{details}}">{{p.name}}</a></h3>
-      <div class="bed-summary">{{icon('bed',17)}} {{p.sharing if p.sharing!='Unspecified' else 'Ask about sharing'}}{{' sharing' if p.sharing!='Unspecified'}} ·
-        {% if p.managed or p.simulated %}{% set openings=p.selected_beds|default(p.free_beds) %}{% if openings %}{{openings}} {{'simulated' if p.simulated}} {{'bed' if openings==1 else 'beds'}} {{'from ' ~ p.next_date if p.next_date>today else 'open'}}{% elif p.first_opening %}Available from {{p.first_opening}}{% elif p.capacity and p.capacity==p.occupied %}Fully booked{% else %}No open beds{% endif %}
+      <div class="bed-summary">{{icon('bed',17)}} {{p.sharing if p.sharing!='Unspecified' else 'Ask about sharing'}}{{' sharing' if p.sharing!='Unspecified' and not p.portfolio}}{% if p.portfolio %} · {{p.gender}}{% endif %} ·
+        {% if p.changed_offer and p.portfolio %}Unavailable{% elif p.managed or p.simulated %}{% set openings=p.selected_beds|default(p.free_beds) %}{% if openings %}{{openings}} {{'simulated' if p.simulated}} {{'bed' if openings==1 else 'beds'}} {{'from ' ~ p.next_date if p.next_date>today else 'open'}}{% elif p.first_opening %}Available from {{p.first_opening}}{% elif p.capacity and p.capacity==p.occupied %}Fully booked{% else %}No open beds{% endif %}
         {% else %}{{p.rooms}} rooms reported{% endif %}
       </div>
-      <div class="amenities">{% for f in p.amenities[:3] %}<span>{{icon(f,15)}} {{f}}</span>{% endfor %}</div>
-      <div class="cardfoot">
-        <div><b class="price">₹{{'{:,}'.format(p.rent)}}</b><small> / month</small><small class="block">Deposit ₹{{'{:,}'.format(p.deposit)}}{% if p.fees %} · Fees ₹{{'{:,}'.format(p.fees)}}{% endif %}</small>{% if p.bookable %}<small class="move-cost">Move-in total <b>₹{{'{:,}'.format(p.initial)}}</b></small>{% endif %}</div>
+      {% if p.portfolio %}
+        {% if p.price_changed %}<small role="status">Costs changed. Review the new total before booking.</small>{% endif %}
+        {% if p.travel_date %}<small>Move-in · {{p.travel_date}}</small>{% endif %}
+      {% else %}<div class="amenities">{% for f in p.amenities[:3] %}<span>{{icon(f,15)}} {{f}}</span>{% endfor %}</div>
+      {% endif %}<div class="cardfoot">
+        <div><b class="price">₹{{'{:,}'.format(p.rent)}}</b><small> / month</small>{% if not p.portfolio %}<small class="block">Deposit ₹{{'{:,}'.format(p.deposit)}}{% if p.fees %} · Fees ₹{{'{:,}'.format(p.fees)}}{% endif %}</small>{% endif %}{% if p.bookable %}<small class="move-cost">Move-in total <b>₹{{'{:,}'.format(p.initial)}}</b></small>{% endif %}</div>
         <a href="{{details}}#trust-score" class="trustpill">{{icon('shield',16)}} {% if p.display_score is not none %}{{p.display_score}}/100 Trust Score{% else %}Trust Score · {{score_status(p)}}{% endif %}</a>
       </div>
-      <div class="mini-ratings">{% if p.feedback %}Food {{p.display_food_score if p.display_food_score is not none else '—'}} · Safety {{p.display_safety_score if p.display_safety_score is not none else '—'}}{% endif %}{% if p.distance is defined and p.distance is not none %}{{' · ' if p.feedback}}{{'%.1f'|format(p.distance)}} km straight-line distance{% endif %}</div>
+      <div class="mini-ratings">{% if p.self_catering %}Self-catering{% elif p.feedback and not p.portfolio %}Food {{p.display_food_score if p.display_food_score is not none else '—'}} · Safety {{p.display_safety_score if p.display_safety_score is not none else '—'}}{% endif %}{% if p.distance is defined and p.distance is not none %}{{' · ' if p.self_catering or p.feedback and not p.portfolio}}{{'%.1f'|format(p.distance)}} km straight-line distance{% endif %}</div>
       <div class="card-actions"><a href="{{details}}">View details</a>{{compare_button(p)}}{{booking_link(p)}}</div>
     </div>
   </article>

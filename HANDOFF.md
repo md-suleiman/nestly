@@ -1,5 +1,15 @@
 # Nestly handoff
 
+## Discovery and booking release · December 18
+
+- [x] Start from daa4317 on feature/portfolio-discovery. No unrelated edits in the checkout. Replace the persistent strip with a first-visit disclosure and clarify the effects of submitting requests.
+- [x] Rank collections independently. Carry the room and move-in date through Save, Compare, account creation and checkout. Use the visitor’s actual history for dashboard counts.
+- [x] Review all catalogue images, update six photo sources and curate the 155 fictional records. Expand reviews after sorting and filtering. Exclude meal ratings for self-catering homes.
+- [x] Support multi-topic, room-specific replies, visit times, changes and cancellation. No new schema, real transactions or external messages.
+- [x] Restore the encrypted pre-release archive in an isolated PostgreSQL cluster. Check every original table and sequence and rehearse two production builds. Do not commit the private archive or restore into a running installation.
+- [x] All 61 unit tests passed. Disposable browser checks covered all three roles, switching to genuine inventory, the 15 homes and 45 images in Chrome, booking, cancellation, bed release, visits and a selected single room through sign-in. A first visual pass found an uneven visitor grid and clipped date on narrow screens. Both were corrected and rechecked. The initial PostgreSQL harness reused a database with different disposable admin credentials. Sharing one temporary bootstrap credential across those test runs fixed the harness.
+- [ ] Verify the merged SHA on the production alias and repeat the two guest journeys. See README for the commands. Check that no genuine inventory is active before conducting live booking tests.
+
 ## Hosted verification · PR 4 · December 17
 
 GitHub merged the application as 84b5349. Vercel production served that SHA on nestlypg.vercel.app. PostgreSQL held zero active approved homes and the catalogue rendered 15 properties with 45 distinct images. Existing records matched the pre-release backup when checked after rollout, excluding transient login throttling data. Real payments remain disabled.

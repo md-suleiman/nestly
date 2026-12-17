@@ -12,6 +12,12 @@
     {% if value is not none %}<meter min="0" max="5" value="{{value}}" aria-label="{{label}} out of five"></meter>{% endif %}
   </div>
 {% endmacro %}
+{% macro deposit_note(r,p) %}
+      <div class="deposit-note {{'disputed' if r.dispute}}">
+        <b>{{'Deposit details' if p.demo else 'Resident-reported deposit'}} · ₹{{'{:,}'.format(r.amount)}}</b> <span>{{'During stay' if r.refund=='Still resident' else 'Refund ' ~ ('received' if r.refund=='Returned' else r.refund|lower)}}{{' · Dispute reported' if r.dispute}}</span>
+        {% if r.experience %}<p>{{r.experience}}</p>{% endif %}
+      </div>
+{% endmacro %}
 {% set ratings=p.display_stats %}
 <section id="reviews" class="listing-section">
   <div class="line">
@@ -39,15 +45,15 @@
       {% endfor %}
     </div>
     <div class="review-scores">
-      {{metric("Food",p.display_food_score)}}{{metric("Safety",p.display_safety_score)}}
+      {% if p.self_catering %}<b>Self-catering</b>{% else %}{{metric("Food",p.display_food_score)}}{% endif %}{{metric("Safety",p.display_safety_score)}}
       {{metric("Cleanliness",ratings.cleanliness)}}{{metric("Management",ratings.management)}}
-      {{metric("Hygiene",ratings.hygiene)}}{{metric("Security",ratings.security)}}
+      {% if not p.self_catering %}{{metric("Hygiene",ratings.hygiene)}}{% endif %}{{metric("Security",ratings.security)}}
     </div>
   </div>
   <details class="rating-detail">
-    <summary>Food and safety breakdown</summary>
+    <summary>{{'Safety' if p.self_catering else 'Food and safety'}} breakdown</summary>
     <div class="twocol">
-      {% for title,keys in [('Food ratings',food_keys),('Safety ratings',safety_keys)] %}
+      {% for title,keys in [('Food ratings',food_keys),('Safety ratings',safety_keys)] if not p.self_catering or keys==safety_keys %}
         <div><h3>{{title}}</h3>{% for k in keys %}{{metric('CCTV' if k=='cctv' else k|replace('_',' ')|title,ratings[k])}}{% endfor %}</div>
       {% endfor %}
     </div>
@@ -75,15 +81,10 @@
       </div>
       {% if not p.demo %}<span class="verification">{{icon("shield",15)}} Verified resident</span>{% endif %}
       <p class="review-body">{{r.body[:360]}}{% if r.body|length>360 %}<span class="more-dots">…</span><span hidden>{{r.body[360:]}}</span> <button type="button" class="textbtn read-rest" aria-expanded="false">Read more</button>{% endif %}</p>
-      <div class="subratings">
-        {% for k,n in [('Food',(r.taste+r.hygiene+r.variety+r.meal_quality)/4),('Safety',(r.security+r.cctv+r.neighborhood+r.curfew)/4),('Cleanliness',r.cleanliness),('Management',r.management)] %}
-          <span>{{k}} <b>{{'%.1f'|format(n)}}</b></span>
-        {% endfor %}
-      </div>
-      <div class="deposit-note {{'disputed' if r.dispute}}">
-        <b>{{'Deposit details' if p.demo else 'Resident-reported deposit'}} · ₹{{'{:,}'.format(r.amount)}}</b> <span>{{'During stay' if r.refund=='Still resident' else 'Refund ' ~ ('received' if r.refund=='Returned' else r.refund|lower)}}{{' · Dispute reported' if r.dispute}}</span>
-        {% if r.experience %}<p>{{r.experience}}</p>{% endif %}
-      </div>
+      {% set issue=r.dispute or r.refund in ("Delayed","Denied") %}
+      {% if issue %}
+      {{deposit_note(r,p)}}
+      {% endif %}
       {% if p.portfolio and r.photo %}
         <button class="review-photo" data-photo="{{r.photo.path}}"><img loading="lazy" src="{{r.photo.path}}" alt="Photo from {{p.name}}">View photo</button>
       {% elif not p.demo %}
@@ -91,11 +92,19 @@
           <button type="button" class="review-photo" data-photo="{{ph.path}}"><img loading="lazy" src="{{ph.path}}" alt="{{ph.caption or 'Resident photograph'}}">Photo by this resident · {{ph.created}}</button>
         {% endfor %}
       {% endif %}
-      <details class="rating-detail"><summary>Detailed ratings</summary>
-        <div class="review-scores">{% for k in food_keys+safety_keys %}{{metric('CCTV' if k=='cctv' else k|replace('_',' ')|title,r[k])}}{% endfor %}</div>
+      <details class="rating-detail"><summary>Detailed ratings{{' and deposit' if not issue}}</summary>
+        {% if not issue %}{{deposit_note(r,p)}}{% endif %}
+      <div class="subratings">
+        {% for k,n in [('Food',none if p.self_catering else (r.taste+r.hygiene+r.variety+r.meal_quality)/4),('Safety',(r.security+r.cctv+r.neighborhood+r.curfew)/4),('Cleanliness',r.cleanliness),('Management',r.management)] if n is not none %}
+          <span>{{k}} <b>{{'%.1f'|format(n)}}</b></span>
+        {% endfor %}
+      </div>
+
+        <div class="review-scores">{% for k in (safety_keys if p.self_catering else food_keys+safety_keys) %}{{metric('CCTV' if k=='cctv' else k|replace('_',' ')|title,r[k])}}{% endfor %}</div>
       </details>
     </article>
     {% endfor %}
   </div>
+  <button id="all-reviews" class="outline" type="button" aria-controls="review-list" hidden>See all reviews</button>
   {% else %}<p class="empty">No approved reviews yet. Food, hygiene and safety ratings will appear here as residents share feedback.</p>{% endif %}
 </section>

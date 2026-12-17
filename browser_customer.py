@@ -25,7 +25,7 @@ class Journey:
         self.errors=[]
 
     def start(self):
-        p=self.browser.new_page(viewport=dict(width=self.width,height=960),service_workers="block")
+        p=self.browser.new_page(viewport=dict(width=self.width,height=960),has_touch=self.width<=600,service_workers="block")
         p.set_default_timeout(15000)
         p.on("dialog",lambda d:d.accept())
         p.on("pageerror",lambda _:self.errors.append("JS"))

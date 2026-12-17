@@ -4,9 +4,16 @@
 **Release:** Discovery and booking journey<br>
 **Purpose:** Help students compare student accommodation using listing details and moderated, listing-specific resident evidence.
 
+## Catalogue behaviour
+
+- Rank each category from the full eligible inventory. Show current counts, a link to the same collection in Explore and a history of the last 15 distinct homes viewed in this session. Featured status never contributes to a score or recommendation.
+- Respect the selected room, price, date and terms in each saved home and comparison. Recheck inventory and the signed quote on submission. Require a new review when the terms have changed.
+- Apply review filters and ordering to every record before showing the first three. Keep disputes and delays visible. Self-catering homes have no meal ratings.
+- Keep visit times explicit in India Standard Time. Support changes and cancellation until the appointment starts. Protect bookings, alerts and enquiries with the same private visitor key.
+
 ## Production rules
 
-Vercel serves a separate 15-home portfolio while there are no approved active homes and NESTLY_PORTFOLIO is enabled. Keep the portfolio disclosure visible and repeat the no-reservation clarification at confirmation. Never enable local account aliases, seeding or role switching on hosted databases. Portfolio guest saves, requests, visits and notifications belong only to the browser session. Review coverage uses 155 fictional records across these homes. Search recognizes both Bangalore and Bengaluru on both sides of a query.
+Vercel serves a separate 15-home portfolio while there are no approved active homes and NESTLY_PORTFOLIO is enabled. Show a dismissible first-visit disclosure on any catalogue entry page and explain the limits again before sending a booking or enquiry. Never enable local account aliases, seeding or role switching on hosted databases. Portfolio guest saves, requests, visits and notifications belong only to the browser session. Review coverage uses 155 fictional records across these homes. Search recognizes both Bangalore and Bengaluru on both sides of a query.
 
 The first public listing turns off portfolio routes automatically. Genuine public listings require approval and an active owner. Genuine booking requires actual bed inventory. Owners provide a private management document. Administrators check ownership and contact before approval and can request changes. Listing profiles and single-use recovery codes are in housing.sql.
 

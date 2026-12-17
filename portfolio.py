@@ -1,18 +1,29 @@
 """Private, browser-scoped interactions for the read-only portfolio catalogue."""
 import hashlib
 import json
+import re
 import secrets
 import time
 from datetime import date, datetime, timedelta
 
 from flask import Blueprint, abort, g, redirect, request, session, url_for
 
-from inventory import IST, listing_offers, timestamp, today
+from inventory import IST, offer, timestamp, today
 from portfolio_data import AREAS, PHOTOS, SHARING, homes
 from web import done, field, one, run, view
 
 bp = Blueprint("portfolio", __name__)
 HOLD = 48 * 3600
+
+
+SLOTS = ("10:00", "12:30", "15:00", "17:30", "19:00")
+
+
+def first_look():
+    if request.method != "GET" or session.get("first_look"):
+        return False
+    session["first_look"] = True
+    return True
 
 
 def catalogue():
@@ -108,11 +119,59 @@ def units(p):
                   + ("One-time charge covers linen and keys." if fees else "No joining fee."),
             cancellation="Cancel before check-in at no cost. " +
                          ("Give 30 days’ notice after move-in." if key%2 else "Give two weeks’ notice after move-in.")))
+    for room in rooms:
+        room["quote"] = quote_key(room)[:16]
     return rooms
+
+
+def choice(pid):
+    return session.get("offer_choices", {}).get(str(pid), {})
+
+
+def remember(pid, rid, move_in="", quote=""):
+    from housing import valid_date
+    p = home(pid)
+    room = next((r for r in units(p) if r["id"]==rid), None)
+    if not room:
+        abort(409, "Please choose a room at this property.")
+    if move_in:
+        valid_date(move_in)
+    signature = quote_key(room)[:16]
+    if quote and quote != signature:
+        abort(409, "The offer has changed. Review the updated costs before continuing.")
+    session["offer_choices"] = {**session.get("offer_choices",{}), str(pid):
+                                dict(unit=rid, date=move_in, quote=signature)}
+    if pid in session.get("compare",[]):
+        session["compare_rooms"] = {**session.get("compare_rooms",{}),str(pid):rid}
+    return room
+
+
+def restore(p, requested=None, move_in="", *, any_date=False, **filters):
+    """Revalidate the signed selection against current prices and bed inventory."""
+    old = choice(p["id"])
+    rid = requested or old.get("unit")
+    selected_date = "" if any_date else move_in or old.get("date","")
+    p.update(preferred_room=rid, travel_date=selected_date)
+    rooms = units(p)
+    valid = offer(p, rooms, move_in=selected_date, **filters)
+    p["outside_filters"] = not valid
+    room = next((r for r in rooms if r["id"]==rid), None)
+    if rid and (not room or not room["matching_beds"] or selected_date and selected_date < today()):
+        # A fallback may be listed as another option, never as the selected offer.
+        p.update(changed_offer=True, bookable=False, selected_unit=None, offer_id=None)
+        if room:
+            p.update(rent=room["rent"], deposit=room["deposit"], fees=room["fees"],
+                     initial=room["total"], sharing=room["sharing"], selected_beds=0)
+    elif room and old.get("unit")==rid and old["quote"]!=quote_key(room)[:16]:
+        p["price_changed"] = True
+    return p
 
 
 def favourite(pid):
     home(pid)
+    if not request.form.get("remove") and request.form.get("unit"):
+        remember(pid, request.form.get("unit",type=int),request.form.get("move_in",""),
+                 request.form.get("quote"))
     saved = state()["saved"]
     if pid in saved:
         saved.remove(pid)
@@ -146,6 +205,7 @@ def quote_key(room):
 
 def choose(draft):
     _, r, _ = selection(draft)
+    remember(draft["pg"], r["id"], draft["move_in"], request.form.get("quote"))
     session["portfolio_draft"] = dict(draft, quote=quote_key(r))
     return redirect(url_for("portfolio.checkout"))
 
@@ -198,44 +258,6 @@ def booking(ref):
     return view("portfolio", tab="bookings", k=k, p=home(k["pg"]), stamp=timestamp)
 
 
-def reply(p, question):
-    q = question.casefold()
-    for keys, answer in [
-        (("meal","food","breakfast","lunch","dinner","cook","veg"), p["food"]),
-        (("entry","safe","guard","security"), p["safety"]),
-        (("rent","fee","deposit","refund","cost","price"), units(p)[0]["terms"]),
-        (("curfew","rule","guest","visitor"), p["rules"]),
-        (("wifi","wi-fi","internet","laundry","parking","gym"), "The facilities here include " + p["facilities"].replace(",", ", ") + "."),
-        (("room","vacan","bed","available"), "You can choose an open bed and see its earliest move-in date under Select room."),
-    ]:
-        if any(word in q for word in keys):
-            return answer
-    return "Thanks for asking. You’re welcome to schedule a visit to look around and discuss your requirements."
-
-
-@bp.post("/my-stays/<int:pid>/enquiry")
-def enquiry(pid):
-    from housing import valid_date
-    p = home(pid)
-    visit = request.form.get("visit")
-    if visit:
-        valid_date(visit, first_visit())
-    question = field("question", 800)
-    messages = state()["enquiries"]
-    if visit and any(m["pg"]==pid and m["visit"]==visit for m in messages):
-        abort(409, "You already have a visit scheduled here on this date.")
-    response = (f"Your visit is scheduled for {visit} at 4 pm. Allow 30 minutes to see the rooms."
-                if visit else reply(p,question))
-    ref = secrets.token_hex(6)
-    messages.insert(0, dict(pg=pid,name=p["name"],question=question,visit=visit,
-                            response=response,created=timestamp(time.time()),ref=ref))
-    del messages[40:]
-    url = url_for("portfolio.hub", tab="enquiries", _anchor=ref)
-    notice(p["name"] + (" · Visit scheduled" if visit else " · New reply"),url)
-    store()
-    return redirect(url)
-
-
 @bp.route("/my-stays", methods=["GET","POST"])
 def hub():
     tab = request.args.get("tab","bookings")
@@ -249,20 +271,143 @@ def hub():
             item["read"]=True
         store()
         return redirect(url_for("portfolio.hub", tab=tab))
-    saved = listing_offers([home(pid) for pid in data["saved"] if pid in catalogue()]) if tab=="saved" else []
-    return view("portfolio", tab=tab, data=data, saved=saved, homes=catalogue(), stamp=timestamp)
+    saved = [restore(home(pid)) for pid in data["saved"] if pid in catalogue()] if tab=="saved" else []
+    return view("portfolio", tab=tab, visit_passed=visit_passed, data=data, saved=saved, homes=catalogue(), stamp=timestamp)
 
-def sections(ranked):
-    """Build non-overlapping collections. Keep three cards across the first row."""
-    available = {p["id"]:p for p in ranked}
-    def take(order):
-        return [available.pop(pid) for pid in order[:3] if pid in available]
 
-    featured = take([p["id"] for p in ranked if p["featured"]])
-    budget = take([p["id"] for p in sorted(available.values(),key=lambda p:p["rent"])[:3]])
-    top = take([p["id"] for p in sorted(available.values(), key=lambda p:-p["display_stats"]["overall"])[:3]])
-    recent = [p for pid in session.get("recent",[]) for p in ranked if p["id"]==pid]
-    recommended = list(available.values())[:3]
-    return [("Recommended PGs", recommended), ("Featured properties", featured),
-            ("Top-rated PGs", top), ("Budget-friendly stays", budget),
-            ("Recently viewed", recent)]
+def sections(properties):
+    """Each collection starts with the same eligible inventory, regardless of promotion."""
+    prefs = session.get("browse", {})
+    budget = prefs.get("budget")
+    ceiling = min(10000, budget) if budget is not None else 10000
+    by_id = {p["id"]:p for p in properties}
+    eligible = [p for p in properties if p["bookable"] and not p.get("active_booking")]
+
+    def ranking(p):
+        terms = set(prefs.get("q","").split()) - {"bangalore","bengaluru"}
+        text = (p["locality"] + " " + p["name"]).casefold()
+        matches = sum((
+            bool(terms) and all(word in text for word in terms),
+            budget is not None and p["rent"] <= budget,
+            prefs.get("sharing") in p["types"] if prefs.get("sharing") else False,
+            prefs.get("gender")==p["gender"],
+            bool(prefs.get("facilities")) and set(prefs["facilities"])<=set(p["amenities"]),
+        ))
+        # Preference fit first. Then weigh trust, relative move-in cost and open beds.
+        cheaper_than = sum(q["initial"] > p["initial"] for q in eligible)
+        value = 25 * cheaper_than / max(1,len(eligible)-1)
+        quality = .65 * (p["display_score"] or 0) + value + min(10, p["free_beds"]*3)
+        return -matches, -quality, p["initial"], p["id"]
+
+    top = [p for p in eligible if (p["display_stats"]["overall"] or 0) >= 4]
+    return {
+        "recommended": ("Recommended PGs", sorted(eligible,key=ranking)),
+        "top": ("Top-rated", sorted(top,key=lambda p:(-p["display_stats"]["overall"],-len(p["feedback"]),p["id"]))),
+        "budget": ("Budget", sorted((p for p in eligible if p["rent"]<=ceiling),
+                                    key=lambda p:(p["rent"],p["initial"],p["id"]))),
+        "featured": ("Featured", sorted((p for p in eligible if p["featured"]),key=ranking)),
+        "recent": ("Recently viewed", [by_id[pid] for pid in session.get("recent",[]) if pid in by_id]),
+    }
+
+
+def reply(p, question, room=None):
+    """Answer independent topics from recorded terms. Match words, never substrings."""
+    text = question.casefold()
+    answers = []
+
+    def asks(pattern):
+        return re.search(r"\b(?:" + pattern + r")\b",text)
+
+    room = room or units(p)[0]
+    if (asks("how much") and not asks("coffee|deposit|refund")) or asks("rent|monthly|price|pricing|cost|total|move[- ]in|charges?|fees?"):
+        answers.append(f"Room {room['number']} costs ₹{room['rent']:,} per month. "
+                       f"With a ₹{room['deposit']:,} security deposit and ₹{room['fees']:,} in additional charges, "
+                       f"the move-in total is ₹{room['total']:,}.")
+    elif asks("deposit|advance|refund"):
+        answers.append(f"The security deposit for room {room['number']} is ₹{room['deposit']:,}.")
+    if asks("refund|deposit|advance|fees?|charges?"):
+        answers.append(room["terms"])
+    if asks("cancellation|cancel"):
+        answers.append(room["cancellation"])
+    if asks("meals?|food|breakfast|lunch|dinner|cook|kitchen|veg"):
+        answers.append(p["food"])
+    if re.search(r"\b(security|safe|guard|safety|cctv)\b",re.sub(r"\bsecurity[\s-]+deposit\b","",text)):
+        answers.append(p["safety"])
+    if asks("curfew|rules?|guests?|visitors?"):
+        answers.append(p["rules"])
+    if asks("wi[- ]?fi|internet|laundry|parking|gym|facilities|amenities|power|ac"):
+        answers.append("Listed facilities include " + ", ".join(p["amenities"] + room["facilities"].split(",")) + ".")
+    if asks("visits?|viewing|tour"):
+        answers.append("Visit times (IST) are " + ", ".join(SLOTS) + ".")
+    if asks("rooms?|vacancy|beds?|availability|sharing") or (asks("available") and not answers and not asks("coffee")):
+        answers.append(f"Room {room['number']} · {room['sharing']} sharing · {room['open']} of {len(room['beds'])} beds open.")
+    if asks("coffee"):
+        answers.append("Coffee service isn’t listed.")
+    return " ".join(answers) or "That information isn’t listed for this home."
+
+
+def visit_passed(message):
+    if not message.get("visit"):
+        return False
+    return (message["visit"], message.get("slot") or "16:00") <= (today(), datetime.now(IST).strftime("%H:%M"))
+
+
+def visit_time(messages, ignore=None):
+    from housing import valid_date
+    day = valid_date(field("visit"), first_visit())
+    slot = field("slot")
+    if slot not in SLOTS:
+        abort(400, "Choose one of the available visit times.")
+    if any(m is not ignore and m.get("visit")==day and (m.get("slot") or "16:00")==slot and not m.get("cancelled")
+           for m in messages):
+        abort(409, "You already have a visit at this time. Choose another slot.")
+    return day, slot
+
+
+def message_notice(message, label):
+    url = url_for("portfolio.hub", tab="enquiries", _anchor=message["ref"])
+    notice(message["name"]+" · "+label,url)
+    store()
+    return redirect(url)
+
+
+@bp.post("/my-stays/<int:pid>/enquiry")
+def enquiry(pid):
+    p = home(pid)
+    messages = state()["enquiries"]
+    visit,slot = None,None
+    if request.form.get("visit") or request.form.get("slot"):
+        visit,slot = visit_time(messages)
+    question = request.form.get("question","").strip()
+    if len(question)>800 or (not question and not visit):
+        abort(400,"Enter a question of up to 800 characters or choose a visit date and time.")
+    rid = request.form.get("unit",type=int) or choice(pid).get("unit") or pid*10
+    room = next((r for r in units(p) if r["id"]==rid),None)
+    if not room:
+        abort(400, "Choose a room at this home.")
+    message = dict(pg=pid,name=p["name"],question=question,visit=visit,slot=slot,unit=rid,
+                   response=reply(p,question,room) if question else "",
+                   created=timestamp(time.time()),ref=secrets.token_hex(6))
+    messages.insert(0,message)
+    del messages[40:]
+    return message_notice(message,"Visit scheduled" if visit else "New reply")
+
+
+@bp.post("/my-stays/visit/<ref>")
+def change_visit(ref):
+    messages = state()["enquiries"]
+    m = next((m for m in messages if m["ref"]==ref and m.get("visit")),None)
+    if not m:
+        abort(404)
+    if m.get("cancelled") or visit_passed(m):
+        abort(409,"This visit can no longer be changed.")
+    action = field("action")
+    if action=="cancel":
+        m["cancelled"]=True
+    elif action=="reschedule":
+        m["visit"],m["slot"]=visit_time(messages,ignore=m)
+    else:
+        abort(400, "Choose reschedule or cancel.")
+    if m["response"].startswith("Your visit is scheduled for "):
+        m["response"]=""
+    return message_notice(m,"Visit cancelled" if action=="cancel" else "Visit rescheduled")
