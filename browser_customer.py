@@ -57,6 +57,38 @@ class Journey:
     def link(p,label):
         p.get_by_role('link',name=label,exact=True).first.click()
 
+    def menu(self,p,label):
+        p.locator(".account-menu summary").click()
+        self.link(p.locator(".menu-items"),label)
+
+    def header_check(self,p,role):
+        p.evaluate("document.fonts.ready")
+        size=p.viewport_size
+        p.evaluate("window.scrollTo(0,0)")
+        summary=p.locator(".account-menu summary")
+        summary.press("Enter")
+        for w in (320,390,768,1024,1279,1280,1363,1440,1920):
+            p.set_viewport_size(dict(width=w,height=936 if w==1363 else 900))
+            assert p.evaluate("""() => {
+                const box=el=>el.getBoundingClientRect();
+                const links=[...document.querySelectorAll('header nav a,.booking-jump,header .account>a,.account-menu summary')];
+                const menu=box(document.querySelector('.menu-items'));
+                return menu.left>=0 && menu.right<=innerWidth && menu.height>0 &&
+                  box(document.querySelector('header')).height<=125 &&
+                  links.every(a=>{
+                    const r=box(a);
+                    return r.width>0 && r.left>=0 && r.right<=innerWidth && r.height<=52 &&
+                      links.every(b=>b===a || box(b).left>=r.right || box(b).right<=r.left ||
+                        box(b).bottom<=r.top || box(b).top>=r.bottom);
+                  });
+            }"""),(role,w)
+            if self.out and w in (320,768,1363):
+                p.screenshot(path=self.out/f"menu-{role}-{w}.png",animations="disabled",
+                             clip=dict(x=0,y=0,width=w,height=520))
+        p.set_viewport_size(size)
+        p.keyboard.press("Escape")
+        assert not p.locator(".menu-items").is_visible()
+
     @staticmethod
     def button(p,label):
         p.get_by_role('button',name=label,exact=True).first.click()
@@ -242,7 +274,7 @@ class Journey:
         self.link(s,"Ask a question")
         self.fill(s,question="Could I visit the study room?",visit=today())
         self.button(s,"Send to owner")
-        self.link(o,"Enquiries & visits")
+        self.menu(o,"Enquiries & visits")
         self.fill(o,reply="Yes, please stop by after lunch.")
         self.button(o,"Accept visit")
         s.reload()
@@ -253,6 +285,7 @@ class Journey:
         self.button(o,"Accept request")
         self.logout(s)
         self.login(s,"student-walk@qa.invalid",student_pw)
+        self.header_check(s,"student")
         self.capture(s,"19-student",mobile=True)
         self.link(s,"My bookings")
         self.link(s,"Review & confirm")
@@ -260,7 +293,7 @@ class Journey:
         self.link(s,"View property")
         self.button(s,"Save home")
         s.locator('.save-control[aria-pressed=true]').wait_for()
-        self.link(s,"Saved")
+        self.menu(s,"Saved")
         assert "Cypress Court" in s.locator('#saved + .grid').inner_text()
         self.button(s.locator('#saved + .grid'),'Remove saved home')
         s.locator('#saved + .grid .pgcard').wait_for(state='detached')
@@ -271,7 +304,7 @@ class Journey:
             self.link(s,"Explore PGs")
             self.button(s.locator(".pgcard").filter(has_text="Cypress Court"),"Save home")
             s.locator('.save-control[aria-pressed=true]').wait_for()
-            self.link(s,"Saved")
+            self.menu(s,"Saved")
         else:
             s.locator('.pgcard .save-control').first.click()
         s.locator('#saved + .grid .pgcard').wait_for()
@@ -287,7 +320,8 @@ class Journey:
         self.fill(o,amount=14000,reference="COURT-204")
         o.locator('[name=attest]').check()
         self.button(o,"Save record")
-        s.locator('.bell').click()
+        s.locator(".account-menu summary").click()
+        s.locator('.menu-items a[href="/notifications"]').click()
         self.capture(s,"20-notifications")
         s.locator('a').filter(has_text='recorded by owner').first.click()
         assert "9,050" in s.locator("#payments").inner_text()

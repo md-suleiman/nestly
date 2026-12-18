@@ -226,28 +226,73 @@ if(visitForm?.elements.slot){
   });
   slot.addEventListener('change',()=>{if(slot.value)visit.required=true;});
 }
-if(document.querySelector('.explore')){
-  try {sessionStorage.setItem('nestly-results',location.href);}catch{}
-}
-const back=document.querySelector('[data-back]');
-if(back && document.referrer && new URL(document.referrer).origin===location.origin && new URL(document.referrer).pathname==='/explore'){
-  back.href=document.referrer;
-  back.addEventListener('click',event=>{
-    let results;
-    try {results=sessionStorage.getItem('nestly-results');}catch{return;}
-    if(!event.ctrlKey && !event.metaKey && !event.shiftKey && history.length>1 && results===document.referrer){
-      event.preventDefault();
-      history.back();
+// Native overflow and links work without scripts. Buttons move only their own row.
+document.querySelectorAll('.collection').forEach(section=>{
+  const row=section.querySelector('.home-row');
+  const controls=section.querySelector('.row-arrows');
+  const [prev,next]=controls.querySelectorAll('button');
+  function update(){
+    const end=row.scrollWidth-row.clientWidth;
+    controls.hidden=end<2;
+    prev.setAttribute('aria-disabled',row.scrollLeft<2);
+    next.setAttribute('aria-disabled',row.scrollLeft>=end-2);
+  }
+  controls.addEventListener('click',event=>{
+    const btn=event.target.closest('[data-slide]');
+    if(!btn || btn.getAttribute('aria-disabled')==='true')return;
+    const step=row.children[1].offsetLeft-row.children[0].offsetLeft;
+    row.scrollBy({left:Number(btn.dataset.slide)*step,behavior:'instant'});
+    update();
+  });
+  row.addEventListener('scroll',update,{passive:true});
+  new ResizeObserver(update).observe(row);
+  update();
+});
+
+// Keep the server-rendered, same-origin return URL. Remember position, never a redirect.
+if(document.querySelector('.explore,.discover')){
+  const source=location.pathname+location.search;
+  // History restoration can replay an unsubmitted form over different results.
+  window.addEventListener('pageshow', event=>{
+    if(event.persisted) document.querySelector('.filters')?.reset();
+  });
+  document.addEventListener('click',event=>{
+    const card=event.target.closest('[data-home-id][id]');
+    if(!card || !event.target.closest('a[href*="/pg/"]'))return;
+    const row=card.closest('.home-row');
+    const pos={source,id:card.id,y:card.getBoundingClientRect().top,left:row?.scrollLeft};
+    try {sessionStorage.setItem('nestly-position',JSON.stringify(pos));}catch{}
+  });
+  window.addEventListener('pageshow',()=>{
+    let pos;
+    try {pos=JSON.parse(sessionStorage.getItem('nestly-position'));}catch{return;}
+    if(!pos || pos.source!==source || location.hash!=='#'+pos.id)return;
+    const card=document.getElementById(pos.id);
+    if(!card)return;
+    const row=card.closest('.home-row');
+    if(row){
+      row.scrollLeft=pos.left||0;
+      // A new visit can move this home to the front of Recently viewed.
+      const r=card.getBoundingClientRect(), track=row.getBoundingClientRect();
+      if(r.right<=track.left || r.left>=track.right) row.scrollLeft+=r.left-track.left;
     }
+    window.scrollBy({top:card.getBoundingClientRect().top-pos.y,behavior:'instant'});
   });
 }
-document.querySelectorAll('.anchors a').forEach(a=>a.addEventListener('click',()=>{
-  document.querySelectorAll('.anchors a').forEach(other=>other.toggleAttribute('data-active',other===a));
+document.querySelectorAll('.listing .anchors a,.listing-meta a[href^="#"]').forEach(a=>a.addEventListener('click',event=>{
+  const section=document.getElementById(a.hash.slice(1));
+  if(!section || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+  event.preventDefault();
+  history.replaceState(history.state,'',a.hash);
+  section.tabIndex=-1;
+  section.focus({preventScroll:true});
+  section.scrollIntoView();
+  document.querySelectorAll('.anchors a').forEach(other=>other.toggleAttribute('data-active',other.hash===a.hash));
 }));
 
 const moveDate = document.querySelector('#panel-date');
 if (moveDate) {
-  const links = document.querySelectorAll('.price-panel a[href*="/rooms"], .phone-book a.button, .room-teaser a, .account a[href*="resume=rooms"]');
+  const links = document.querySelectorAll('.price-panel a[href*="/rooms"], .title-book a.button, .phone-book a.button, .room-teaser a, .account a[href*="resume=rooms"]');
   function syncDate() {
     document.querySelectorAll('.listing input[type=hidden][name=move_in]').forEach(input=>input.value=moveDate.value);
     for (const link of links) {

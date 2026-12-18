@@ -3,7 +3,7 @@
 {% block content %}
 <div class="wrap page explore">
   <div class="line"><h1>Explore PGs</h1>{% if not portfolio %}<a class="outline" href="/compare">{{icon('compare',17)}} Compare<span data-count>{{" (" ~ comparison|length ~ ")" if comparison}}</span></a>{% endif %}</div>
-  <form action="/explore" class="panel filters">
+  <form action="/explore" class="panel filters" autocomplete="off">
     {% include "places.html" %}
     {% set a=request.args %}
     {% if portfolio and a.collection %}<input type="hidden" name="collection" value="{{a.collection}}">{% endif %}
@@ -12,7 +12,7 @@
       <label>Max rent (₹)<input type="number" name="rent" min="0" max="10000000" value="{{a.rent}}" placeholder="Any budget"></label>
       <label>Move in by<input type="date" name="move_in" min="{{today}}" value="{{a.move_in}}"></label>
       {% for k,choices in preferences.items() %}
-        <label>{{'Sharing' if k=='sharing' else 'Category'}}<select name="{{k}}"><option value="">Any</option>{% for v in choices %}<option {{'selected' if a.get(k)==v}}>{{v}}</option>{% endfor %}</select></label>
+        <label>{{'Sharing' if k=='sharing' else 'Who can stay'}}<select name="{{k}}"><option value="">Any</option>{% for v in choices %}<option {{'selected' if a.get(k)==v}}>{{v}}</option>{% endfor %}</select></label>
       {% endfor %}
       <button>{{icon('search',17)}} Search PGs</button>
     </div>
@@ -33,8 +33,8 @@
           <div class="actions"><button>Apply filters</button><a class="outline" href="/explore">Clear all</a></div>
         </div>
       </details>
-      <label class="check"><input type="checkbox" name="available" value="1" {{'checked' if a.available}}>Available rooms</label>
-      <label class="check"><input type="checkbox" name="bookable" value="1" {{'checked' if a.bookable}}>Bookable beds</label>
+      {% if not portfolio %}<label class="check"><input type="checkbox" name="available" value="1" {{'checked' if a.available}}>Available rooms</label>{% endif %}
+      <label class="check"><input type="checkbox" name="bookable" value="1" {{'checked' if a.bookable}}>{{'Beds available' if portfolio else 'Bookable beds'}}</label>
       <input type="hidden" name="lat" value="{{a.lat}}"><input type="hidden" name="lon" value="{{a.lon}}">
       <button type="button" class="textbtn" data-near>{{icon('cross',16)}} Use my location</button>
       <label class="sort">Sort by<select name="sort" data-autosubmit>

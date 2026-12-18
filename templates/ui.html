@@ -82,9 +82,9 @@
   </form>
 {% endmacro %}
 
-{% macro card(p,eager=false) %}
-  {% set details=url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date|default(move_date) or none) %}
-  <article class="pgcard" data-home-id="{{p.id}}" {% if request.endpoint=='explore' %}id="home-{{p.id}}"{% endif %}>
+{% macro card(p,eager=false,group=none) %}
+  {% set details=url_for('detail',pid=p.id,from_group=group,unit=p.offer_id or p.preferred_room or none,move_in=p.travel_date|default(move_date) or none) %}
+  <article class="pgcard" data-home-id="{{p.id}}" {% if request.endpoint=='explore' %}id="home-{{p.id}}"{% elif group %}id="{{group}}-{{p.id}}"{% endif %}>
     <div class="photo-wrap">
       <a class="cardphoto" href="{{details}}" aria-label="View {{p.name}}">
         {% if p.cover %}<img loading="{{'eager' if eager else 'lazy'}}" decoding="async" src="{{p.cover}}" alt="Accommodation at {{p.name}}">{% else %}<span>Photo unavailable</span>{% endif %}
@@ -99,7 +99,7 @@
         <a href="{{details}}#reviews" class="rating">{{icon('star',15)}} {% if p.feedback %}{{'%.1f'|format(p.display_stats.overall)}} <small>({{p.feedback|length}})</small>{% else %}No reviews{% endif %}</a>
       </div>
       <h3><a href="{{details}}">{{p.name}}</a></h3>
-      <div class="bed-summary">{{icon('bed',17)}} {{p.sharing if p.sharing!='Unspecified' else 'Ask about sharing'}}{{' sharing' if p.sharing!='Unspecified' and not p.portfolio}}{% if p.portfolio %} · {{p.gender}}{% endif %} ·
+      <div class="bed-summary">{{icon('bed',17)}} {% if p.alternative %}<b>Alternative</b>{% endif %} {{p.sharing if p.sharing!='Unspecified' else 'Ask about sharing'}}{{' sharing' if p.sharing!='Unspecified' and not p.portfolio}}{% if p.portfolio %} · {{p.gender}}{% endif %} ·
         {% if p.changed_offer and p.portfolio %}Unavailable{% elif p.managed or p.simulated %}{% set openings=p.selected_beds|default(p.free_beds) %}{% if openings %}{{openings}} {{'simulated' if p.simulated}} {{'bed' if openings==1 else 'beds'}} {{'from ' ~ p.next_date if p.next_date>today else 'open'}}{% elif p.first_opening %}Available from {{p.first_opening}}{% elif p.capacity and p.capacity==p.occupied %}Fully booked{% else %}No open beds{% endif %}
         {% else %}{{p.rooms}} rooms reported{% endif %}
       </div>

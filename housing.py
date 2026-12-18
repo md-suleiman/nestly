@@ -269,6 +269,7 @@ def rooms(pid):
     if g.get("portfolio"):
         p = portfolio.restore(portfolio.home(pid),request.args.get("unit",type=int),
                               request.args.get("move_in",""),any_date=request.args.get("dates")=="any")
+        portfolio.record_visit(p)
         units = sorted(p["units"],key=lambda unit: unit["id"]!=p["preferred_room"])
         return view("rooms",p=p,units=units,manage=False,move_date=p["travel_date"])
     p=dict(property_for(pid))

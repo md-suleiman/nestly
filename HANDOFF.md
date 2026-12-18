@@ -1,5 +1,15 @@
 # Nestly handoff
 
+## Home and room continuity · after PR #6
+
+- [x] Start from fb8ad17, confirmed on GitHub main and the Vercel production alias. Preserve this deployment as the rollback point.
+- [x] Restore independent Home rows, a short recommendation preview, compact account controls, a first-visit notice and a desktop booking shortcut. Preserve the existing phone action.
+- [x] Expose Budget limits in links and forms. Keep room and date history separate from Save and Compare. Return to the source card after detail section jumps with native links and progressive scroll restoration.
+- [x] Edit only the 155 fictional review bodies. Compare all remaining review fields to fb8ad17. No change to Trust Scores, genuine reviews, production inventory, schema or settings.
+- [x] Run 66 isolated unit tests and the build. Rehearse the encrypted backup on local PostgreSQL. Both rehearsal builds preserved every original table digest. Browser checks include all three roles, guest journeys and the real-inventory transition on disposable data.
+- [x] Regression runs exposed a browser-restored price overriding the URL after Back, a tablet gap between booking actions and a test comparing different preferences. Correct those paths and rerun with and without JavaScript.
+- [ ] Release check after merging this branch. Compare the merge SHA to GitHub main and the Vercel production alias, run both guest browser journeys only while the fictional catalogue is active and compare original data against the pre-release snapshot. Record the outcomes in the PR. Keep QA images, credentials and recovery files outside Git.
+
 ## Discovery and booking release · December 18
 
 - [x] Start from daa4317 on feature/portfolio-discovery. No unrelated edits in the checkout. Replace the persistent strip with a first-visit disclosure and clarify the effects of submitting requests.
