@@ -10,7 +10,7 @@
       <p>Compare rooms, see move-in costs and request a booking.</p>
       <form class="mainsearch" action="/explore">
         <label>{{icon('pin',16)}} Location<input name="q" list="places" autocomplete="off" aria-label="City, locality or PG name" placeholder="City, locality or PG"></label>
-        <label>Monthly budget<input type="number" name="rent" min="1" max="10000000" placeholder="Any budget (₹)"></label>
+        <label>Monthly budget<input type="number" name="rent" min="1" max="10000000" placeholder="Any budget"></label>
         <label>Move-in date<input type="date" name="move_in" min="{{today}}" value="{{move_date}}"></label>
         <label>Sharing<select name="sharing"><option value="">Any room</option>{% for v in preferences.sharing %}<option>{{v}}</option>{% endfor %}</select></label>
         <button>{{icon('search',18)}} Search PGs</button>
@@ -27,19 +27,35 @@
   <div class="wrap discover">
 
     {% if portfolio %}
-    {% set current=category if category in sections else 'recommended' %}
-    {% set title,group=sections[current] %}
-    <section id="homes" class="collection">
-      <div class="category-tabs" role="navigation" aria-label="Browse PGs">
-        {% for key,(label,homes) in sections.items() if key!='recent' or homes %}
-          <a href="{{url_for('home',collection=key,_anchor='homes')}}" {{'aria-current=page' if key==current}}>{{label}} <span>{{homes|length}}</span></a>
+    {% for key,(label,group) in sections.items() if group %}
+    {% set total=group|length %}
+    {% set preview=shortlist if key=='recommended' else group %}
+    <section id="{{key}}" class="collection" aria-labelledby="{{key}}-heading" data-total="{{total}}">
+      <div class="sectiontitle">
+        <h2 id="{{key}}-heading">{{label}}{% if key=='budget' and total==1 %} <small>Up to ₹{{'{:,}'.format(budget_limit)}}/month</small>{% endif %}</h2>
+        {% if key=='recommended' and total>preview|length %}
+          <div class="all-link"><a href="{{url_for('explore',move_in=move_date or none)}}">Explore all {{items|selectattr("bookable")|list|length}} PGs</a></div>
+        {% elif key in ('budget','top') and total>1 %}
+          <div class="all-link"><a href="{{url_for('explore',collection=key,rent=budget_limit if key=='budget' else none,move_in=move_date or none)}}">See all {{total}} {{label|lower}} PGs{% if key=='budget' %} up to ₹{{'{:,}'.format(budget_limit)}}{% endif %}</a></div>
+        {% else %}<small>{{total}} {{'PG' if total==1 else 'PGs'}}</small>{% endif %}
+        <div class="row-arrows" hidden>
+          <button type="button" data-slide="-1" aria-label="Previous {{label|lower}} homes" aria-controls="{{key}}-row">←</button>
+          <button type="button" data-slide="1" aria-label="Next {{label|lower}} homes" aria-controls="{{key}}-row">→</button>
+        </div>
+      </div>
+      <div class="home-row" id="{{key}}-row" tabindex="0" role="group" aria-labelledby="{{key}}-heading">
+        {% for p in preview %}
+        {% if key=='recent' %}
+          <a class="recent-home" id="recent-{{p.id}}" data-home-id="{{p.id}}" href="{{url_for('detail',pid=p.id,unit=p.preferred_room or p.offer_id or none,move_in=p.travel_date or none,from_group='recent')}}">
+            <img src="{{p.cover}}" loading="lazy" alt="">
+            <span><b>{{p.name}}</b><small>{{p.sharing}}{% if p.selected_unit %} · Room {{p.selected_unit.number}}{% endif %}{{' · ' ~ p.travel_date if p.travel_date}}</small>
+            {% if p.bookable %}<small>₹{{'{:,}'.format(p.rent)}}/mo · ₹{{'{:,}'.format(p.initial)}} upfront</small>{% else %}<small>Review availability</small>{% endif %}{% if p.price_changed %}<small>Price changed</small>{% endif %}</span>
+          </a>
+        {% else %}{{card(p,key=='recommended' and loop.index<=3,key)}}{% endif %}
         {% endfor %}
       </div>
-      {% if group %}<div class="all-link"><a class="textbtn" href="{{url_for('explore',collection=current,move_in=move_date or none)}}">View all {{group|length}} PGs →</a></div>{% endif %}
-      <div class="grid">{% for p in group %}{{card(p,loop.index<=3)}}{% else %}
-        <p class="empty">No matching homes right now. <a href="/explore">Explore all PGs</a></p>
-      {% endfor %}</div>
     </section>
+    {% else %}<p class="empty">No open beds for these dates. <a href="/explore">Explore all PGs</a></p>{% endfor %}
     {% elif not items %}{% include "opening.html" %}
     {% else %}<div class="line sectiontitle">
       <div>

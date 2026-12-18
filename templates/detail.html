@@ -3,7 +3,7 @@
 {% block title %}{{p.name}}{% endblock %}
 {% block content %}
 <div class="wrap page listing">
-  <a class="back" href="{{'/dashboard' if p.status=='workspace' else g.results_link or '/explore'}}" data-back>← {{'Dashboard' if p.status=='workspace' else 'Explore PGs'}}</a>
+  <a class="back" href="{{'/dashboard' if p.status=='workspace' else g.results_link or '/explore'}}" data-back>← {{'Dashboard' if p.status=='workspace' else 'Home' if g.from_home else 'Explore PGs'}}</a>
   <div class="line title-row">
     <div>
       <div class="eyebrow green">{{p.gender|upper if p.portfolio else 'ILLUSTRATIVE CATALOGUE' if p.demo else 'APPROVED LISTING'}}</div>
@@ -14,7 +14,9 @@
         <a href="#trust-score">{{icon('shield',16)}} {{p.display_score ~ '/100 Trust Score' if p.display_score is not none else 'Trust Score · ' ~ score_status(p)}}</a>
       </div>
     </div>
-    {% if p.status=='approved' %}<div class="actions">{{save_button(p,true)}}{{compare_button(p,false)}}</div>{% endif %}
+    {% if p.status=='approved' %}<div class="actions">{{save_button(p,true)}}{{compare_button(p,false)}}
+      {% if p.bookable and (p.portfolio or not p.demo and (not me or me.role=='student')) %}<span class="title-book">{{booking_link(p)}}</span>{% endif %}
+    </div>{% endif %}
   </div>
   <div class="gallery-layout {{'solo' if not p.gallery and not p.sample_photos}}">
     {% if p.cover %}<button class="gallery-main" data-photo="{{p.cover}}" aria-label="Open full-screen gallery">

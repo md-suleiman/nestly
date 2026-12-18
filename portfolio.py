@@ -128,7 +128,7 @@ def choice(pid):
     return session.get("offer_choices", {}).get(str(pid), {})
 
 
-def remember(pid, rid, move_in="", quote=""):
+def remember(pid, rid, move_in="", quote="", *, target=None):
     from housing import valid_date
     p = home(pid)
     room = next((r for r in units(p) if r["id"]==rid), None)
@@ -139,18 +139,24 @@ def remember(pid, rid, move_in="", quote=""):
     signature = quote_key(room)[:16]
     if quote and quote != signature:
         abort(409, "The offer has changed. Review the updated costs before continuing.")
-    session["offer_choices"] = {**session.get("offer_choices",{}), str(pid):
-                                dict(unit=rid, date=move_in, quote=signature)}
-    if pid in session.get("compare",[]):
-        session["compare_rooms"] = {**session.get("compare_rooms",{}),str(pid):rid}
+    selected = dict(unit=rid, date=move_in, quote=signature)
+    session["offer_choices"] = {**session.get("offer_choices",{}), str(pid): selected}
+    if target:
+        session[target] = {**session.get(target,{}), str(pid): selected}
     return room
 
 
-def restore(p, requested=None, move_in="", *, any_date=False, **filters):
+def restore(p, requested=None, move_in="", *, any_date=False, context=None, **filters):
     """Revalidate the signed selection against current prices and bed inventory."""
-    old = choice(p["id"])
+    if move_in:
+        try:
+            if date.fromisoformat(move_in).isoformat() != move_in:
+                raise ValueError
+        except ValueError:
+            abort(400, "Enter a valid move-in date.")
+    old = choice(p["id"]) if context is None else context
     rid = requested or old.get("unit")
-    selected_date = "" if any_date else move_in or old.get("date","")
+    selected_date = "" if any_date else move_in or (old.get("date","") if old.get("unit")==rid else "")
     p.update(preferred_room=rid, travel_date=selected_date)
     rooms = units(p)
     valid = offer(p, rooms, move_in=selected_date, **filters)
@@ -167,11 +173,30 @@ def restore(p, requested=None, move_in="", *, any_date=False, **filters):
     return p
 
 
+def saved_home(pid):
+    return restore(home(pid), context=session.get("saved_offers",{}).get(str(pid)))
+
+
+def record_visit(p):
+    """A view is never a save, comparison change or booking instruction."""
+    pid = p["id"]
+    selected = p.get("preferred_room") or p.get("offer_id")
+    unit = next((r for r in p["units"] if r["id"] == selected), None)
+    visit = dict(pg=pid, unit=selected, date=p["travel_date"], quote=unit["quote"] if unit else "")
+    session["recent"] = [visit] + [r for r in recent_visits() if r["pg"] != pid][:14]
+
+
+def recent_visits():
+    # Retain history in signed cookies issued by the ID-only version.
+    for row in session.get("recent", []):
+        yield row if isinstance(row, dict) else dict(pg=row, **choice(row))
+
+
 def favourite(pid):
     home(pid)
     if not request.form.get("remove") and request.form.get("unit"):
         remember(pid, request.form.get("unit",type=int),request.form.get("move_in",""),
-                 request.form.get("quote"))
+                 request.form.get("quote"), target="saved_offers")
     saved = state()["saved"]
     if pid in saved:
         saved.remove(pid)
@@ -271,17 +296,45 @@ def hub():
             item["read"]=True
         store()
         return redirect(url_for("portfolio.hub", tab=tab))
-    saved = [restore(home(pid)) for pid in data["saved"] if pid in catalogue()] if tab=="saved" else []
+    saved = [saved_home(pid) for pid in data["saved"] if pid in catalogue()] if tab=="saved" else []
     return view("portfolio", tab=tab, visit_passed=visit_passed, data=data, saved=saved, homes=catalogue(), stamp=timestamp)
 
 
-def sections(properties):
+BUDGET_CAP = 10000
+
+
+def budget_limit(value):
+    return min(BUDGET_CAP, value) if value is not None else BUDGET_CAP
+
+
+def sections(properties, *, limit=None, recent=False, preferences=None):
     """Each collection starts with the same eligible inventory, regardless of promotion."""
-    prefs = session.get("browse", {})
+    prefs = session.get("browse", {}) if preferences is None else preferences
     budget = prefs.get("budget")
-    ceiling = min(10000, budget) if budget is not None else 10000
+    ceiling = budget_limit(limit)
     by_id = {p["id"]:p for p in properties}
     eligible = [p for p in properties if p["bookable"] and not p.get("active_booking")]
+
+    # Only the recommendations change room to match a sharing preference.
+    # Other collections keep their own ordering and prices.
+    recommended = []
+    for original in eligible:
+        p = original
+        preferred = prefs.get("sharing")
+        if preferred and preferred != p["sharing"]:
+            candidate = home(p["id"])
+            if offer(candidate, units(candidate), sharing=preferred, move_in=session.get("move_date",""),
+                     facilities=prefs.get("facilities",()), budget=budget):
+                p = candidate
+            else:
+                p = dict(p, alternative=True)
+        recommended.append(p)
+
+    history = []
+    if recent:
+        for entry in recent_visits():
+            if entry["pg"] in by_id:
+                history.append(restore(home(entry["pg"]),context=entry))
 
     def ranking(p):
         terms = set(prefs.get("q","").split()) - {"bangalore","bengaluru"}
@@ -289,25 +342,39 @@ def sections(properties):
         matches = sum((
             bool(terms) and all(word in text for word in terms),
             budget is not None and p["rent"] <= budget,
-            prefs.get("sharing") in p["types"] if prefs.get("sharing") else False,
+            bool(prefs.get("sharing")) and prefs["sharing"]==p["sharing"],
             prefs.get("gender")==p["gender"],
             bool(prefs.get("facilities")) and set(prefs["facilities"])<=set(p["amenities"]),
         ))
         # Preference fit first. Then weigh trust, relative move-in cost and open beds.
-        cheaper_than = sum(q["initial"] > p["initial"] for q in eligible)
+        cheaper_than = sum(q["initial"] > p["initial"] for q in recommended)
         value = 25 * cheaper_than / max(1,len(eligible)-1)
         quality = .65 * (p["display_score"] or 0) + value + min(10, p["free_beds"]*3)
-        return -matches, -quality, p["initial"], p["id"]
+        return bool(p.get("alternative")), -matches, -quality, p["initial"], p["id"]
 
     top = [p for p in eligible if (p["display_stats"]["overall"] or 0) >= 4]
     return {
-        "recommended": ("Recommended PGs", sorted(eligible,key=ranking)),
+        "recommended": ("Recommended PGs", sorted(recommended,key=ranking)),
         "top": ("Top-rated", sorted(top,key=lambda p:(-p["display_stats"]["overall"],-len(p["feedback"]),p["id"]))),
         "budget": ("Budget", sorted((p for p in eligible if p["rent"]<=ceiling),
                                     key=lambda p:(p["rent"],p["initial"],p["id"]))),
-        "featured": ("Featured", sorted((p for p in eligible if p["featured"]),key=ranking)),
-        "recent": ("Recently viewed", [by_id[pid] for pid in session.get("recent",[]) if pid in by_id]),
+        "featured": ("Featured", sorted((p for p in eligible if p["featured"]),key=lambda p:p["id"])),
+        "recent": ("Recently viewed", history),
     }
+
+
+def shortlist(ranked, size=4):
+    """Keep the strongest match, then spread the preview across localities."""
+    chosen = []
+    for alternatives in (False, True):
+        group = [p for p in ranked if bool(p.get("alternative")) == alternatives]
+        for p in group:
+            if not any(old["locality"]==p["locality"] for old in chosen):
+                chosen.append(p)
+        chosen.extend(p for p in group if p not in chosen)
+        if len(chosen) >= size:
+            break
+    return chosen[:size]
 
 
 def reply(p, question, room=None):

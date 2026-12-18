@@ -12,7 +12,7 @@ from browser_customer import Journey
 from inventory import today
 from portfolio import first_visit
 
-WIDTHS = (320,360,390,768,1024,1363,1366,1440,1920)
+WIDTHS = (320,360,390,768,1024,1279,1280,1363,1366,1440,1920)
 
 
 class PortfolioJourney(Journey):
@@ -32,6 +32,9 @@ class PortfolioJourney(Journey):
             if name=="03-explore" and w in (1363,1440):
                 p.evaluate("window.scrollTo(0,0)")
                 expect(p.locator(".pgcard a.button").first).to_be_in_viewport(ratio=1)
+            if name=="04-detail" and w>680:
+                p.evaluate("window.scrollTo(0,0)")
+                expect(p.locator(".title-book a.button")).to_be_in_viewport(ratio=1)
             if name=="04-detail" and w<=390:
                 expect(p.locator(".phone-book a.button")).to_be_in_viewport(ratio=1)
                 assert p.evaluate("""() => parseFloat(getComputedStyle(document.body).paddingBottom)
@@ -41,6 +44,58 @@ class PortfolioJourney(Journey):
         p.set_viewport_size(original)
         self.capture(p,name,selector,mobile=True)
         print("PASS",name,flush=True)
+
+    def navigation(self):
+        """Same paths with native links, history, changed queries and no enhancements."""
+        for scripts in (False,True):
+            p=self.browser.new_page(java_script_enabled=scripts,viewport=dict(width=1363,height=936))
+            p.goto(self.origin+"/")
+            self.fill(p.locator(".mainsearch"),rent=8000)
+            self.button(p,"Search PGs")
+            self.link(p.locator("header"),"Home")
+            p.locator("#budget .all-link a").click()
+            field=p.locator(".filters [name=rent]")
+            expect(field).to_have_value("8000")
+            expect(p.locator(".pgcard")).to_have_count(3)
+            narrow=p.url
+            field.fill("10000")
+            self.button(p,"Search PGs")
+            expect(p.locator(".pgcard")).to_have_count(8)
+            p.reload()
+            expect(field).to_have_value("10000")
+            p.go_back()
+            expect(p).to_have_url(narrow)
+            expect(field).to_have_value("8000")
+            expect(p.locator(".applied")).to_contain_text("8,000")
+            self.link(p.locator(".applied"),"Clear all")
+            expect(p.locator(".pgcard")).to_have_count(15)
+            expect(field).to_have_value("")
+            self.link(p.locator("header"),"Home")
+            last=p.locator("#budget .pgcard").last
+            anchor=last.get_attribute("id")
+            self.link(last,"View details")
+            self.link(p.locator(".anchors"),"Reviews")
+            p.locator("a[data-back]").click()
+            expect(p).to_have_url(self.origin+"/#"+anchor)
+            expect(last).to_be_in_viewport()
+            p.locator("#budget .all-link a").click()
+            url=p.url
+            card=p.locator(".pgcard").nth(4)
+            anchor=card.get_attribute("id")
+            self.link(card,"View details")
+            self.link(p.locator(".anchors"),"Rooms")
+            self.link(p.locator(".anchors"),"Reviews")
+            p.locator("a[data-back]").click()
+            expect(p).to_have_url(url+"#"+anchor)
+            expect(card).to_be_in_viewport()
+            if scripts:
+                self.link(card,"View details")
+                self.link(p.locator(".anchors"),"Reviews")
+                p.go_back()
+                expect(p).to_have_url(url+"#"+anchor)
+                expect(card).to_be_in_viewport()
+            p.close()
+        print("PASS budget, refresh, Back, no-script links and return targets")
 
     def saved_offer(self):
         """Disposable local account only, including checkout sign-in and slow scripts."""
@@ -70,15 +125,35 @@ class PortfolioJourney(Journey):
         # Click Back with the deferred enhancement absent, as on a slow initial load.
         p.route("**/static/product.js",lambda r:r.fulfill(status=200,content_type="text/javascript",body=""),times=1)
         self.link(card,"View details")
+        self.link(p.locator(".anchors"),"Reviews")
         p.locator("a[data-back]").click()
         expect(p.locator(".filters [name=q]")).to_have_value("Aster")
         expect(p.locator(".filters [name=sharing]")).to_have_value("Single")
         expect(p.locator(".filters [name=move_in]")).to_have_value(day)
         expect(card).to_contain_text("31,550")
         p.wait_for_load_state("load")
+        self.link(card,"View details")
+        p.locator(".title-book a:visible,.phone-book a:visible").click()
+        room=p.locator(".choice").first
+        expect(room).to_contain_text("202 · Single")
+        expect(room.locator("[name=move_in]")).to_have_value(day)
+        self.link(p.locator("header"),"Home")
+        recent=p.locator(".recent-home").first
+        for amount in ("31,550","11,050",day):
+            expect(recent).to_contain_text(amount)
+        expect(p.locator("#recommended .pgcard").first).to_contain_text("31,550")
+        recent.click()
+        self.link(p.locator(".anchors"),"Reviews")
+        p.locator("[data-back]").click()
+        expect(p).to_have_url(self.origin+"/#recent-900001")
+        self.link(p.locator("header"),"Explore PGs")
+        self.fill(p.locator(".filters"),q="Aster",move_in=day)
+        p.locator("[name=sharing]").select_option("Single")
+        self.button(p,"Search PGs")
+        p.wait_for_load_state("load")
         card.locator(".save-control").press("Enter")
         expect(card.locator(".save-control")).to_have_attribute("aria-pressed","true")
-        self.link(p.locator(".folio-nav"),"Saved")
+        self.menu(p,"Saved")
         expect(card).to_contain_text("11,050")
         expect(card).to_contain_text(day)
         card.locator(".compare-control").click()
@@ -100,7 +175,7 @@ class PortfolioJourney(Journey):
         p.locator("[name=terms]").check()
         self.button(p,"Send booking request")
         self.button(p,"Confirm booking")
-        self.link(p.locator("header"),"Saved")
+        self.menu(p,"Saved")
         self.link(p.locator(".pgcard"),"View details")
         self.link(p.locator("aside"),"Ask a question")
         self.fill(p,question="Security deposit, monthly rent and coffee?")
@@ -127,13 +202,23 @@ class PortfolioJourney(Journey):
         p.locator(".welcome-note button").press("Enter")
         expect(p.locator(".welcome-note")).not_to_be_visible()
         self.check(p,"02-cards",".collection")
-        top=p.locator('.category-tabs a',has_text='Top-rated')
+        expect(p.locator("#recommended .pgcard")).to_have_count(4)
+        expect(p.locator("#budget .pgcard")).to_have_count(8)
+        expect(p.locator("#top .pgcard")).to_have_count(6)
+        expect(p.locator("#featured .pgcard")).to_have_count(3)
+        button=p.locator("#budget [data-slide='1']")
+        button.evaluate("b=>b.scrollIntoView({block:'center'})")
+        before=button.bounding_box()
         if self.width<=600:
-            top.tap()
+            button.tap()
         else:
-            top.press("Enter")
-        expect(p.locator(".collection .pgcard")).to_have_count(6)
-        self.link(p.locator('.all-link'),"View all 6 PGs →")
+            button.press("Enter")
+            expect(button).to_be_focused()
+        p.wait_for_function("() => document.querySelector('#budget-row').scrollLeft > 0")
+        assert abs(button.bounding_box()["y"]-before["y"])<2
+        p.locator("#budget [data-slide='-1']").press("Enter")
+        p.wait_for_function("() => document.querySelector('#budget-row').scrollLeft < 2")
+        p.locator("#top .all-link a").press("Enter")
         expect(p.locator(".pgcard")).to_have_count(6)
         self.link(p.locator("header"),"Home")
         self.fill(p,q="Bengaluru, Kora")
@@ -159,6 +244,8 @@ class PortfolioJourney(Journey):
         last.scroll_into_view_if_needed()
         offset=p.evaluate("scrollY")
         self.link(last,"View details")
+        for section in ("Reviews","Rooms","Location","Reviews"):
+            self.link(p.locator(".anchors"),section)
         p.locator('a[data-back]').click()
         expect(p.locator("[name=sort]")).to_have_value("initial")
         expect(p.locator(".filters [name=rent]")).to_have_value("10000")
@@ -222,7 +309,7 @@ class PortfolioJourney(Journey):
         expect(p.locator(".match-panel")).to_contain_text("Highest Trust Score")
         p.reload()
         expect(p.locator(".compare-heads article")).to_have_count(2)
-        self.link(p.locator(".folio-nav"),"Saved")
+        self.menu(p,"Saved")
         expect(p.locator(".pgcard")).to_have_count(1)
         self.check(p,"10-saved")
         self.link(p.locator(".pgcard"),"View details")
@@ -238,6 +325,13 @@ class PortfolioJourney(Journey):
         expect(p.locator("main")).to_contain_text("Visit scheduled")
         expect(p.locator(".message-grid")).to_contain_text("Visit times (IST)")
         self.check(p,"11-enquiries")
+        self.link(p.locator("header"),"Explore PGs")
+        third=cards.filter(has_text="Cedar House").locator(".compare-control")
+        third.click()
+        expect(p.locator("header [data-count]")).to_contain_text("3")
+        expect(p.locator(".unread")).to_be_visible()
+        self.header_check(p,"guest")
+        self.menu(p,"Enquiries")
         expect(p.locator(".message-grid")).to_contain_text("15:00 IST")
         p.locator(".message-grid summary").click()
         p.locator(".message-grid select[name=slot]").select_option("17:30")
@@ -265,13 +359,16 @@ class PortfolioJourney(Journey):
         self.check(p,"15-confirmed")
         p.reload()
         expect(p.locator("h1")).to_have_text("Booking confirmed")
-        self.link(p.locator(".folio-nav"),"My bookings")
+        self.link(p.locator("header"),"My bookings")
         self.check(p,"16-bookings")
-        p.locator('.folio-nav a[href*="notifications"]').click()
+        expect(p.locator(".unread")).to_be_visible()
+        p.locator(".account-menu summary").click()
+        p.locator('.menu-items a[href*="notifications"]').click()
         self.check(p,"17-notifications")
         self.button(p,"Mark all as read")
-        expect(p.locator(".folio-nav")).not_to_contain_text("Notifications (")
-        self.link(p.locator(".folio-nav"),"My bookings")
+        expect(p.locator(".menu-items")).not_to_contain_text("Notifications (")
+        expect(p.locator(".unread")).to_have_count(0)
+        self.link(p.locator("header"),"My bookings")
         self.link(p,"View booking")
         p.locator(".cancel-stay summary").click()
         self.button(p,"Confirm cancellation")
@@ -279,7 +376,7 @@ class PortfolioJourney(Journey):
         self.check(p,"18-cancelled")
         self.link(p.locator("main"),"Select room")
         expect(p.locator(".bed-option input").first).to_be_enabled()
-        self.link(p.locator(".folio-nav"),"My bookings")
+        self.link(p.locator("header"),"My bookings")
         expect(p.locator("main")).to_contain_text("Cancelled")
         self.link(p.locator("header"),"Home")
         expect(p.locator("main")).to_contain_text("Recently viewed")
@@ -305,6 +402,10 @@ if __name__=="__main__":
         try:
             with pw.chromium.launch(channel="chrome") as browser:
                 walk=PortfolioJourney(browser,origin,sys.argv[1],int(sys.argv[2]))
+                if not live and "--quick" not in sys.argv:
+                    walk.navigation()
+                if "--navigation-only" in sys.argv:
+                    sys.exit()
                 if "--offer-only" not in sys.argv:
                     walk.run("--quick" not in sys.argv)
                 if not live and "--quick" not in sys.argv:
