@@ -41,7 +41,12 @@
     </section>
   </div>
 {% else %}
-  <div class="line sectiontitle"><h1>{{title}}</h1><a class="outline" href="/explore">Explore PGs</a></div>
+  <h1>My activity</h1>
+  <nav class="activity-tabs" aria-label="My activity">
+    {% for key,label in [('bookings','My bookings'),('saved','Saved'),('enquiries','Enquiries and visits'),('notifications','Notifications')] %}
+      <a href="{{url_for('portfolio.hub',tab=key)}}" {{'aria-current=page' if tab==key}}>{{label}}</a>
+    {% endfor %}
+  </nav>
   {% if tab=='saved' %}
   <div id="saved"></div><div class="grid">{% for p in saved %}{{card(p)}}{% else %}<p>Use the heart on a PG to save it here.</p>{% endfor %}</div>
   {% elif tab=='bookings' %}

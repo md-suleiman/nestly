@@ -60,7 +60,7 @@ class ProductionBoundary(TestCase):
             self.assertEqual(response.status_code,200)
             self.assertNotRegex(response.text.lower(),r"/simulation|illustrative|simulated|sample feedback|practice account|aster house")
         self.assertIn("No PGs listed yet",c.get("/").text)
-        self.assertEqual(c.get("/selections").json,dict(compare=[],user="",saved=[]))
+        self.assertEqual(c.get("/selections").json,dict(compare=[],user="",saved=[],activity=False))
         for path in ["/simulation","/simulation/1","/pg/1","/pg/1/rooms","/practice-media/old.jpg","/static/images/room1.jpg"]:
             self.assertEqual(c.get(path).status_code,404,path)
         for path in ["/pg/1/practice-photo","/pg/1/practice-review","/simulation/1/switch"]:

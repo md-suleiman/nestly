@@ -85,8 +85,12 @@ main :is(small,p,li,summary), .menu-items b { overflow-wrap:anywhere; }
 .overview .task-links b { margin-right:0; }
 .pgcard .mini-ratings:empty { display:none; }
 .pgcard .card-actions { display:grid; grid-template-columns:1fr auto; align-items:center; }
-.pgcard .card-actions .button { grid-column:1/-1; grid-row:1; width:100%; font-size:.93rem; }
+.pgcard .card-actions .button { width:100%; font-size:.91rem; padding-inline:6px; }
+.pgcard .card-actions .compare-control { display:inline-flex; align-items:center; gap:5px; padding-inline:8px; }
 .pgcard .card-actions>a:first-child { justify-self:start; }
+.pgcard .cardbody h3 { margin:0; }
+.pgcard h3 a:hover { text-decoration:underline; }
+[data-catalogue] .pgcard .cardbody { padding-bottom:14px; }
 @media(min-width:1100px) {
   .compare-heads article { max-width:100%; }
   .compare-heads article:only-child { max-width:520px; }
@@ -135,10 +139,9 @@ main :is(small,p,li,summary), .menu-items b { overflow-wrap:anywhere; }
 
 [data-catalogue] .explore { padding-top:18px; }
 [data-catalogue] .explore h1 { font-size:clamp(1.7rem,2.4vw,2.2rem); }
-[data-catalogue] .explore .filters { padding:15px 18px; margin-top:14px; }
 [data-catalogue] .filters .filter-panel { margin:0; }
 [data-catalogue] .result-head { margin:16px 0 12px; }
-[data-catalogue] .pgcard .cardbody { padding:14px 16px 8px; gap:6px; }
+[data-catalogue] .pgcard .cardbody { padding:14px 16px; gap:6px; }
 [data-catalogue] .pgcard .cardfoot { margin-top:3px; padding-top:9px; }
 [data-catalogue] .pgcard .card-actions { margin-top:auto; padding-top:9px; gap:3px; border:0; }
 [data-catalogue] .pgcard .mini-ratings:empty { display:none; }
@@ -161,48 +164,128 @@ main :is(small,p,li,summary), .menu-items b { overflow-wrap:anywhere; }
   [data-catalogue] .pgcard .cardphoto { aspect-ratio:2.15; }
 }
 
-/* One header with a personal menu and a direct route to bookings. */
-header .navwrap { display:grid; grid-template-columns:auto 1fr auto auto; gap:18px; }
-header .navwrap nav { width:auto; justify-self:center; border:0; padding:0; }
-header .account { gap:13px; grid-column:4; }
-.booking-jump,.menu-items a { display:flex; gap:8px; align-items:center; }
-.booking-jump { min-height:42px; font-size:.91rem; font-weight:650; color:var(--ink-green); white-space:nowrap; }
-.booking-jump[aria-current],.booking-jump:hover,.menu-items [aria-current] { text-decoration:underline; text-underline-offset:4px; }
-.booking-jump + .account { padding-left:18px; border-left:1px solid var(--edge); }
+/* Navigation reflects the session. Guests have no account menu. */
+header [hidden] { display:none !important; }
+header .navwrap { display:flex; flex-wrap:nowrap; align-items:center; gap:clamp(16px,3vw,46px); min-height:70px; padding:8px 0; }
+header .navwrap nav,header .account { display:flex; flex:0 0 auto; align-items:center; gap:clamp(12px,2vw,26px); margin:0; padding:0; border:0; width:auto; order:initial; }
+header .navwrap nav a, header .account>a { display:inline-flex; gap:6px; align-items:center; min-height:42px; font-size:.95rem; font-weight:600; white-space:nowrap; }
+header .navwrap nav a { padding:0 6px; }
+header .navwrap nav .icon { display:none; }
+header .navwrap .account { margin-left:auto; }
 header .account-menu { z-index:32; }
-.account-menu .menu-items { max-height:calc(100dvh - 85px); overflow:auto; }
+.account-menu .menu-items { max-height:calc(100dvh - 78px); overflow:auto; }
+.menu-items a { display:flex; gap:8px; align-items:center; }
 .account-menu summary { position:relative; }
 .account-menu summary .unread { position:absolute; top:-5px; right:-5px; }
 .account-menu summary:focus-visible,.home-row:focus-visible { outline-offset:2px; }
-.welcome-note { display:flex; align-items:center; gap:6px; width:fit-content; max-width:92%; margin:5px auto; padding:0 2px 0 13px; font-size:.84rem; font-weight:500; color:var(--ink-green); background:#f1f6eb; border:1px solid #d5e2d4; border-radius:9px; }
+.welcome-note { display:flex; align-items:center; gap:6px; width:fit-content; max-width:92%; margin:4px auto; padding:0 2px 0 13px; font-size:.84rem; color:var(--ink-green); background:#f1f6eb; border-radius:8px; }
 .welcome-note button { flex:none; width:36px; height:36px; font-size:1.35rem; line-height:1; }
+.activity-tabs { display:flex; flex-wrap:wrap; gap:4px 20px; padding:0; margin:14px 0 24px; border-bottom:1px solid var(--edge); }
+.activity-tabs a { padding:11px 0; color:var(--leaf); border-bottom:2px solid transparent; }
+.activity-tabs [aria-current] { font-weight:700; border-color:currentColor; }
 .title-book { display:inline-flex; }
-@media(max-width:979px) {
-  header .navwrap { display:flex; flex-wrap:wrap; gap:4px 10px; padding:9px 0 5px; }
-  header .navwrap nav { order:3; display:flex; justify-content:space-between; flex:1 0 calc(100% - 134px); }
-  header .account { margin-left:auto; }
-  header .booking-jump { order:4; padding-inline:4px; }
-  header .booking-jump + .account { padding-left:0; border:0; }
-  header .navwrap nav a { flex-wrap:nowrap; min-height:44px; white-space:nowrap; }
+@media(max-width:730px) {
+  header .navwrap { min-height:60px; gap:12px; }
+  header .navwrap nav,header .navwrap .account { gap:12px; }
+  header .navwrap nav a,header .account>a { font-size:.86rem; padding-inline:0; }
+  header .account .button { padding:8px 12px; }
+  header .navwrap:has([data-compare-link]:not([hidden])) nav [data-compare-link] .icon {display:block}
+  header .navwrap [data-compare-link] .compare-label { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
 }
-@media(max-width:780px) {
-  [data-catalogue] .explore .filters { padding:12px; }
+@media(max-width:680px) {
+  .title-book { display:none; }
   .welcome-note { font-size:.8rem; }
+  header .navwrap:has(.activity-link:not([hidden])) .brand {font-size:0;gap:0}
+  header .navwrap:has(.activity-link:not([hidden])) .brand span {display:none}
 }
-@media(max-width:680px) { .title-book { display:none; } }
-@media(max-width:540px) {
-  header .navwrap { column-gap:5px; }
-  header .navwrap .account { gap:8px; }
-  header .navwrap nav { flex-basis:calc(100% - 104px); gap:2px; }
-  header .navwrap nav a,header .booking-jump { font-size:.81rem; padding-inline:4px; gap:2px; }
-  header .navwrap nav .icon, header .booking-jump .icon { display:none; }
+@media(max-width:510px) {
+  header .navwrap:has(.activity-link:not([hidden]),[data-compare-link]:not([hidden])) .discover-link .icon {display:block}
+  header .navwrap:has(.activity-link:not([hidden]),[data-compare-link]:not([hidden])) .discover-link span {display:none}
+  header .navwrap nav a { min-width:32px; justify-content:center; gap:2px; }
+  header .navwrap,header .navwrap nav,header .navwrap .account { gap:8px; }
+  header .navwrap .brand {font-size:1.18rem; gap:5px; margin-right:6px}
+  header .navwrap .brand span { margin-left:-4px; }
+  header .navwrap nav a { padding-inline:4px; }
+  header .navwrap .brand svg {width:30px}
+  .activity-tabs { gap:4px 14px; }
 }
 @media(max-width:380px) {
-  header .navwrap nav a,header .booking-jump { font-size:.75rem; padding-inline:2px; }
+  header .navwrap,header .navwrap nav,header .navwrap .account { gap:6px; }
   header .account .button { padding-inline:8px; }
+  header .navwrap nav a,header .account>a { font-size:.81rem; }
+  header .navwrap:has([data-compare-link]:not([hidden])) .brand {font-size:0;gap:0;margin:0}
+  header .navwrap:has([data-compare-link]:not([hidden])) .brand span {display:none}
+}
+@media (max-width:340px) {
+  header .navwrap:has(.activity-link:not([hidden])) nav a { padding-inline:0; }
+  header .navwrap:has(.activity-link:not([hidden])) nav { gap:3px; }
+  header .navwrap:has(.activity-link:not([hidden])) .account .button { padding-inline:6px; }
   [data-catalogue] .pgcard .cardbody { padding-inline:11px; }
 }
 
+/* Search first. Optional choices live in one panel. */
+.hero .herocontent { padding-block:clamp(48px,6vw,94px); }
+.hero h1 { margin:0 0 26px; }
+.location-search { display:flex; align-items:center; flex:1; gap:8px; border:1px solid #c7d4cc; padding:5px; border-radius:12px; background:white; margin:0; min-width:0; }
+.hero .location-search { max-width:720px; border:0; padding:7px; }
+.location-search .place-field { display:flex; flex:1; align-items:center; min-width:0; margin:0; gap:8px; padding-left:10px; color:var(--leaf); }
+.place-field .icon { flex:none; }
+.location-search .place-field input { width:100%; min-width:0; font-size:1rem; padding:0; height:44px; color:var(--ink-green); border:0; box-shadow:none; background:white; margin:0; }
+.place-field input::placeholder { color:#596e66; opacity:1; }
+.location-search:focus-within { outline:3px solid #df923e; outline-offset:2px; }
+.location-search .search-submit { margin:0; min-height:46px; white-space:nowrap; }
+.explore.page { padding-top:24px; }
+body .explore .filters,body[data-catalogue] .explore .filters { display:flex; align-items:center; gap:16px; padding:0; margin:0 0 18px; position:relative; }
+.filters .sort { display:flex; align-items:center; margin:0; gap:8px; }
+.filters .sort select { margin:0; height:46px; width:auto; }
+.filters .filter-panel { margin:0; }
+.filters .filter-panel>summary { min-height:46px; margin:0; background:white; border-color:#97aca1; font-weight:600; }
+.filter-panel .filter-body { position:absolute; right:0; z-index:15; width:min(100%,580px); max-height:min(72dvh,720px); overflow:auto; overscroll-behavior:contain; padding:18px 22px 0; background:white; color:var(--ink-green); box-shadow:0 10px 32px #18332321; }
+.filter-body h2 { font-size:1.25rem; margin:0; }
+.filter-body h3 { margin:0 0 8px; }
+.filter-options { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:10px 0; }
+.filter-body label { margin:0; font-size:.89rem; }
+.filter-body .checks { display:flex; flex-wrap:wrap; gap:4px 18px; margin:8px 0 14px; }
+.filter-body .checks label { display:flex; align-items:center; gap:7px; min-height:36px; font-weight:500; }
+.filter-body .checks input { width:18px; height:18px; margin:0; }
+.filter-body .actions { position:sticky; bottom:0; display:flex; justify-content:space-between; padding:12px 0; margin:8px 0 0; background:white; border-top:1px solid var(--edge); }
+.filter-body .textbtn { min-height:42px; display:inline-flex; align-items:center; }
+[data-close-filters] { font-size:1.6rem; width:42px; justify-content:center; }
+html:not(.js) :is([data-close-filters],[data-near]) { display:none; }
+.explore .applied { margin:10px 0; }
+.explore .result-head { margin:12px 0; }
+.explore .result-head h2 { font-size:1.12rem; }
+@media(max-width:880px) {
+  body .explore .filters,body[data-catalogue] .explore .filters { flex-wrap:wrap; justify-content:space-between; gap:10px; }
+  .filters .location-search { flex-basis:100%; }
+  .filters .sort select { max-width:43vw; font-size:.9rem; }
+}
+@media(max-width:680px) {
+  .hero .herocontent { padding-block:36px; }
+  .hero h1 { margin-bottom:20px; }
+  .filters .filter-panel>summary { padding-inline:12px; }
+  .filters .sort { gap:4px; }
+  .js body:has(.filter-panel[open]) { overflow:hidden; }
+  .js .filter-panel[open]::before { content:""; position:fixed; inset:0; z-index:44; background:#091f1866; }
+  .js .filter-panel .filter-body { position:fixed; width:100%; bottom:0; z-index:45; margin:0; padding:12px 16px 0; border-radius:16px 16px 0 0; max-height:88dvh; }
+  .filter-body .actions { padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+  .filter-options { gap:10px; }
+  .location-search .place-field { padding-left:5px; gap:5px; }
+  .location-search .place-field input { font-size:.94rem; }
+  .hero .location-search { padding:5px; }
+}
+@media(max-width:490px) {
+  .hero .location-search { display:grid; gap:4px; padding:7px; }
+  .filters .place-field .icon { display:none; }
+  .filters .search-submit { width:44px; font-size:0; gap:0; padding:0; justify-content:center; }
+  .filters .search-submit .icon { width:20px; height:20px; }
+  .pgcard .cardfoot .trustpill { width:auto; max-width:100%; }
+  .pgcard .card-actions .compare-control { padding-inline:3px; }
+  .filter-options label { display:flex; flex-direction:column; min-width:0; justify-content:space-between; }
+  .filter-options select { padding-left:7px; }
+  .filter-options:has([name=origin]) { grid-template-columns:1fr; }
+  .filters .sort select { max-width:calc(93vw - 155px); padding-left:7px; }
+}
 /* Sections keep their headings in the normal flow. Only the tracks scroll. */
 .collection .sectiontitle { display:flex; align-items:center; flex-wrap:wrap; gap:5px 16px; margin-bottom:10px; }
 .collection h2 { flex:1 0 auto; max-width:100%; }

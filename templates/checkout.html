@@ -3,7 +3,6 @@
 {% block content %}
 <div class="wrap page journey checkout">
   <a class="back" href="{{url_for('stay.rooms',pid=p.id,unit=r.id,move_in=draft.move_in)}}">← Change room or date</a>
-  <p class="eyebrow green">2 OF 3 · REVIEW</p>
   <h1>Review your {{'simulation' if trial else 'request'}}</h1>
   <div class="profile-grid">
     <div class="panel">

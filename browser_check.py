@@ -117,12 +117,13 @@ with sync_playwright() as pw:
         page.get_by_role("button", name="Featured PGs").click()
         assert page.locator("#featured .pgcard:visible").count() == 2
         page.get_by_role("button", name="Recommended PGs").click()
-        page.locator("form.mainsearch input[name=q]").fill("Peenya")
+        page.locator("form.location-search input[name=q]").fill("Peenya")
         page.get_by_role("button", name="Search PGs").click()
         assert page.locator(".pgcard").count() == 1
         page.goto(root + "/explore")
+        assert page.locator("#places option[value=Peenya]").count()
+        page.locator("[name=q]").fill("Peenya")
         page.locator(".filter-panel summary").click()
-        page.locator("[data-locality=Peenya]").click()
         assert page.locator("[name=q]").input_value()=="Peenya"
         page.locator("[name=rent]").fill("7000")
         page.get_by_role("button",name="Apply filters").click()
@@ -131,6 +132,7 @@ with sync_playwright() as pw:
         page.locator(".applied").get_by_role("link",name="Clear all").click()
         assert page.locator(".pgcard").count()==9
         page.wait_for_selector("html.js",state="attached")
+        page.locator(".filter-panel summary").click()
         page.get_by_role("button", name="Use my location").click()
         page.wait_for_url("**/explore?**lat=**")
         assert page.locator(".pgcard").first.locator("h3").inner_text() == "Aster House"

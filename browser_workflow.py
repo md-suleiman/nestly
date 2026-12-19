@@ -203,6 +203,7 @@ with tempfile.TemporaryDirectory() as tmp:
         student.evaluate(
             "() => {navigator.geolocation.getCurrentPosition=(success,fail)=>fail({code:1});}"
         )
+        student.locator(".filter-panel summary").click()
         student.get_by_role("button", name="Use my location").click()
         assert student.get_by_text("Location unavailable.", exact=False).is_visible()
         student.locator("[name=origin]").select_option("Peenya")

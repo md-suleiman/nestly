@@ -86,14 +86,16 @@ class Customer(unittest.TestCase):
         search=f"/explore?bookable=1&move_in={today()}&facility=Gym&sharing=Double"
         # Names remain available in the autocomplete even with no matching cards.
         card=f'data-home-id="{PID}"'
-        self.assertNotIn(card,self.client.get(search+"&rent=8000").text)
+        self.assertIn(card,self.client.get(search+"&rent=8000").text)
+        self.assertNotIn(card,self.client.get(search+"&rent=6000").text)
         results=self.client.get(search+"&rent=9000").text
         self.assertIn(card,results)
-        self.assertIn("₹9,000",results)
+        self.assertIn("₹7,000",results)
+        self.assertIn(tomorrow,results)
         self.post(self.client,"/compare",pg=PID,action="add",unit=self.rid)
-        self.assertIn("₹14,300",self.client.get("/compare").text)
-        self.assertIn("₹14,300",self.client.get(f"/pg/{PID}").text)
-        self.post(self.client,"/compare",409,pg=PID,action="offer",unit=self.rid)
+        self.assertIn("₹12,300",self.client.get("/compare").text)
+        self.assertIn("₹12,300",self.client.get(f"/pg/{PID}").text)
+        self.post(self.client,"/compare",pg=PID,action="offer",unit=self.rid)
         self.client.get("/explore?move_in="+tomorrow)
         self.assertIn("₹12,300",self.client.get("/compare").text)
 

@@ -3,40 +3,25 @@
   <section class="hero">
     <div class="heroimg"></div>
     <div class="wrap herocontent">
-      <div class="eyebrow"><span class="rule"></span> STUDENT LIVING IN BANGALORE</div>
-      <h1>
-        Find a PG you can <em>trust.</em>
-      </h1>
-      <p>Compare rooms, see move-in costs and request a booking.</p>
-      <form class="mainsearch" action="/explore">
-        <label>{{icon('pin',16)}} Location<input name="q" list="places" autocomplete="off" aria-label="City, locality or PG name" placeholder="City, locality or PG"></label>
-        <label>Monthly budget<input type="number" name="rent" min="1" max="10000000" placeholder="Any budget"></label>
-        <label>Move-in date<input type="date" name="move_in" min="{{today}}" value="{{move_date}}"></label>
-        <label>Sharing<select name="sharing"><option value="">Any room</option>{% for v in preferences.sharing %}<option>{{v}}</option>{% endfor %}</select></label>
-        <button>{{icon('search',18)}} Search PGs</button>
+      <h1>Find a PG you can <em>trust.</em></h1>
+      <form class="location-search" action="/explore" role="search">
+        {% include "places.html" %}
       </form>
-      {% include "places.html" %}<div class="popular">
-        <b>{{'Popular localities' if portfolio else 'Localities'}}</b>
-        {% for l in ['Koramangala','Whitefield','Peenya'] + (['HSR Layout','Indiranagar'] if portfolio else []) %}
-          <a href="{{ url_for('explore',q=l) }}">{{ l }}</a>
-        {% endfor %}
-      </div>
     </div>
-
   </section>
   <div class="wrap discover">
 
     {% if portfolio %}
     {% for key,(label,group) in sections.items() if group %}
     {% set total=group|length %}
-    {% set preview=shortlist if key=='recommended' else group %}
+    {% set preview=previews[key] %}
     <section id="{{key}}" class="collection" aria-labelledby="{{key}}-heading" data-total="{{total}}">
       <div class="sectiontitle">
         <h2 id="{{key}}-heading">{{label}}{% if key=='budget' and total==1 %} <small>Up to ₹{{'{:,}'.format(budget_limit)}}/month</small>{% endif %}</h2>
         {% if key=='recommended' and total>preview|length %}
-          <div class="all-link"><a href="{{url_for('explore',move_in=move_date or none)}}">Explore all {{items|selectattr("bookable")|list|length}} PGs</a></div>
-        {% elif key in ('budget','top') and total>1 %}
-          <div class="all-link"><a href="{{url_for('explore',collection=key,rent=budget_limit if key=='budget' else none,move_in=move_date or none)}}">See all {{total}} {{label|lower}} PGs{% if key=='budget' %} up to ₹{{'{:,}'.format(budget_limit)}}{% endif %}</a></div>
+          <div class="all-link"><a href="{{url_for('explore')}}">Explore all {{items|length}} PGs</a></div>
+        {% elif (key in ('budget','top','featured') and total>preview|length) or (key=='budget' and total>1) %}
+          <div class="all-link"><a href="{{url_for('explore',collection=key,rent=budget_limit if key=='budget' else none)}}">See all {{total}} {{label|lower}} PGs{% if key=='budget' %} up to ₹{{'{:,}'.format(budget_limit)}}{% endif %}</a></div>
         {% else %}<small>{{total}} {{'PG' if total==1 else 'PGs'}}</small>{% endif %}
         <div class="row-arrows" hidden>
           <button type="button" data-slide="-1" aria-label="Previous {{label|lower}} homes" aria-controls="{{key}}-row">←</button>
@@ -55,7 +40,7 @@
         {% endfor %}
       </div>
     </section>
-    {% else %}<p class="empty">No open beds for these dates. <a href="/explore">Explore all PGs</a></p>{% endfor %}
+    {% else %}<p class="empty">No beds are currently available. <a href="/explore">Explore all PGs</a></p>{% endfor %}
     {% elif not items %}{% include "opening.html" %}
     {% else %}<div class="line sectiontitle">
       <div>

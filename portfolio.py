@@ -69,6 +69,11 @@ def state():
     return g.space
 
 
+def has_activity():
+    data = state()
+    return any(data[k] for k in ("saved", "bookings", "enquiries", "alerts"))
+
+
 def store():
     # prepare() serializes POSTs before state() reads. Keep only recent anonymous activity.
     now = int(time.time())
@@ -204,7 +209,7 @@ def favourite(pid):
         saved.insert(0, pid)
     store()
     if request.headers.get("X-Nestly-Action")=="save":
-        return dict(saved=pid in saved)
+        return dict(saved=pid in saved, activity=has_activity())
     return done("detail", "Saved PGs updated.", pid=pid)
 
 
@@ -285,10 +290,11 @@ def booking(ref):
 
 @bp.route("/my-stays", methods=["GET","POST"])
 def hub():
-    tab = request.args.get("tab","bookings")
+    data = state()
+    default = "bookings" if data["bookings"] else "enquiries" if data["enquiries"] else "saved" if data["saved"] else "bookings"
+    tab = request.args.get("tab",default)
     if tab not in ("bookings","saved","enquiries","notifications"):
         abort(404)
-    data = state()
     if request.method=="POST":
         if tab!="notifications":
             abort(400)
@@ -323,7 +329,7 @@ def sections(properties, *, limit=None, recent=False, preferences=None):
         preferred = prefs.get("sharing")
         if preferred and preferred != p["sharing"]:
             candidate = home(p["id"])
-            if offer(candidate, units(candidate), sharing=preferred, move_in=session.get("move_date",""),
+            if offer(candidate, units(candidate), sharing=preferred,
                      facilities=prefs.get("facilities",()), budget=budget):
                 p = candidate
             else:
@@ -355,7 +361,7 @@ def sections(properties, *, limit=None, recent=False, preferences=None):
     top = [p for p in eligible if (p["display_stats"]["overall"] or 0) >= 4]
     return {
         "recommended": ("Recommended PGs", sorted(recommended,key=ranking)),
-        "top": ("Top-rated", sorted(top,key=lambda p:(-p["display_stats"]["overall"],-len(p["feedback"]),p["id"]))),
+        "top": ("Top Rated", sorted(top,key=lambda p:(-p["display_stats"]["overall"],-len(p["feedback"]),p["id"]))),
         "budget": ("Budget", sorted((p for p in eligible if p["rent"]<=ceiling),
                                     key=lambda p:(p["rent"],p["initial"],p["id"]))),
         "featured": ("Featured", sorted((p for p in eligible if p["featured"]),key=lambda p:p["id"])),
@@ -375,6 +381,24 @@ def shortlist(ranked, size=4):
         if len(chosen) >= size:
             break
     return chosen[:size]
+
+
+def previews(groups):
+    """Diversify only the Home previews. Each complete collection retains its rank."""
+    shown = set()
+    result = {}
+    for key, (_, ranked) in groups.items():
+        if key == "recent":
+            result[key] = ranked
+            continue
+        if key == "recommended":
+            cards = shortlist(ranked)
+        else:
+            fresh = [p for p in ranked if p["id"] not in shown]
+            cards = (fresh or ranked)[:4]
+        result[key] = cards
+        shown.update(p["id"] for p in cards)
+    return result
 
 
 def reply(p, question, room=None):

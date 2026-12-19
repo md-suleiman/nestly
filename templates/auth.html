@@ -3,7 +3,6 @@
   {{'Create an account' if signup else 'Log in'}}{% endblock %}
 {% block content %}
   <div class="wrap page auth">
-    <div class="eyebrow green">NESTLY ACCOUNTS</div>
     <h1>{{'Create an account' if signup else 'Welcome back'}}</h1>
     {% if request.args.resume=="booking" %}<p>Your bed and move-in date are saved while you sign in.</p>{% endif %}
     <form method="post" class="panel">{{ token() }}

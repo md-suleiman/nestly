@@ -93,6 +93,7 @@ def prepare():
                 return
             abort(404)
         return
+    session.pop("move_date", None)  # Retire legacy discovery limits.
     if not DEMO:
         if request.endpoint in {"practice_review","practice_photo","practice_media"}:
             abort(404)
@@ -188,7 +189,7 @@ def headers(r):
 
 
 def move_date():
-    value = request.args.get("move_in") or session.get("move_date", "")
+    value = request.args.get("move_in", "") if request.endpoint in ("detail", "stay.rooms") else ""
     return value if value >= today() and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",value) else ""
 
 
@@ -201,6 +202,7 @@ def shared():
         portfolio=g.get("portfolio"),
         first_look=portfolio.first_look() if g.get("portfolio") else False,
         activity=portfolio.state() if g.get("portfolio") else None,
+        has_activity=g.get("portfolio") and portfolio.has_activity(),
         visit_slots=portfolio.SLOTS,
         first_visit=portfolio.first_visit() if g.get("portfolio") else None,
         localities=tuple(portfolio.AREAS) if g.get("portfolio") else LOCALITIES,
@@ -257,7 +259,7 @@ def coordinate(s, limit):
 
 @app.route("/")
 def home():
-    ps = visible(move_in=move_date(),keep_unavailable=True)
+    ps = visible(keep_unavailable=True)
     rec = sorted(ps, key=lambda p: (p["bookable"],p["display_score"] if p["display_score"] is not None else -1), reverse=True)
     limit = portfolio.budget_limit(session.get("browse",{}).get("budget"))
     groups = portfolio.sections(rec,limit=limit,recent=True) if g.portfolio else {}
@@ -265,7 +267,7 @@ def home():
         "home",
         items=rec,
         sections=groups, budget_limit=int(limit),
-        shortlist=portfolio.shortlist(groups["recommended"][1]) if groups else [],
+        previews=portfolio.previews(groups),
         suggestions=suggestions(),
         featured=[p for p in rec if p["featured"]],
         available_count=len(rec),
@@ -290,7 +292,8 @@ def search_text(text):
 
 @app.route("/explore")
 def explore():
-    a = request.args
+    a = request.args.copy()
+    a.pop("move_in", None)
     q = search_text(a.get("q", ""))
     area = a.get("area", "")
     origin = (coordinate(a.get("lat"), 90), coordinate(a.get("lon"), 180))
@@ -324,12 +327,6 @@ def explore():
     if (dist is not None or a.get("sort")=="distance") and not origin:
         flash("Choose a distance origin or use your current location.")
     result = []
-    move_in = a.get("move_in", "")
-    if move_in:
-        housing.valid_date(move_in)
-        session["move_date"]=move_in
-    else:
-        session.pop("move_date",None)
     limits = dict(sharing=a.get("sharing",""), facilities=sorted(set(a.getlist("facility")) & set(FACILITIES)), budget=rent)
     if limits["sharing"] not in ("","Single","Double","Triple","Four or more"):
         abort(400,"Choose a listed sharing type.")
@@ -337,7 +334,7 @@ def explore():
     preferences = dict(q=q[:96], gender=a.get("gender","")[:15], **limits)
     if g.portfolio and collection in ("", "budget"):
         session["browse"] = preferences
-    for p in visible(**limits, move_in=move_in, order=a.get("sort")):
+    for p in visible(**limits, order=a.get("sort")):
         if a.get("bookable") and not p["bookable"]:
             continue
         p["distance"] = km(*origin, p) if origin else None
@@ -398,8 +395,12 @@ def explore():
     if rent is not None and collection!="budget": filter_link(f"Rent up to ₹{rent:,.0f}","rent")
     if score is not None: filter_link(f"Trust Score ≥ {score:g}","score")
     if dist is not None: filter_link(f"Within {dist:g} km straight-line","distance")
-    if origin: filter_link("Current location" if a.get("lat") else "From "+a["origin"],"origin","lat","lon","distance")
-    for key,label in [("move_in","Move by "+move_in),("gender",a.get("gender")),("sharing",a.get("sharing")),
+    if origin:
+        clear_origin = ["origin","lat","lon","distance"]
+        if a.get("sort")=="distance":
+            clear_origin.append("sort")
+        filter_link("Current location" if a.get("lat") else "From "+a["origin"],*clear_origin)
+    for key,label in [("gender",a.get("gender")),("sharing",a.get("sharing")),
                       ("available","Available rooms"),("bookable","Beds available" if g.portfolio else "Bookable beds"),("featured","Featured")]:
         if a.get(key): filter_link(label,key)
     for f in a.getlist("facility"): filter_link(f,"facility",value=f)
@@ -408,7 +409,7 @@ def explore():
         items=result,
         has_listings=g.portfolio or bool(result) or bool(one("select 1 from pgs p join users u on u.id=p.owner where "+PUBLIC+" limit 1")),
         suggestions=suggestions(),
-        active=active,
+        active=active, a=a,
     )
 
 
@@ -430,7 +431,8 @@ def detail(pid):
         if request.args.get("from_group") == "recent":
             recent = next((v for v in portfolio.recent_visits() if v["pg"] == pid), None)
         p = portfolio.restore(portfolio.home(pid), request.args.get("unit",type=int),
-                              request.args.get("move_in",""), context=recent)
+                              request.args.get("move_in",""), context=recent,
+                              any_date="unit" in request.args and not request.args.get("move_in"))
         units = p["units"]
         portfolio.record_visit(p)
         return view("detail", p=p, units=units, move_date=p["travel_date"], stays=[], verification=None, mine=None, ai_summary=None)
@@ -488,7 +490,7 @@ def contact_event(pid):
 
 @app.get("/selections")
 def selections():
-    return dict(compare=session.get("compare",[]),user=str(g.user["id"]) if g.user else "",
+    return dict(activity=bool(g.portfolio and portfolio.has_activity()),compare=session.get("compare",[]),user=str(g.user["id"]) if g.user else "",
                 saved=portfolio.state()["saved"] if g.portfolio else [row["pg"] for row in rows("select f.pg from favourites f join pgs p on p.id=f.pg where f.student=? and (p.demo=0 or ?=1)",g.user["id"],int(DEMO))] if g.user else [])
 
 
@@ -591,7 +593,7 @@ def compare():
             selections=session.get("room_filters",{})
             details_pg=dict(public_pg(pid))
             details_pg["amenities"]=details_pg["facilities"].split(",")
-            date_for_room = session.get("compared_offers",{}).get(str(pid),portfolio.choice(pid)).get("date","") if g.portfolio else move_date()
+            date_for_room = session.get("compared_offers",{}).get(str(pid),portfolio.choice(pid)).get("date","") if g.portfolio else ""
             offer(details_pg,portfolio.units(details_pg) if g.portfolio else room_data(pid).get(pid,[]),
                   move_in=date_for_room,**selections.get(str(pid),{}))
             if not any(u["id"]==unit and u.get("matching_beds") for u in details_pg["units"]):
@@ -641,7 +643,7 @@ def compare():
                     order=price_order, **session.get("room_filters",{}).get(str(pid), {}))
                  for pid,row in portfolio.catalogue().items()}
     else:
-        homes = {p["id"]:p for p in visible(preferred=session.get("compare_rooms",{}),move_in=move_date(),
+        homes = {p["id"]:p for p in visible(preferred=session.get("compare_rooms",{}),
                     keep_unavailable=True,constraints=session.get("room_filters",{}),order=price_order)}
     items = [homes[pid] for pid in ids if pid in homes]
     for home in items:
@@ -717,7 +719,7 @@ def resume_student(uid,account):
 def start_session(uid):
     if session.get("uid") not in (None, uid):
         session.clear()
-    comparison={key:session[key] for key in ("compare","preferred","priority","compare_rooms","room_filters","search_limits","move_date","draft","trial_key","trial_role","space","recent","portfolio_draft","openings","first_look","offer_choices","saved_offers","compared_offers","browse") if key in session}
+    comparison={key:session[key] for key in ("compare","preferred","priority","compare_rooms","room_filters","search_limits","draft","trial_key","trial_role","space","recent","portfolio_draft","openings","first_look","offer_choices","saved_offers","compared_offers","browse") if key in session}
     session.clear()
     session.update(comparison)
     session["uid"]=uid
@@ -872,7 +874,7 @@ def dashboard():
             p["enquiries"]=counts.get("enquiry",0)
             p["saves"]=counts.get("save",0) if practice else one("select count(*) as n from favourites f join users u on u.id=f.student where f.pg=? and u.demo=0",p["id"])["n"]
         return view("owner",items=items,**journey)
-    available=visible(move_in=move_date(),keep_unavailable=True)
+    available=visible(keep_unavailable=True)
     saved=portfolio.state()["saved"] if g.portfolio else {row["pg"] for row in rows("select f.pg from favourites f join pgs p on p.id=f.pg where f.student=? and (p.demo=0 or ?=1)",uid,int(DEMO))}
     return view(
         "student",**journey,

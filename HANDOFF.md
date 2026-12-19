@@ -1,5 +1,14 @@
 # Nestly handoff
 
+## Simpler search and guest navigation · after PR #7
+
+- [x] Confirm main, the public site and PR #7 match fa66633. Keep that deployment as the rollback point. No schema, environment, Trust Score or payment changes.
+- [x] Use one search field and one Explore filter panel. Pick dates in room selection. Ignore stale discovery dates and preserve explicit choices through checkout and authentication.
+- [x] Separate private guest activity from login. Keep Compare conditional and account actions inside the signed-in menu. Show varied Home previews with independent totals.
+- [x] Restore the encrypted snapshot locally and rehearse two builds with matching original table digests. Keep local evidence and backup files outside Git.
+- [x] Check the dashboard menu closes after following a same-page link and that My activity fits alongside three selections at 320px.
+- For release evidence see the associated pull request. For future changes run the suites in README, check the production alias against main and limit public booking checks to isolated fictional inventory.
+
 ## Home and room continuity · after PR #6
 
 - [x] Start from fb8ad17, confirmed on GitHub main and the Vercel production alias. Preserve this deployment as the rollback point.
@@ -8,7 +17,7 @@
 - [x] Edit only the 155 fictional review bodies. Compare all remaining review fields to fb8ad17. No change to Trust Scores, genuine reviews, production inventory, schema or settings.
 - [x] Run 66 isolated unit tests and the build. Rehearse the encrypted backup on local PostgreSQL. Both rehearsal builds preserved every original table digest. Browser checks include all three roles, guest journeys and the real-inventory transition on disposable data.
 - [x] Regression runs exposed a browser-restored price overriding the URL after Back, a tablet gap between booking actions and a test comparing different preferences. Correct those paths and rerun with and without JavaScript.
-- [ ] Release check after merging this branch. Compare the merge SHA to GitHub main and the Vercel production alias, run both guest browser journeys only while the fictional catalogue is active and compare original data against the pre-release snapshot. Record the outcomes in the PR. Keep QA images, credentials and recovery files outside Git.
+- [x] PR #7 reached the production alias at fa66633. Release checklist for that branch. Compare the merge SHA to GitHub main and the Vercel production alias, run both guest browser journeys only while the fictional catalogue is active and compare original data against the pre-release snapshot. Record the outcomes in the PR. Keep QA images, credentials and recovery files outside Git.
 
 ## Discovery and booking release · December 18
 

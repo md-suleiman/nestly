@@ -18,13 +18,19 @@ function announce(message, compare=false) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(()=>toast.hidden=true,4500);
 }
+function showActivity(visible) {
+  const link=document.querySelector('.activity-link');
+  if(link) link.hidden=!visible;
+}
 function drawCompare(ids) {
+  document.querySelector('[data-compare-link]').hidden=!ids.length;
   document.querySelectorAll('[data-count]').forEach(n=>n.textContent=ids.length?' ('+ids.length+')':'');
   document.querySelectorAll('[data-action="compare"]').forEach(f=>{
     const selected = ids.includes(Number(f.dataset.id));
     f.elements.namedItem('action').value=selected?'remove':'add';
     f.querySelector('button').setAttribute('aria-pressed',selected);
-    f.querySelector('button span').textContent=selected?'Remove':'Compare';
+    f.querySelector('button span').textContent=selected?'Compared':'Compare';
+    f.querySelector('button').title=selected?'Remove from comparison':'Add to comparison';
   });
 }
 function drawSave(id,saved) {
@@ -86,6 +92,7 @@ document.addEventListener('submit',event=>{
       drawCompare(result.ids);
       announce(result.ids.includes(+form.dataset.id)?'Added to comparison.':'Removed from comparison.',true);
     } else {
+      showActivity(result.activity);
       drawSave(form.dataset.id,result.saved);
       announce(result.saved?'Saved to your PGs.':'Removed from saved homes.');
     }
@@ -93,7 +100,8 @@ document.addEventListener('submit',event=>{
     .finally(()=>{button.disabled=false;form.removeAttribute('aria-busy');});
 });
 window.addEventListener('pageshow',async event=>{
-  if(!event.persisted || !document.querySelector('[data-action]')) return;
+  if(!event.persisted) return;
+  document.querySelector('.account-menu')?.removeAttribute('open');
   const revision=selectionRevision;
   try {
     const r=await fetch('/selections',{cache:'no-store'});
@@ -101,6 +109,7 @@ window.addEventListener('pageshow',async event=>{
     const state=await r.json();
     if(state.user!==document.body.dataset.user){location.reload();return;}
     if(revision!==selectionRevision)return;
+    showActivity(state.activity);
     drawCompare(state.compare);
     document.querySelectorAll('[data-action="save"]').forEach(f=>drawSave(f.dataset.id,state.saved.includes(+f.dataset.id)));
   } catch {announce('Reconnect to update your saved homes.');}
@@ -202,9 +211,6 @@ document.querySelectorAll('.star-picker').forEach(picker=>{
   }
   paint();picker.addEventListener('change',paint);
 });
-document.querySelectorAll('.filterstrip input[name=bookable],.filterstrip input[name=available]').forEach(input=>{
-  input.addEventListener('change',()=>input.form.requestSubmit());
-});
 document.querySelectorAll('.mod button').forEach(button=>{
   button.addEventListener('click',e=>{
     if(['inactive','rejected','hide photo','deactivate listing'].includes(button.value)||button.textContent.includes('Deactivate account')){
@@ -226,6 +232,54 @@ if(visitForm?.elements.slot){
   });
   slot.addEventListener('change',()=>{if(slot.value)visit.required=true;});
 }
+const filters=document.querySelector('.filter-panel');
+if(filters){
+  const form=filters.closest('form');
+  const trigger=filters.querySelector('summary');
+  const sheet=filters.querySelector('.filter-body');
+  const close=()=>{
+    filters.open=false;
+    trigger.focus({preventScroll:true});
+    // Discard changes that weren't applied, retaining the current search text.
+    const q=form.elements.q.value;
+    form.reset();
+    form.elements.q.value=q;
+    document.querySelector('#geostatus').textContent='';
+  };
+  filters.querySelector('[data-close-filters]').addEventListener('click',close);
+  filters.addEventListener('toggle',()=>{
+    if(filters.open) sheet.querySelector('[data-close-filters]').focus({preventScroll:true});
+  });
+  form.addEventListener('invalid',()=>filters.open=true,true);
+  document.addEventListener('click',e=>{
+    if(filters.open && (e.target===filters || !form.contains(e.target))) close();
+  });
+  document.addEventListener('keydown',e=>{
+    if(!filters.open)return;
+    if(e.key==='Escape'){ e.preventDefault();close(); }
+    if(e.key!=='Tab')return;
+    const controls=[...sheet.querySelectorAll('input:not([type=hidden]),select,button,a')];
+    const edge=e.shiftKey?controls[0]:controls.at(-1);
+    if(document.activeElement===edge){
+      e.preventDefault();
+      (e.shiftKey?controls.at(-1):controls[0]).focus();
+    }
+  });
+  trigger.addEventListener('click',e=>{
+    if(filters.open){ e.preventDefault();close(); }
+  });
+  form.addEventListener('submit',()=>{
+    for(const control of form.elements){
+      if(control.name && control.value==='' && control.name!=='sort')control.disabled=true;
+    }
+  });
+  window.addEventListener('pageshow',event=>{
+    if(!event.persisted)return;
+    filters.open=false;
+    for(const control of form.elements)control.disabled=false;
+  });
+}
+
 // Native overflow and links work without scripts. Buttons move only their own row.
 document.querySelectorAll('.collection').forEach(section=>{
   const row=section.querySelector('.home-row');
@@ -290,24 +344,6 @@ document.querySelectorAll('.listing .anchors a,.listing-meta a[href^="#"]').forE
   document.querySelectorAll('.anchors a').forEach(other=>other.toggleAttribute('data-active',other.hash===a.hash));
 }));
 
-const moveDate = document.querySelector('#panel-date');
-if (moveDate) {
-  const links = document.querySelectorAll('.price-panel a[href*="/rooms"], .title-book a.button, .phone-book a.button, .room-teaser a, .account a[href*="resume=rooms"]');
-  function syncDate() {
-    document.querySelectorAll('.listing input[type=hidden][name=move_in]').forEach(input=>input.value=moveDate.value);
-    for (const link of links) {
-      const url = new URL(link.href);
-      if (moveDate.value) url.searchParams.set('move_in', moveDate.value);
-      else url.searchParams.delete('move_in');
-      link.href = url;
-    }
-  }
-  moveDate.addEventListener('input', syncDate);
-  for (const link of links) link.addEventListener('click', event => {
-    if (!moveDate.reportValidity()) event.preventDefault();
-  });
-  syncDate();
-}
 const stayStatus = document.querySelector('#write [name=residency_status]');
 if (stayStatus) {
   const refund = document.querySelector('#write [name=refund]');

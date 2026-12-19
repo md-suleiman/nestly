@@ -71,10 +71,10 @@ class Journey:
             p.set_viewport_size(dict(width=w,height=936 if w==1363 else 900))
             assert p.evaluate("""() => {
                 const box=el=>el.getBoundingClientRect();
-                const links=[...document.querySelectorAll('header nav a,.booking-jump,header .account>a,.account-menu summary')];
+                const links=[...document.querySelectorAll('header nav a:not([hidden]),header .account>a:not([hidden]),.account-menu summary')];
                 const menu=box(document.querySelector('.menu-items'));
                 return menu.left>=0 && menu.right<=innerWidth && menu.height>0 &&
-                  box(document.querySelector('header')).height<=125 &&
+                  box(document.querySelector('header')).height<=86 &&
                   links.every(a=>{
                     const r=box(a);
                     return r.width>0 && r.left>=0 && r.right<=innerWidth && r.height<=52 &&
@@ -135,21 +135,22 @@ class Journey:
         self.link(p,"Explore PGs")
         self.capture(p,"02-explore",mobile=True)
         self.capture(p,"03-cards",".result-head",True)
-        self.fill(p.locator(".filters"),rent=15000,move_in=today())
-        self.button(p,"Search PGs")
+        p.locator(".filter-panel summary").click()
+        self.fill(p.locator(".filters"),rent=15000)
+        self.button(p,"Apply filters")
         a=p.locator('.pgcard').filter(has_text="The Maple Residence").first
         b=p.locator('.pgcard').filter(has_text="Aster House").first
         self.link(a,"Simulate booking")
         p.locator(".choose-bed").first.wait_for()
         p.go_back()
         assert p.locator(".filters [name=rent]").input_value()=="15000"
-        assert p.locator(".filters [name=move_in]").input_value()==today()
+        assert not p.locator(".filters [name=move_in]").count()
         self.add(a)
         self.add(b)
         self.compare(p)
         self.capture(p,"04-compare",mobile=True)
         self.capture(p,"05-prices","table")
-        self.link(p.locator(".compare-heads article").first,"View details")
+        p.locator(".compare-heads article").first.locator("h2 a").click()
         self.capture(p,"06-listing",mobile=True)
         p.locator('.gallery-main').click()
         self.button(p,"Next photo")
@@ -169,8 +170,9 @@ class Journey:
         self.capture(p,"09-trust","#trust-score")
         p.locator(".price-panel a.button").click()
         f=p.locator("form.choose-bed").first
-        assert f.locator("[name=move_in]").input_value()==today()
+        assert not f.locator("[name=move_in]").input_value()
         f.locator("[name=bed]").first.check()
+        assert f.locator("[name=move_in]").input_value()==today()
         self.capture(p,"10-room",mobile=True)
         self.button(p,"Continue as demo student")
         self.capture(p,"11-cost",mobile=True)
@@ -232,13 +234,14 @@ class Journey:
         opened.value.close()
         self.button(entry,"Confirm owner and email")
         self.button(entry,"Verify & activate")
-        o.locator('.account a[href="/dashboard"]').click()
+        self.menu(o,"Dashboard")
         self.capture(o,"16-owner",mobile=True)
         s=self.start()
         self.link(s,"Explore PGs")
         form=s.locator(".filters")
-        self.fill(form,move_in=today(),rent=12000)
-        self.button(s,"Search PGs")
+        s.locator(".filter-panel summary").click()
+        self.fill(form,rent=12000)
+        self.button(s,"Apply filters")
         self.capture(s,"04-explore",mobile=True)
         self.capture(s,"04-listings",".grid",True)
         card=s.locator(".pgcard").filter(has_text="Cypress Court")
@@ -251,7 +254,7 @@ class Journey:
         self.add(s.locator(".pgcard").filter(has_text=alternative))
         self.compare(s)
         self.capture(s,"05-compare",mobile=True)
-        self.link(s.locator(".compare-heads article").first,"View details")
+        s.locator(".compare-heads article").first.locator("h2 a").click()
         assert "Quiet hours after 10 pm." in s.locator("#overview").inner_text()
         self.capture(s,"06-property",mobile=True)
         self.capture(s,"17-no-reviews","#reviews")
@@ -280,14 +283,14 @@ class Journey:
         s.reload()
         assert "after lunch" in s.locator("main").inner_text()
         self.capture(s,"18-enquiry")
-        self.link(o,"Bookings")
+        self.menu(o,"Bookings")
         self.link(o,"Respond to request")
         self.button(o,"Accept request")
         self.logout(s)
         self.login(s,"student-walk@qa.invalid",student_pw)
         self.header_check(s,"student")
         self.capture(s,"19-student",mobile=True)
-        self.link(s,"My bookings")
+        self.menu(s,"My bookings")
         self.link(s,"Review & confirm")
         self.button(s,"Confirm booking")
         self.link(s,"View property")
@@ -311,7 +314,7 @@ class Journey:
         assert s.locator('.task-links a[href="#saved"] b').inner_text()=="1"
         self.button(s.locator('#saved + .grid'),'Remove saved home')
         s.locator('#saved + .grid .pgcard').wait_for(state='detached')
-        self.link(s,'My bookings')
+        self.menu(s,"My bookings")
         self.link(s,"View booking")
         o.reload()
         self.button(o,"Record check-in")
@@ -331,7 +334,7 @@ class Journey:
         s.get_by_text("Report a dispute",exact=True).click()
         self.fill(s,reason="Could you verify my receipt?")
         self.button(s,"Request admin review")
-        a.locator('.account a[href="/dashboard"]').click()
+        self.menu(a,"Dashboard")
         self.link(a,"Disputes")
         a.locator("#disputes a").first.click()
         self.fill(a,resolution="Receipt matches the recorded deposit.")
@@ -344,7 +347,7 @@ class Journey:
         self.fill(f,note="Redacted letter checked in the local test.")
         f.locator("input[type=file]").set_input_files(ROOT/"static/images/room2.jpg")
         self.button(f,"Request verification")
-        a.locator('.account a[href="/dashboard"]').click()
+        self.menu(a,"Dashboard")
         self.link(a,"Residency")
         self.button(a,"Approve residency")
         s.reload()
@@ -375,7 +378,7 @@ class Journey:
         self.button(s,"Show less")
         assert s.locator(".review-body").inner_text().count("exam week")<11
         self.button(o,"Check out")
-        self.link(s,"My bookings")
+        self.menu(s,"My bookings")
         s.locator('#bookings .archive summary').click()
         assert 'Completed' in s.locator("#bookings").inner_text()
         assert not self.errors,self.errors

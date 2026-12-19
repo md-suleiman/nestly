@@ -27,7 +27,7 @@
     <div class="photogrid previews">
       {% for ph in (p.gallery+p.sample_photos)[:2] %}
         <figure><button data-photo="{{ph.path}}" aria-label="View photo {{loop.index+1}}"><img src="{{ph.path}}" alt="{{ph.caption or 'Accommodation photograph'}}"></button>
-        <figcaption><span>{{'Property photo' if p.portfolio else 'Photo contribution' if ph.stay is defined else ('Illustrative photograph' if p.demo else ('Verified resident update' if ph.source=='resident' else 'Owner photograph'))}}</span> · {{ph.created}}{% if ph.caption %} · {{ph.caption}}{% endif %}</figcaption></figure>
+        {% if not p.portfolio %}<figcaption><span>{{'Photo contribution'  if ph.stay is defined else ('Illustrative photograph' if p.demo else ('Verified resident update' if ph.source=='resident' else 'Owner photograph'))}}</span> · {{ph.created}}{% if ph.caption %} · {{ph.caption}}{% endif %}</figcaption>{% endif %}</figure>
       {% endfor %}
     </div>
     {% endif %}
@@ -46,7 +46,6 @@
       <div><dt>Additional charges</dt><dd>{{'₹' ~ '{:,}'.format(p.fees) if p.bookable or p.demo else 'Ask owner'}}</dd></div>
       <div><dt>{{'First month total' if p.bookable or p.demo else 'Rent + deposit'}}</dt><dd>₹{{'{:,}'.format(p.initial)}}</dd></div>
     </dl>
-    {% if not p.active_booking and p.bookable and (p.portfolio or not p.demo and (not me or me.role=='student')) %}<label>Move-in date<input id="panel-date" type="date" min="{{today}}" value="{{move_date or [today,p.next_date]|max}}"></label>{% endif %}
     {% if p.portfolio and p.changed_offer %}<p role="status">Your chosen room isn’t available for this date. Please choose another offer.</p>
     {% elif p.price_changed %}<p role="status">The costs changed. Review the current price before continuing.</p>{% endif %}
     {{booking_link(p)}}

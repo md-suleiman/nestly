@@ -207,7 +207,8 @@ class Portfolio(TestCase):
 
     def test_independent_collections_and_actual_history(self):
         groups={}
-        for name,count in (("recommended",15),("top",6),("featured",3),("budget",8)):
+        shown=set()
+        for name,count in (("recommended",15),("top",6),("budget",8),("featured",3)):
             total,preview,_=self.collection(name)
             group=groups[name]=self.ids(self.page("/explore?collection="+name+("&rent=10000" if name=="budget" else "")))
             self.assertEqual((total,len(group)),(count,count))
@@ -216,7 +217,11 @@ class Portfolio(TestCase):
                 self.assertEqual(len({homes(today())[i]["locality"] for i in preview}),4)
                 self.assertTrue(set(preview)<set(group))
             else:
-                self.assertEqual(preview,group)
+                fresh=[i for i in group if i not in shown]
+                self.assertEqual(preview,(fresh or group)[:4])
+            shown.update(preview)
+            if len(preview)<count:
+                self.assertIn(f'all {count}',self.collection(name)[2])
         self.assertIn(900001,set(groups["top"]) & set(groups["budget"]) & set(groups["featured"]))
         self.assertLess(groups["top"].index(900005),groups["top"].index(900015))
         self.page("/explore")  # Clear the Budget collection preference before comparing ranks.
@@ -230,7 +235,7 @@ class Portfolio(TestCase):
         self.assertEqual(self.collection("recent")[1],[900004,900002])
         self.page("/explore?rent=7000&q=Peenya")
         self.assertEqual(self.collection("recommended")[1][0],900004)
-        self.assertEqual(set(self.collection("budget")[1]),{k for k,p in homes(today()).items() if p["rent"]<=7000})
+        self.assertEqual(set(self.ids(self.page("/explore?collection=budget&rent=7000"))),{k for k,p in homes(today()).items() if p["rent"]<=7000})
 
     def test_budget_cap_and_explicit_urls(self):
         self.page("/explore?rent=8000")
@@ -267,8 +272,10 @@ class Portfolio(TestCase):
         for group in ("recent","recommended"):
             _,ids,html=self.collection(group)
             self.assertEqual(ids[0],900001)
-            for text in ("unit=9000011",day,"11,050","31,550"):
+            for text in ("unit=9000011","11,050","31,550"):
                 self.assertIn(text,html)
+        self.assertIn(day,self.collection("recent")[2])
+        self.assertNotIn(day,self.collection("recommended")[2])
         self.assertIn("Room 202",self.collection("recent")[2])
         self.page("/pg/900001?unit=9000010")
         self.assertIn("29,000",self.collection("recent")[2])
@@ -294,6 +301,48 @@ class Portfolio(TestCase):
         self.assertNotIn("9,500",row)
         self.assertEqual(self.c.get("/pg/900001?move_in=not-a-date").status_code,400)
         self.assertEqual(self.c.get("/pg/900001/rooms?move_in=2026-02-30").status_code,400)
+
+    def test_no_discovery_date_or_stale_session_limit(self):
+        with self.c.session_transaction() as s:
+            s["move_date"]=today()
+        for path in ("/","/explore?move_in=invalid","/explore?move_in="+today()):
+            page=self.page(path)
+            self.assertIn("City, locality or PG name",page)
+            self.assertNotIn("type=\"date\"",page)
+            self.assertNotIn("Move by ",page)
+            self.assertNotIn("move_in=",page)
+            self.assertNotIn(">View details<",page)
+            if path!="/":
+                self.assertEqual(len(self.ids(page)),15)
+        with self.c.session_transaction() as s:
+            self.assertNotIn("move_date",s)
+        self.assertNotIn("panel-date",self.page("/pg/900001"))
+        self.post(self.c,"/pg/900001/save",unit=9000010,move_in=today())
+        self.assertIn(today(),self.page("/my-stays?tab=saved"))
+        fresh=self.page("/pg/900001/rooms?unit=9000010")
+        self.assertIn('name="move_in" type="date" required min="'+today()+'" value=""',fresh)
+        self.assertIn('type="date"',self.page("/pg/900001/rooms"))
+
+    def test_activity_requires_action_and_never_implies_login(self):
+        for path in ("/","/explore","/pg/900001","/pg/900001/rooms"):
+            header=self.page(path).split("</header>")[0]
+            self.assertNotIn("account-menu",header)
+            self.assertNotIn("My bookings",header)
+            self.assertNotIn("Dashboard",header)
+            self.assertIn('class="activity-link" hidden',header)
+            self.assertFalse(self.c.get("/selections").json["activity"])
+        self.post(self.c,"/compare",pg=900001)
+        self.assertFalse(self.c.get("/selections").json["activity"])
+        self.post(self.c,"/pg/900001/save",unit=9000011)
+        self.assertTrue(self.c.get("/selections").json["activity"])
+        self.assertIn("31,550",self.page("/my-stays"))
+        self.assertNotIn("account-menu",self.page("/"))
+        self.assertFalse(self.app.test_client().get("/selections").json["activity"])
+        self.post(self.c,"/pg/900001/save",remove=1)
+        self.assertFalse(self.c.get("/selections").json["activity"])
+        self.post(self.c,"/my-stays/900001/enquiry",question="What is the rent?")
+        self.assertTrue(self.c.get("/selections").json["activity"])
+        self.assertIn("What is the rent?",self.page("/my-stays"))
 
     def test_same_origin_home_links_and_direct_arrivals(self):
         url="/pg/900001?from_group=budget"
