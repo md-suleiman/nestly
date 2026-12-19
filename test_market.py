@@ -50,7 +50,9 @@ class Market(unittest.TestCase):
     def test_future_beds_and_facilities_do_not_mix(self):
         tomorrow=(date.fromisoformat(today())+timedelta(days=1)).isoformat()
         self.two_rooms(available_from=tomorrow,capacity=1,facility=['Meals'])
-        self.assertIn("₹7,000",self.results("sort=initial&move_in="+today()))
+        self.assertIn("₹8,000",self.results("sort=initial&move_in="+today()))
+        self.assertIn(tomorrow,self.results("sort=initial"))
+        self.assertIn("₹7,000",self.results("sort=price&move_in="+today()))
         self.assertNotIn("₹8,000",self.results("sort=initial&facility=Gym"))
         self.assertIn("₹8,000",self.results("sort=initial&sharing=Single&facility=Meals&move_in="+tomorrow))
 

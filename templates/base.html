@@ -21,38 +21,34 @@
             <path d="m8 19 12-10 12 10M12 18v12h6v-8h5v8h5V18" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
             <path d="m26 10 4 3" stroke="#ffbe77" stroke-width="3" stroke-linecap="round" />
           </svg>Nestly<span>.</span></a>
-          <nav aria-label="Primary navigation"><a href="/" class="{{'active' if request.endpoint=='home'}}">{{icon('home',17)}} Home</a><a class="{{'active' if request.endpoint in ('explore','detail','stay.rooms','stay.checkout','portfolio.checkout')}}"
-                                                  href="/explore">{{ icon('compass', 17) }} Explore PGs</a><a class="{{'active' if request.endpoint=='compare'}}" href="/compare">{{ icon('compare', 17) }} Compare<span data-count>{{" (" ~ comparison|length ~ ")" if comparison}}</span>
-            </a>
+          <nav aria-label="Primary navigation">
+            <a class="discover-link {{'active' if request.endpoint in ('explore','detail','stay.rooms','stay.checkout','portfolio.checkout')}}" href="/explore" aria-label="Explore PGs">{{icon('compass',19)}}<span>Explore PGs</span></a>
+            <a data-compare-link class="{{'active' if request.endpoint=='compare'}}" href="/compare" {% if not comparison %}hidden{% endif %}>{{icon('compare',19)}}<span class="compare-label">Compare</span><span data-count>{{" (" ~ comparison|length ~ ")" if comparison}}</span></a>
           </nav>
-          {% set trips=portfolio and (not me or me.role=='student') %}
-          {% set updates=activity.alerts|rejectattr('read')|list|length if trips else unread %}
-          {% set badge=updates + unread if trips and me else updates %}
-          {% if trips or me %}
-          <a class="booking-jump" href="{{url_for('portfolio.hub',tab='bookings') if trips else '/dashboard#bookings'}}" {{'aria-current=page' if tab=='bookings' or request.endpoint=='stay.booking'}}>
-            {{icon('calendar',17)}} {{'My bookings' if trips or me.role=='student' else 'Bookings'}}
-          </a>
-          {% endif %}
           <div class="account">
-            {% if me %}
-              <a class="button" href="/dashboard">Dashboard</a>
+            {% if not me %}
+              {% if portfolio %}<a href="/my-stays" class="activity-link" {% if not has_activity %}hidden{% endif %}>My activity</a>{% endif %}
+              {% set resume_query = '?resume=portfolio' if request.endpoint=='portfolio.checkout' else '?resume=rooms&pg=' ~ p.id ~ '&unit=' ~ (p.preferred_room or p.offer_id or '') ~ '&move_in=' ~ move_date if portfolio and p and request.endpoint in ('detail','stay.rooms') else '' %}
+              <a class="loginlink" href="/login{{resume_query}}">Log in</a><a class="button" href="/register{{resume_query}}">Sign up</a>
             {% else %}
-              {% set resume_query = '?resume=portfolio' if request.endpoint=='portfolio.checkout' else '?resume=rooms&pg=' ~ p.id ~ '&unit=' ~ (p.preferred_room or p.offer_id or '') ~ '&move_in=' ~ move_date if portfolio and p and request.endpoint in ('detail','stay.rooms') else '' %}<a class="loginlink" href="/login{{resume_query}}">Log in</a><a class="button" href="/register{{resume_query}}">Sign up</a>
-            {% endif %}
-            {% if me or portfolio or trial_active %}
+            {% set trips=portfolio and me.role=='student' %}
+            {% set updates=activity.alerts|rejectattr('read')|list|length if trips else unread %}
+            {% set badge=updates + unread if trips else updates %}
             <details class="account-menu">
-              <summary aria-label="{{'Profile menu' if me else 'Personal menu'}}{{', ' ~ badge ~ ' unread notifications' if badge}}">
+              <summary aria-label="Profile menu{{', ' ~ badge ~ ' unread notifications' if badge}}">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.7 20a7.4 7.4 0 0 1 14.6 0" stroke-linecap="round"/></svg>
                 {% if badge %}<span class="unread">{{badge if badge<10 else '9+'}}</span>{% endif %}
               </summary>
               <div class="menu-items">
-                {% if me %}<b>{{me.name}}</b><small>{{me.role|title}} account</small>{% endif %}
+                <b>{{me.name}}</b>
+                <a href="/dashboard">Dashboard</a>
+                <a href="{{'/my-stays?tab=bookings' if trips else '/dashboard#bookings'}}">{{icon('calendar',17)}} {{'My bookings' if me.role=='student' else 'Bookings'}}</a>
                 {% if trips %}
                   {% for key,label,symbol in [('saved','Saved','heart'),('enquiries','Enquiries','mail'),('notifications','Notifications','bell')] %}
                     <a href="{{url_for('portfolio.hub',tab=key)}}" {{'aria-current=page' if tab==key}}>{{icon(symbol,17)}} {{label}}{{' (' ~ updates ~ ')' if key=='notifications' and updates}}</a>
                   {% endfor %}
-                  {% if me %}<a href="/notifications">Account updates{{' (' ~ unread ~ ')' if unread}}</a>{% endif %}
-                {% elif me %}
+                  {% if unread %}<a href="/notifications">Account updates ({{unread}})</a>{% endif %}
+                {% else %}
                   {% if me.role=='student' %}<a href="/dashboard#saved">{{icon('heart',17)}} Saved</a>
                   {% elif me.role=='owner' %}<a href="/dashboard#properties">Properties &amp; rooms</a>
                   {% else %}<a href="/dashboard#listings">Moderation</a><a href="/dashboard#accounts">Accounts</a>{% endif %}
@@ -91,7 +87,7 @@
       </dialog>
       <footer>
         <div class="wrap line">
-          <b>Nestly.</b><span>Discover, compare and request student accommodation.</span><a href="/trust">How trust works</a>{% if not me %}<a href="/register?role=owner">List your PG</a>{% endif %}
+          <b>Nestly.</b><a href="/trust">How trust works</a>{% if not me %}<a href="/register?role=owner">List your PG</a>{% endif %}
         </div>
       </footer>
     </body>

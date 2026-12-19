@@ -12,6 +12,7 @@ document.addEventListener("click", (e) => {
     const form = near.form,
       status = document.querySelector("#geostatus");
     const fail = () => {
+      if (!near.closest("details").open) return;
       status.textContent =
         "Location unavailable. Choose a distance origin in the filters.";
       form.querySelector("details").open = true;
@@ -23,6 +24,8 @@ document.addEventListener("click", (e) => {
     status.textContent = "Finding your location...";
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        form.elements.origin.value = "";
+        if (!near.closest("details").open) return;
         form.elements.lat.value = pos.coords.latitude;
         form.elements.lon.value = pos.coords.longitude;
         form.elements.sort.value = "distance";
@@ -40,11 +43,18 @@ document.querySelector("[name=origin]")?.addEventListener("change", (e) => {
 
 document.documentElement.classList.add("js");
 document.addEventListener("change", event => {
-  if (event.target.matches("[data-autosubmit]")) event.target.form.requestSubmit();
+  if (!event.target.matches("[data-autosubmit]")) return;
+  const field=event.target, form=field.form;
+  if (field.name==="sort" && field.value==="distance" && !form.elements.lat.value && !form.elements.origin.value) {
+    form.querySelector(".filter-panel").open=true;
+    document.querySelector("#geostatus").textContent="Choose a locality or use your location to sort by distance.";
+    return;
+  }
+  form.requestSubmit();
 });
 document.addEventListener("click", event => {
   const menu = document.querySelector(".account-menu");
-  if (menu && !menu.contains(event.target)) menu.open = false;
+  if (menu && (!menu.contains(event.target) || event.target.closest("a"))) menu.open = false;
 });
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
@@ -103,7 +113,7 @@ if (comparisonView) {
     comparisonView.dataset.revision = String(version);
     comparisonView.replaceChildren(...next.childNodes);
     const nav = 'nav a[href="/compare"]';
-    document.querySelector(nav).innerHTML = doc.querySelector(nav).innerHTML;
+    document.querySelector(nav).replaceWith(doc.querySelector(nav));
     const target = [...comparisonView.querySelectorAll("select, button")][index];
     if (target && target.name === active.name && target.type === active.type) target.focus({preventScroll:true});
     window.scrollTo({top:y, behavior:"instant"});
@@ -144,14 +154,5 @@ document.addEventListener("click", event => {
     const data = new FormData();
     data.set("csrf", contact.dataset.csrf);
     navigator.sendBeacon("/pg/" + contact.dataset.contact + "/contact", data);
-  }
-});
-document.addEventListener("click", event => {
-  const chip = event.target.closest("[data-locality]");
-  if (chip) {
-    event.preventDefault();
-    const field = chip.closest("form").elements.q;
-    field.value = chip.dataset.locality;
-    field.focus();
   }
 });

@@ -2,14 +2,13 @@
 {% block title %}Student dashboard{% endblock %}
 {% block content %}
   <div class="wrap page">
-    <div class="eyebrow green">STUDENT DASHBOARD</div>
     <h1>Welcome, {{ me.name.split()[0] }}</h1>
     <div class="actions"><a class="outline" href="#review-history">Reviews and residency</a>
-      <a class="button" href="/explore">Explore PGs</a><a class="outline" href="/compare">Compare homes</a>
+
     </div>
     {% if portfolio %}
     <div class="task-links visitor-activity">
-      <a href="/my-stays">{{icon('calendar',20)}} <b>{{activity.bookings|length}}</b> My bookings</a>
+      <a href="/my-stays?tab=bookings">{{icon('calendar',20)}} <b>{{activity.bookings|length}}</b> My bookings</a>
       <a href="#saved">{{icon('heart',20)}} <b>{{saved|length}}</b> Saved homes</a>
       <a href="/my-stays?tab=enquiries">{{icon('mail',20)}} <b>{{activity.enquiries|length}}</b> Enquiries and visits</a>
       <a href="/my-stays?tab=notifications">{{icon('bell',20)}} <b>{{activity.alerts|rejectattr('read')|list|length}}</b> Unread updates</a>

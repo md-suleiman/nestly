@@ -33,16 +33,17 @@ class Marketplace(Journey):
             assert o.locator("body[data-catalogue]").is_visible()
             self.link(o,"Explore PGs")
             assert o.locator(".pgcard").count()==15
-            self.link(o,"Home")
+            self.link(o,"Nestly home")
         else:
             assert o.locator('.opening').is_visible() and not o.locator('.pgcard').count()
             self.capture(o,'01-home',mobile=True)
             self.link(o,"Explore PGs")
             self.capture(o,'02-search',mobile=True)
             assert o.locator('.opening').is_visible()
-            self.link(o,'Compare')
+            assert not o.locator('[data-compare-link]').is_visible()
+            o.goto(self.origin+'/compare')  # Empty state remains available via a bookmark.
             self.capture(o,'03-compare-empty')
-            self.link(o,'Home')
+            self.link(o,'Nestly home')
         self.link(o,"List your PG")
         old=secrets.token_urlsafe(24)
         self.fill(o,name="Anu",email="owner-two@qa.invalid",password=old)
@@ -88,6 +89,7 @@ class Marketplace(Journey):
         assert not a.locator("body[data-catalogue]").count()
         assert a.locator(".pgcard").count()==1
         def price(order,total):
+            a.wait_for_selector('html.js [name=sort]')
             with a.expect_navigation():
                 a.locator('[name=sort]').select_option(order)
             assert total in a.locator(".pgcard").inner_text()

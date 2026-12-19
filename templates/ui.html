@@ -78,7 +78,7 @@
     {% if request.endpoint=='explore' %}<input type="hidden" name="filtered" value="1">{% endif %}
     {% if inline or not request.args.get('unit') %}<input type="hidden" name="automatic" value="1">{% endif %}
     {% if p.offer_id %}<input type="hidden" name="unit" value="{{p.offer_id}}">{% endif %}
-    <button class="{{'compare-control' if inline else 'outline'}}" aria-pressed="{{chosen|string|lower}}">{{icon('compare',16)}}<span>{{('Remove' if inline else 'Remove from comparison') if chosen else ('Compare' if inline else 'Compare PG')}}</span></button>
+    <button class="{{'compare-control' if inline else 'outline'}}" {% if inline %}title="{{'Remove from comparison' if chosen else 'Add to comparison'}}"{% endif %} aria-pressed="{{chosen|string|lower}}">{{icon('compare',16)}}<span>{{('Compared' if inline else 'Remove from comparison') if chosen else ('Compare' if inline else 'Compare PG')}}</span></button>
   </form>
 {% endmacro %}
 
@@ -89,7 +89,7 @@
       <a class="cardphoto" href="{{details}}" aria-label="View {{p.name}}">
         {% if p.cover %}<img loading="{{'eager' if eager else 'lazy'}}" decoding="async" src="{{p.cover}}" alt="Accommodation at {{p.name}}">{% else %}<span>Photo unavailable</span>{% endif %}
         {% if p.demo and not p.portfolio %}<b class="fiction">Illustrative</b>{% endif %}
-        {% if p.featured %}<b class="feature">{{icon("spark",13)}} Featured</b>{% endif %}
+        {% if p.featured and group!="featured" %}<b class="feature">{{icon("spark",13)}} Featured</b>{% endif %}
       </a>
       {{save_button(p)}}
     </div>
@@ -112,7 +112,7 @@
         <a href="{{details}}#trust-score" class="trustpill">{{icon('shield',16)}} {% if p.display_score is not none %}{{p.display_score}}/100 Trust Score{% else %}Trust Score · {{score_status(p)}}{% endif %}</a>
       </div>
       <div class="mini-ratings">{% if p.self_catering %}Self-catering{% elif p.feedback and not p.portfolio %}Food {{p.display_food_score if p.display_food_score is not none else '—'}} · Safety {{p.display_safety_score if p.display_safety_score is not none else '—'}}{% endif %}{% if p.distance is defined and p.distance is not none %}{{' · ' if p.self_catering or p.feedback and not p.portfolio}}{{'%.1f'|format(p.distance)}} km straight-line distance{% endif %}</div>
-      <div class="card-actions"><a href="{{details}}">View details</a>{{compare_button(p)}}{{booking_link(p)}}</div>
+      <div class="card-actions">{{booking_link(p)}}{{compare_button(p)}}</div>
     </div>
   </article>
 {% endmacro %}

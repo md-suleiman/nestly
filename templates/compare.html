@@ -4,10 +4,8 @@
 {% block content %}
   <div class="wrap page" id="comparison-view">
     <p id="comparison-error" role="alert" hidden>Could not update your comparison. Please try again.</p>
-    <div class="eyebrow green">{{ icon('compare', 17) }} SIDE BY SIDE</div>
     <h1>Compare homes</h1>
-    {% if move_date and not portfolio %}<p>Open beds by {{move_date}} · <a href="/explore?move_in={{move_date}}">Change move-in date</a></p>{% endif %}
-    <p class="intro">Compare up to three homes. Budget priority selects the lowest move-in cost unless you pick a room. {% if demo %}Illustrative homes support simulations only and are excluded from mixed recommendations.{% endif %}</p>
+    <p class="intro">Compare up to three homes. {% if demo %}Illustrative homes support simulations only and are excluded from mixed recommendations.{% endif %}</p>
     {% for id in unavailable %}
       <form class="inlineform" method="post">
         {{ token() }}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{ id }}">
@@ -18,7 +16,7 @@
     {% if options and comparison|length < 3 %}
       <form class="inlineform" method="post">
         {{ token() }}<input type="hidden" name="action" value="add"><input type="hidden" name="preferred" value="{{ preferred }}">
-        <label>Choose a home<select name="pg" data-autosubmit required>
+        <label><span class="sr">Choose a home</span><select name="pg" data-autosubmit required>
           <option value="">Choose a listing</option>
           {% for p in options %}<option value="{{ p.id }}">{{ p.name }} · {{ p.locality }}</option>{% endfor %}
         </select></label>
@@ -28,7 +26,7 @@
     {% if items %}
     <div class="compare-heads">
       {% for p in items %}<article>
-        {% if p.cover %}<img src="{{p.cover}}" alt="Accommodation at {{p.name}}">{% endif %}
+        {% if p.cover %}<a class="compare-photo" href="{{url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date or none)}}" aria-label="View {{p.name}}"><img src="{{p.cover}}" alt=""></a>{% endif %}
         <div>
         <small>{{'Illustrative · ' if p.demo and not p.portfolio}}{{p.locality}}</small>
         <h2><a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date or none)}}">{{p.name}}</a></h2>
@@ -43,7 +41,7 @@
           <button class="fallback-submit">Compare room</button>
         </form>
         {% endif %}
-        <div class="actions">{{booking_link(p)}}<a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date or none)}}">View details</a>
+        <div class="actions">{{booking_link(p)}}
         {% if p.portfolio or not p.demo and (not me or me.role=='student') %}{% if p.bookable %}<a href="/pg/{{p.id}}/rooms?unit={{p.offer_id}}#enquiry">Ask a question</a>{% endif %}<a href="/pg/{{p.id}}/rooms?unit={{p.offer_id or ''}}&amp;intent=visit#enquiry">{{'Schedule a visit' if p.portfolio else 'Request a visit'}}</a>{% endif %}
         <form method="post">{{token()}}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{p.id}}"><button class="textbtn" aria-label="Remove {{p.name}}">Remove</button></form></div>
         </div></article>{% endfor %}

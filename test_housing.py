@@ -422,6 +422,8 @@ class Accommodation(unittest.TestCase):
         self.change(self.student, "confirm")
         self.change(self.owner, "checkin", 409)
         self.change(self.owner, "cancel")
-        for when, count in ((today(), 0), (later, 1)):
+        for when, count in ((today(), 1), (later, 1)):
             page = self.client.get("/explore?bookable=1&move_in=" + when)
             self.assertEqual(page.text.count('class="pgcard"'), count)
+            self.assertIn(later, page.text)
+            self.assertNotIn('name="move_in"',page.text)

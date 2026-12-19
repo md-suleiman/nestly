@@ -34,7 +34,7 @@
   <h1>{{ p.name }}</h1>
   {% if p.status=="workspace" %}<p class="notice">Shared demonstration workspace. No real accommodation or payments. Use fictional details only.</p>{% endif %}
   {% if manage %}
-    <p>Available beds accept requests on approved listings. Edit individual beds for offline reservations or maintenance. Booking holds are managed through the booking.</p>
+    <p>Mark beds unavailable for maintenance or offline reservations. Manage booking holds under Bookings.</p>
     <details id="new-room" class="panel" {{'open' if not units or request.args.new}}><summary>Add a room</summary>{{ inventory_form() }}</details>
   <div class="unit-grid">
   {% for r in units %}
@@ -97,7 +97,7 @@
           {% else %}
           <label>Message<textarea name="question" required maxlength="800"></textarea></label>
           <label><span id="visit-title">Request a visit on{{' (optional)' if request.args.intent!='visit'}}</span><input type="date" name="visit" min="{{first_visit or today}}" {{'required' if request.args.intent=='visit'}}></label>
-          <small>Choose “Ask a question” for a general enquiry. Keep identity documents and payment details private.</small>
+          <small>Keep identity documents and payment details private.</small>
           {% endif %}
           <button>{{'Send enquiry' if p.portfolio else 'Send to owner'}}</button>
         </form>

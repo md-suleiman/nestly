@@ -1,1 +1,6 @@
+<label class="place-field">
+  {{icon("pin",20)}}<span class="sr">City, locality or PG name</span>
+  <input type="search" name="q" list="places" autocomplete="off" placeholder="City, locality or PG name" value="{{a.get('q') or a.get('area','') if a is defined else ''}}">
+</label>
 <datalist id="places">{% for place in suggestions %}<option value="{{place}}"></option>{% endfor %}</datalist>
+<button class="search-submit" type="submit">{{icon('search',18)}} Search PGs</button>

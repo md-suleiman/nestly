@@ -10,7 +10,6 @@
 {% block title %}Admin dashboard{% endblock %}
 {% block content %}
   <div class="wrap page">
-    <div class="eyebrow green">ADMIN DASHBOARD</div>
     <h1>Moderation desk</h1>
     <div class="admin-stats">{% for label,count in [('Accounts',users|length),('Listings',pgs|length),('Residency requests pending',verifies|selectattr('status','equalto','pending')|list|length),('Reviews pending',reviews|selectattr('status','equalto','pending')|list|length),('Reports pending',reports|selectattr('status','equalto','pending')|list|length)] %}<div><strong>{{count}}</strong><span>{{label}}</span></div>{% endfor %}</div><div class="actions">
       {% for id,label in [('bookings','Bookings'),('disputes','Disputes'),('listings','Listings'),('residency','Residency'),('reviews','Reviews'),('reports','Reports'),('accounts','Accounts')] %}
