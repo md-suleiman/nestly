@@ -46,7 +46,8 @@ with sync_playwright() as pw:
             if route == "/":
                 cards=page.locator("#recommended .pgcard")
                 assert cards.count()==5
-                scores=[int(text.split("/100")[0].strip()) for text in cards.locator(".trustpill").all_inner_texts()]
+                scores=[int(text) for text in cards.locator(".trustpill b").all_text_contents()]
+                assert len(scores)==cards.count()
                 assert scores==sorted(scores,reverse=True)
         for route in ("/login", "/register"):
             page.goto(root + route)
@@ -105,7 +106,7 @@ with sync_playwright() as pw:
             finally:
                 db.close()
             page.locator('#comparison-data').get_by_text("₹9,901",exact=True).wait_for(timeout=15000)
-            remove=page.get_by_role("button",name="Remove",exact=True).first
+            remove=page.get_by_role("button",name="Remove Aster House",exact=True)
             remove.scroll_into_view_if_needed()
             page.evaluate("window.testScroll=scrollY")
             remove.click()
@@ -122,7 +123,17 @@ with sync_playwright() as pw:
         assert page.locator(".pgcard").count() == 1
         page.goto(root + "/explore")
         assert page.locator("#places option[value=Peenya]").count()
+        page.locator("[name=q]").fill("Peen")
+        page.locator("#suggestions [role=option]",has_text="Peenya").first.wait_for()
+        assert page.evaluate("""() => {
+            const list=document.querySelector('#suggestions').getBoundingClientRect();
+            return ['.filter-panel summary','.sort select'].every(selector=>{
+                const b=document.querySelector(selector).getBoundingClientRect();
+                return b.right<=list.left || b.left>=list.right || b.bottom<=list.top;
+            })
+        }""")
         page.locator("[name=q]").fill("Peenya")
+        assert page.locator("#suggestions").is_hidden()
         page.locator(".filter-panel summary").click()
         assert page.locator("[name=q]").input_value()=="Peenya"
         page.locator("[name=rent]").fill("7000")
@@ -165,7 +176,7 @@ with sync_playwright() as pw:
                 })"""),
             )
             page.locator(".account-menu summary").click()
-            assert page.locator(".account-menu summary svg").is_visible()
+            assert page.locator(".account-menu summary svg").first.is_visible()
             assert page.get_by_role("link",name="Edit profile",exact=True).is_visible()
             assert page.get_by_role("link",name="Edit name",exact=True).count() == 0
             page.keyboard.press("Escape")
@@ -187,7 +198,7 @@ with sync_playwright() as pw:
                 assert "Welcome, Updated" in page.locator("h1").inner_text()
                 page.locator(".account-menu summary").click()
             else:
-                page.get_by_role("link",name="View profile").click()
+                page.get_by_role("link",name="My profile").click()
                 assert page.get_by_role("heading",name="My profile").is_visible()
                 page.locator(".account-menu summary").click()
             page.get_by_role("button", name="Log out").click()

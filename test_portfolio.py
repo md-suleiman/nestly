@@ -326,7 +326,11 @@ class Portfolio(TestCase):
     def test_activity_requires_action_and_never_implies_login(self):
         for path in ("/","/explore","/pg/900001","/pg/900001/rooms"):
             header=self.page(path).split("</header>")[0]
-            self.assertNotIn("account-menu",header)
+            self.assertIn('class="account-menu guest"',header)
+            self.assertNotIn('class="unread"',header)
+            self.assertNotIn('href="/profile"',header)
+            self.assertIn('href="/register?role=owner"',header)
+            self.assertIn('href="/compare" data-compare-link',header)
             self.assertNotIn("My bookings",header)
             self.assertNotIn("Dashboard",header)
             self.assertIn('class="activity-link" hidden',header)
@@ -336,13 +340,23 @@ class Portfolio(TestCase):
         self.post(self.c,"/pg/900001/save",unit=9000011)
         self.assertTrue(self.c.get("/selections").json["activity"])
         self.assertIn("31,550",self.page("/my-stays"))
-        self.assertNotIn("account-menu",self.page("/"))
+        self.assertNotIn("account-menu member",self.page("/"))
         self.assertFalse(self.app.test_client().get("/selections").json["activity"])
         self.post(self.c,"/pg/900001/save",remove=1)
         self.assertFalse(self.c.get("/selections").json["activity"])
         self.post(self.c,"/my-stays/900001/enquiry",question="What is the rent?")
         self.assertTrue(self.c.get("/selections").json["activity"])
         self.assertIn("What is the rent?",self.page("/my-stays"))
+
+    def test_primary_navigation_for_empty_and_selected_comparison(self):
+        for url in ("/", "/explore", "/compare"):
+            nav=self.page(url).split("<nav ")[1].split("</nav>")[0]
+            self.assertEqual(nav.count("<a "),3)
+            self.assertIn('href="'+url+'" '+('data-compare-link ' if url=="/compare" else '')+'aria-current=page',nav)
+            self.assertIn("data-count></span>",nav)
+        self.post(self.c,"/compare",pg=900001)
+        self.assertIn("data-count>1</span>",self.page("/"))
+        self.assertIn("data-count></span>",self.app.test_client().get("/").text)
 
     def test_same_origin_home_links_and_direct_arrivals(self):
         url="/pg/900001?from_group=budget"
@@ -383,10 +397,10 @@ class Portfolio(TestCase):
         self.post(self.c,"/my-stays/900001/enquiry",question="What is the monthly rent?")
         self.post(self.c,"/register",name="Meera",email="guest@qa.invalid",role="student",password=secrets.token_urlsafe(16))
         dashboard=self.page("/dashboard")
-        for metric in ("1</b> My bookings","1</b> Enquiries and visits","3</b> Unread updates"):
+        for metric in ("1</b> <span>My bookings</span>","1</b> <span>Enquiries and visits</span>","3</b> <span>Unread updates</span>"):
             self.assertIn(metric,dashboard)
         self.post(self.c,"/my-stays?tab=notifications")
-        self.assertIn("0</b> Unread updates",self.page("/dashboard"))
+        self.assertIn("0</b> <span>Unread updates</span>",self.page("/dashboard"))
 
     def test_room_quote_survives_save_compare_and_login(self):
         from datetime import date,timedelta

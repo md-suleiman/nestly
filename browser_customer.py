@@ -26,7 +26,7 @@ class Journey:
 
     def start(self):
         p=self.browser.new_page(viewport=dict(width=self.width,height=960),has_touch=self.width<=600,service_workers="block")
-        p.set_default_timeout(15000)
+        p.set_default_timeout(60000 if self.origin.startswith("https:") else 15000)
         p.on("dialog",lambda d:d.accept())
         p.on("pageerror",lambda _:self.errors.append("JS"))
         p.on("console",lambda m:self.errors.append("console") if m.type=="error" else None)
@@ -55,6 +55,12 @@ class Journey:
 
     @staticmethod
     def link(p,label):
+        if label in {"Sign up","Log in","List your property"}:
+            menu=p.locator(".account-menu.guest")
+            if menu.count():
+                if not menu.locator(".menu-items").is_visible():
+                    menu.locator("summary").click()
+                p=menu
         p.get_by_role('link',name=label,exact=True).first.click()
 
     def menu(self,p,label):
@@ -67,14 +73,15 @@ class Journey:
         p.evaluate("window.scrollTo(0,0)")
         summary=p.locator(".account-menu summary")
         summary.press("Enter")
-        for w in (320,390,768,1024,1279,1280,1363,1440,1920):
+        for w in (320,360,375,390,430,768,1024,1279,1280,1363,1366,1440,1920):
             p.set_viewport_size(dict(width=w,height=936 if w==1363 else 900))
             assert p.evaluate("""() => {
                 const box=el=>el.getBoundingClientRect();
                 const links=[...document.querySelectorAll('header nav a:not([hidden]),header .account>a:not([hidden]),.account-menu summary')];
                 const menu=box(document.querySelector('.menu-items'));
                 return menu.left>=0 && menu.right<=innerWidth && menu.height>0 &&
-                  box(document.querySelector('header')).height<=86 &&
+                  box(document.querySelector('header')).height<=(innerWidth<=720?102:86) &&
+                  Math.abs(box(document.querySelector('header nav')).x+box(document.querySelector('header nav')).width/2-innerWidth/2)<2 &&
                   links.every(a=>{
                     const r=box(a);
                     return r.width>0 && r.left>=0 && r.right<=innerWidth && r.height<=52 &&
@@ -112,7 +119,11 @@ class Journey:
     def logout(self,p):
         p.locator(".account-menu summary").click()
         self.button(p,"Log out")
+        p.locator(".guest summary").wait_for()
+        assert not p.locator(".member").count()
+        p.locator(".guest summary").click()
         assert p.locator(".loginlink").is_visible()
+        p.keyboard.press("Escape")
 
     def add(self,card):
         p=card.page
@@ -202,7 +213,7 @@ class Journey:
         assert self.origin.startswith("http://127.0.0.1:")
         student_pw=secrets.token_urlsafe(20)
         o=self.start()
-        self.link(o,"List your PG")
+        self.link(o,"List your property")
         self.signup(o,"owner",secrets.token_urlsafe(20))
         self.link(o,"Add PG")
         self.capture(o,"11-listing-editor")
@@ -277,7 +288,7 @@ class Journey:
         self.link(s,"Ask a question")
         self.fill(s,question="Could I visit the study room?",visit=today())
         self.button(s,"Send to owner")
-        self.menu(o,"Enquiries & visits")
+        self.menu(o,"Enquiries and visits")
         self.fill(o,reply="Yes, please stop by after lunch.")
         self.button(o,"Accept visit")
         s.reload()
@@ -296,7 +307,7 @@ class Journey:
         self.link(s,"View property")
         self.button(s,"Save home")
         s.locator('.save-control[aria-pressed=true]').wait_for()
-        self.menu(s,"Saved")
+        self.menu(s,"Saved properties")
         assert "Cypress Court" in s.locator('#saved + .grid').inner_text()
         self.button(s.locator('#saved + .grid'),'Remove saved home')
         s.locator('#saved + .grid .pgcard').wait_for(state='detached')
@@ -307,7 +318,7 @@ class Journey:
             self.link(s,"Explore PGs")
             self.button(s.locator(".pgcard").filter(has_text="Cypress Court"),"Save home")
             s.locator('.save-control[aria-pressed=true]').wait_for()
-            self.menu(s,"Saved")
+            self.menu(s,"Saved properties")
         else:
             s.locator('.pgcard .save-control').first.click()
         s.locator('#saved + .grid .pgcard').wait_for()

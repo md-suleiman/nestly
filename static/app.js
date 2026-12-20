@@ -56,6 +56,10 @@ document.addEventListener("click", event => {
   const menu = document.querySelector(".account-menu");
   if (menu && (!menu.contains(event.target) || event.target.closest("a"))) menu.open = false;
 });
+document.addEventListener("focusin", event => {
+  const menu = document.querySelector(".account-menu[open]");
+  if (menu && !menu.contains(event.target)) menu.open=false;
+});
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
     const menu = document.querySelector(".account-menu[open]");

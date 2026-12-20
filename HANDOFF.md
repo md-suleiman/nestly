@@ -1,5 +1,14 @@
 # Nestly handoff
 
+## Marketplace interface · after PR #8
+
+- [x] Start from 19a10d5. The existing deployment of that commit is the rollback point. No changes to schema, payment processing, Trust Score weights or inventory.
+- [x] Keep primary links centred even when the comparison count or private activity changes. Check guest and member menus separately. Use the keyboard as well as touch for search suggestions and filters.
+- [x] Check card actions, cost grouping, mobile reviews, role-specific summaries and booking forms. Currency presentation uses whole rupees with Indian digit grouping.
+- [x] Restore the encrypted pre-release snapshot to isolated PostgreSQL. Check original table digests through two build rehearsals.
+- Re-run the suites in README before merging. Confirm GitHub main and production alias metadata match, then test only private catalogue bookings on the public site. Use disposable databases for authenticated and owner workflows. Do not expose production credentials to preview builds.
+- Screenshots, timing traces and encrypted backups stay outside Git. See the release PR for verification status.
+
 ## Simpler search and guest navigation · after PR #7
 
 - [x] Confirm main, the public site and PR #7 match fa66633. Keep that deployment as the rollback point. No schema, environment, Trust Score or payment changes.

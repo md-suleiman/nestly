@@ -4,8 +4,9 @@
 {% block content %}
   <div class="wrap page" id="comparison-view">
     <p id="comparison-error" role="alert" hidden>Could not update your comparison. Please try again.</p>
-    <h1>Compare homes</h1>
-    <p class="intro">Compare up to three homes. {% if demo %}Illustrative homes support simulations only and are excluded from mixed recommendations.{% endif %}</p>
+    <div class="compare-intro">
+    <div><h1>Compare PGs</h1>
+    <p class="intro">{% if items %}{{items|length}} of 3 properties selected{% endif %} {% if demo %}Illustrative homes support simulations only and are excluded from mixed recommendations.{% endif %}</p></div>
     {% for id in unavailable %}
       <form class="inlineform" method="post">
         {{ token() }}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{ id }}">
@@ -17,33 +18,34 @@
       <form class="inlineform" method="post">
         {{ token() }}<input type="hidden" name="action" value="add"><input type="hidden" name="preferred" value="{{ preferred }}">
         <label><span class="sr">Choose a home</span><select name="pg" data-autosubmit required>
-          <option value="">Choose a listing</option>
+          <option value="">Add a property</option>
           {% for p in options %}<option value="{{ p.id }}">{{ p.name }} · {{ p.locality }}</option>{% endfor %}
         </select></label>
         <button class="fallback-submit">Add to comparison</button>
       </form>
     {% endif %}
+    </div>
     {% if items %}
     <div class="compare-heads">
       {% for p in items %}<article>
         {% if p.cover %}<a class="compare-photo" href="{{url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date or none)}}" aria-label="View {{p.name}}"><img src="{{p.cover}}" alt=""></a>{% endif %}
         <div>
-        <small>{{'Illustrative · ' if p.demo and not p.portfolio}}{{p.locality}}</small>
+        <small>{{icon('pin',16)}} {{'Illustrative · ' if p.demo and not p.portfolio}}{{p.locality}}</small>
         <h2><a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date or none)}}">{{p.name}}</a></h2>
         {% if p.travel_date %}<small class="block">Move-in · {{p.travel_date}}</small>{% endif %}
         {% if p.price_changed %}<p role="status">Costs changed. Review the updated offer.</p>{% endif %}
         {% if p.changed_offer %}<p role="status">Selected room unavailable. {{'Review availability to choose again.' if p.portfolio else 'Showing the next matching room.'}}</p>{% endif %}
         {% if p.outside_filters %}<p>No rooms match the saved filters.</p>{% endif %}
-        {% if p.preferred_room or p.outside_filters %}<form method="post">{{token()}}<input type="hidden" name="pg" value="{{p.id}}"><button class="textbtn">Reset room choice</button><input type="hidden" name="action" value="reset-room"></form>{% endif %}
+        {% if p.preferred_room or p.outside_filters %}<form class="reset-room" method="post">{{token()}}<input type="hidden" name="pg" value="{{p.id}}"><button class="textbtn">Reset room choice</button><input type="hidden" name="action" value="reset-room"></form>{% endif %}
         {% if p.offers and p.bookable %}
         <form method="post">{{token()}}<input type="hidden" name="action" value="offer"><input type="hidden" name="pg" value="{{p.id}}">
-          <label>Room to compare<select name="unit" data-autosubmit>{% for r in p.offers if r.matching_beds %}<option value="{{r.id}}" {{'selected' if r.id==p.offer_id}}>{{r.number}} · {{r.sharing}} · ₹{{'{:,}'.format(r.rent)}}</option>{% endfor %}</select></label>
+          <label>Room to compare<select name="unit" data-autosubmit>{% for r in p.offers if r.matching_beds %}<option value="{{r.id}}" {{'selected' if r.id==p.offer_id}}>{{r.number}} · {{r.sharing}} · ₹{{r.rent|rupees}}</option>{% endfor %}</select></label>
           <button class="fallback-submit">Compare room</button>
         </form>
         {% endif %}
         <div class="actions">{{booking_link(p)}}
         {% if p.portfolio or not p.demo and (not me or me.role=='student') %}{% if p.bookable %}<a href="/pg/{{p.id}}/rooms?unit={{p.offer_id}}#enquiry">Ask a question</a>{% endif %}<a href="/pg/{{p.id}}/rooms?unit={{p.offer_id or ''}}&amp;intent=visit#enquiry">{{'Schedule a visit' if p.portfolio else 'Request a visit'}}</a>{% endif %}
-        <form method="post">{{token()}}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{p.id}}"><button class="textbtn" aria-label="Remove {{p.name}}">Remove</button></form></div>
+        <form class="remove-home" method="post">{{token()}}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{p.id}}"><button title="Remove {{p.name}}" aria-label="Remove {{p.name}}">×</button></form></div>
         </div></article>{% endfor %}
     </div>
     {% endif %}
@@ -56,28 +58,31 @@
                 <th scope="col">Comparison</th>
                 {% for p in items %}
                   <th scope="col">
-                    <a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none)}}">{{ p.name }}</a>{% if p.demo and not p.portfolio %}<small class="block">Illustrative</small>{% endif %}
+                    <a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date or none)}}">{{ p.name }}</a>{% if p.demo and not p.portfolio %}<small class="block">Illustrative</small>{% endif %}
                   </th>
                 {% endfor %}
               </tr>
             </thead>
             <tbody>
-              {% for label,key in [('Location','locality'),('Distance · straight line','distance'),('Sharing','types'),('Monthly rent','rent'),('Security deposit','deposit'),('Additional charges','fees'),('Initial cost','initial'),('Trust Score','score'),('Food rating / 5','food_score'),('Safety rating / 5','safety_score'),('Food hygiene / 5','hygiene'),('Facilities','facilities'),('Feedback','reviews'),('Available rooms','rooms')] %}
+              {% for label,key in [('Monthly rent','rent'),('Security deposit','deposit'),('Additional charges','fees'),('Total move-in cost','initial'),('Location','locality'),('Distance','distance'),('Sharing','types'),('Available rooms','rooms'),('Amenities','facilities'),('Trust Score','score'),('Reviews','reviews'),('Food rating / 5','food_score'),('Safety rating / 5','safety_score'),('Food hygiene / 5','hygiene')] %}
+                {% if key in ('rent','locality','score') %}
+                  <tr class="group-label"><th colspan="{{items|length+1}}">{{{'rent':'Costs per bed','locality':'Location and rooms','score':'Ratings and reviews'}[key]}}</th></tr>
+                {% endif %}
                 <tr>
                   <th scope="row">{{ label }}</th>
                   {% for p in items %}
                     <td data-home="{{ p.name }}" class="{{'leading-cost' if key in ('rent','initial') and p.bookable and (items|selectattr('bookable')|map(attribute=key)|unique|list|length>1) and p[key]==items|selectattr('bookable')|map(attribute=key)|min}}">
-                      {% if key=='distance' %}{{('%.1f km straight-line from '|format(p.distance)) ~ preferred if p.distance is not none else ('No coordinates' if preferred else 'Choose Location priority below')}}
+                      {% if key=='distance' %}{{('%.1f km straight-line from '|format(p.distance)) ~ preferred if p.distance is not none else ('No coordinates' if preferred else 'Choose a preferred locality below')}}
                       {% elif key=='types' %}{{p.sharing}}{% if p.types and p.types!=p.sharing %} · All types: {{p.types}}{% endif %}
                       {% elif p.self_catering and key in ('hygiene','food_score') %}Self-catering{% elif key=='hygiene' %}{{p.display_stats.hygiene if p.display_stats.hygiene is not none else 'Not rated'}}
                       {% elif key=='fees' and not p.bookable and not p.simulated %}Not listed
-                      {% elif key in ['rent','deposit','fees','initial'] %}₹{{ '{:,}'.format(p[key]) }}
-                      {% elif key == 'score' %}{{ p.display_score ~ '/100' if p.display_score is not none else score_status(p) }}
+                      {% elif key in ['rent','deposit','fees','initial'] %}₹{{p[key]|rupees}}
+                      {% elif key == 'score' %}<a class="trust-link" href="{{url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date or none)}}#trust-score">{{icon('shield',17)}} {{ p.display_score ~ '/100' if p.display_score is not none else score_status(p) }}</a>
                       {% elif key == 'reviews' %}
-                        {{ p.feedback|length }} {{'reviews' if p.portfolio else 'illustrative' if p.demo else 'approved'}}{% if p.feedback %} · {{'%.1f'|format(p.display_stats.overall)}}/5<p>“{{p.feedback[0].body|truncate(180)}}”</p>{% endif %}
+                        {{ p.feedback|length }} {{'reviews' if p.portfolio else 'illustrative' if p.demo else 'approved'}}{% if p.feedback %} · {{'%.1f'|format(p.display_stats.overall)}}/5 <a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date or none)}}#reviews">Read reviews</a>{% endif %}
                       {% elif key == 'rooms' %}{{ p.rooms }}{% if p.managed or p.simulated %} · {{p.free_beds}} {{'simulated' if p.simulated}} {{'bed' if p.free_beds==1 else 'beds'}} open{% else %} reported by owner{% endif %}
                       {% elif key == 'locality' %}{{ p.locality }}, {{ p.city }}
-                      {% elif key == 'facilities' %}{{ p.amenities|join(', ') }}
+                      {% elif key == 'facilities' %}<div class="amenities">{% for item in p.amenities %}<span>{{icon(item,16)}} {{item}}</span>{% else %}Not listed{% endfor %}</div>
                       {% elif key in ['food_score','safety_score'] %}{{ p['display_' ~ key] if p['display_' ~ key] is not none else 'Not rated' }}
                       {% else %}{{ p[key] or '—' }}{% endif %}
                       {% if key=='initial' and not p.bookable and not p.simulated %}<small class="block">Rent + deposit estimate</small>{% endif %}
@@ -88,7 +93,7 @@
                   {% endfor %}
                 </tr>
               {% endfor %}
-              <tr>
+              {% if options %}<tr>
                 <th scope="row">Selection</th>
                 {% for p in items %}
                   <td data-home="{{ p.name }}">
@@ -99,13 +104,9 @@
                         <option value="">Select a home</option>{% for o in options %}<option value="{{o.id}}">{{o.name}}</option>{% endfor %}
                       </select></label><button class="fallback-submit">Replace</button>
                     </form>{% endif %}
-                    <form method="post">
-                      {{ token() }}<input type="hidden" name="action" value="remove"><input type="hidden" name="pg" value="{{ p.id }}">
-                      <input type="hidden" name="preferred" value="{{ preferred }}"><button class="outline">Remove</button>
-                    </form>
                   </td>
                 {% endfor %}
-              </tr>
+              </tr>{% endif %}
             </tbody>
           </table>
         </div>
@@ -124,12 +125,20 @@
           </form>
           <div aria-live="polite">
             {% if winners|length>1 %}<strong>Equally matched homes</strong>{% endif %}
-            {% for p in winners %}<h3>{{p.name}}</h3><small>{{p.locality}} · ₹{{'{:,}'.format(p.rent)}} / month · ₹{{'{:,}'.format(p.deposit)}} deposit{% if p.display_score is not none %} · Trust Score {{p.display_score}}/100{% endif %}</small>{% endfor %}
+            {% for p in winners %}<h3>{{p.name}}</h3><small>{{p.locality}} · ₹{{p.rent|rupees}} / month · ₹{{p.deposit|rupees}} deposit{% if p.display_score is not none %} · Trust Score {{p.display_score}}/100{% endif %}</small>{% endfor %}
             <p>{{reason}}</p>
           </div>
         </section>
       {% else %}
-        <section class="panel"><h2>{{"Start with two homes" if options else "No homes to compare yet"}}</h2><p>Use Compare on a listing to add it here. You can compare rooms, costs and reviews side by side.</p><a class="outline" href="/explore">Explore PGs</a></section>
+        <section class="empty-compare">
+          <svg width="106" height="80" viewBox="0 0 106 80" aria-hidden="true" fill="none" stroke="#24624d" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+            <rect x="3" y="7" width="43" height="63" rx="7" fill="#e1eee5"/><rect x="60" y="7" width="43" height="63" rx="7" fill="#fff"/>
+            <path d="m12 31 12-11 12 11m-21-2v11h18V29M12 50h24m-24 8h14m43-8h24m-24 8h14M72 40V20h18v20zm6-14h6m-6 7h6"/>
+          </svg>
+          <h2>Which PG feels right for you?</h2>
+          <p>Choose up to three properties to compare rent, move-in costs, rooms and reviews.</p>
+          <a class="button" href="/explore">Explore PGs {{icon('right',17)}}</a>
+        </section>
       {% endif %}
     </section>
   </div>

@@ -12,7 +12,7 @@ from browser_customer import Journey
 from inventory import today
 from portfolio import first_visit
 
-WIDTHS = (320,360,390,768,1024,1279,1280,1363,1366,1440,1920)
+WIDTHS = (320,360,375,390,430,768,1024,1279,1280,1363,1366,1440,1920)
 
 
 class PortfolioJourney(Journey):
@@ -43,12 +43,15 @@ class PortfolioJourney(Journey):
                 expect(p.locator(".phone-book a.button")).to_be_in_viewport(ratio=1)
                 assert p.evaluate("""() => parseFloat(getComputedStyle(document.body).paddingBottom)
                     >= document.querySelector('.phone-book').offsetHeight""")
-            assert p.locator("header").bounding_box()["height"]<=86,(name,w)
-            assert not p.locator("header .account-menu,header .unread").count()
+            assert p.locator("header").bounding_box()["height"]<=(102 if w<=720 else 86),(name,w)
+            assert p.locator("header .account-menu.guest").count()==1
+            assert not p.locator("header .member,header .unread,header .menu-items b,header [href='/dashboard']").count()
             assert p.evaluate("""() => {
-                const links=[...document.querySelectorAll("header a:not([hidden])")].map(a=>a.getBoundingClientRect());
-                return links.every((a,i)=>a.width>0 && a.left>=0 && a.right<=innerWidth &&
-                    (!i || a.left>=links[i-1].right-0.5) && Math.abs(a.top+a.height/2-links[0].top-links[0].height/2)<8);
+                const box=e=>e.getBoundingClientRect(), nav=box(document.querySelector("header nav"));
+                const links=[...document.querySelectorAll("header nav a, .brand,.account-menu summary,.account>a:not([hidden])")].map(box);
+                return Math.abs(nav.left+nav.width/2-innerWidth/2)<2 && links.length>=5 &&
+                  links.every(a=>a.width>0 && a.left>=0 && a.right<=innerWidth && a.height>=30 &&
+                    links.every(b=>a===b||a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom));
             }"""),(name,w,"header")
             overflow=p.evaluate("""() => document.documentElement.scrollWidth-innerWidth""")
             assert overflow<=1,(name,w,overflow)
@@ -61,6 +64,29 @@ class PortfolioJourney(Journey):
         for scripts in (False,True):
             p=self.browser.new_page(java_script_enabled=scripts,viewport=dict(width=1363,height=936))
             p.goto(self.origin+"/")
+            if scripts:
+                account=p.locator(".guest summary")
+                account.press("Enter")
+                p.keyboard.press("Tab")
+                expect(p.locator(".guest .loginlink")).to_be_focused()
+                p.keyboard.press("Escape")
+                expect(account).to_be_focused()
+                self.link(p.locator("header"),"Compare")
+                expect(p.locator("#comparison-view")).to_contain_text("Explore PGs")
+                self.link(p.locator("header"),"Home")
+                query=p.get_by_role("combobox",name="City, locality or PG name")
+                query.fill("Aste")
+                expect(p.get_by_role("option",name="Aster House")).to_be_visible()
+                query.press("ArrowDown")
+                expect(query).to_have_attribute("aria-activedescendant","place-0")
+                query.press("Enter")
+                expect(p.locator(".pgcard")).to_have_count(1)
+                expect(p.locator(".pgcard")).to_contain_text("Aster House")
+                p.locator(".filter-panel summary").click()
+                p.get_by_role("radio",name="Women",exact=True).check()
+                self.button(p,"Apply filters")
+                expect(p.locator("[name=gender][value=Women]")).to_be_checked()
+                self.link(p.locator("header"),"Home")
             p.locator(".location-search input").press("Enter")
             expect(p.locator(".pgcard")).to_have_count(15)
             p.locator(".filter-panel summary").click()
@@ -105,6 +131,7 @@ class PortfolioJourney(Journey):
             expect(card).to_be_in_viewport()
             if scripts:
                 card.locator("h3 a").click()
+                p.wait_for_load_state("load")
                 self.link(p.locator(".anchors"),"Reviews")
                 p.go_back()
                 expect(p).to_have_url(url+"#"+anchor)
@@ -124,9 +151,12 @@ class PortfolioJourney(Journey):
         self.signup(p,"student",password)
         self.logout(p)
         p.go_back()
-        expect(p.locator(".account-menu")).to_have_count(0)
+        expect(p.locator(".account-menu.guest")).to_have_count(1)
+        expect(p.locator(".member")).to_have_count(0)
         p.reload()
+        p.locator(".guest summary").press("Enter")
         expect(p.locator(".loginlink")).to_be_visible()
+        p.keyboard.press("Escape")
         def slow(route):
             time.sleep(.5)
             route.continue_()
@@ -153,7 +183,10 @@ class PortfolioJourney(Journey):
         expect(card).to_contain_text("31,550")
         p.wait_for_load_state("load")
         card.locator("h3 a").click()
-        p.locator(".title-book a:visible,.phone-book a:visible").click()
+        p.wait_for_load_state("load")
+        shortcut = p.locator(".title-book a:visible,.phone-book a:visible")
+        expect(shortcut).to_have_count(1)
+        shortcut.click()
         room=p.locator(".choice").first
         expect(room).to_contain_text("202 · Single")
         expect(room.locator("[name=move_in]")).to_have_value("")
@@ -174,7 +207,7 @@ class PortfolioJourney(Journey):
         p.wait_for_load_state("load")
         card.locator(".save-control").press("Enter")
         expect(card.locator(".save-control")).to_have_attribute("aria-pressed","true")
-        self.activity(p,"Saved")
+        self.activity(p,"Saved properties")
         expect(card).to_contain_text("11,050")
         expect(card).to_contain_text("31,550")
         card.locator(".compare-control").click()
@@ -197,7 +230,7 @@ class PortfolioJourney(Journey):
         p.locator("[name=terms]").check()
         self.button(p,"Send booking request")
         self.button(p,"Confirm booking")
-        self.menu(p,"Saved")
+        self.menu(p,"Saved properties")
         p.locator(".pgcard").locator("h3 a").click()
         self.link(p.locator("aside"),"Ask a question")
         self.fill(p,question="Security deposit, monthly rent and coffee?")
@@ -218,10 +251,17 @@ class PortfolioJourney(Journey):
 
     def run(self,all_homes):
         p=self.start()
-        p.set_default_timeout(45000)
+        p.set_default_timeout(60000)
         expect(p.locator(".welcome-note")).to_contain_text("homes and reviews are fictional")
         expect(p.locator(".activity-link")).to_be_hidden()
-        expect(p.locator("[data-compare-link]")).to_be_hidden()
+        expect(p.locator("[data-compare-link]")).to_be_visible()
+        expect(p.locator("[data-count]")).to_be_empty()
+        expect(p.locator("header nav a")).to_have_text(["Home","Explore PGs","Compare"])
+        expect(p.locator(".loginlink")).to_be_hidden()
+        p.locator(".guest summary").press("Enter")
+        expect(p.locator(".guest .menu-items a")).to_have_text(["Log in","Sign up","List your property"])
+        p.keyboard.press("Escape")
+        expect(p.locator(".loginlink")).to_be_hidden()
         expect(p.locator(".hero input")).to_have_count(1)
         expect(p.get_by_label("City, locality or PG name",exact=True)).to_be_visible()
         self.check(p,"01-home")
@@ -288,6 +328,7 @@ class PortfolioJourney(Journey):
         paths=set()
         for name in names if all_homes else names[:1]:
             cards.filter(has_text=name).locator("h3 a").click()
+            p.wait_for_load_state("load")
             expect(p.locator("h1")).to_have_text(name)
             p.wait_for_function("() => Array.from(document.querySelectorAll('.gallery-layout img')).every(i=>i.complete&&i.naturalWidth)")
             photos=p.locator(".gallery-layout img").evaluate_all("els=>els.map(i=>i.src)")
@@ -317,10 +358,12 @@ class PortfolioJourney(Journey):
                 self.check(p,"08-trust","#trust-score")
             if all_homes:
                 p.locator(".listing a.button:visible",has_text="Request booking").first.click()
-                assert p.locator(".bed-option input:enabled").count()>0
+                expect(p.locator(".bed-option input:enabled").first).to_be_visible()
                 self.link(p.locator("header"),"Explore PGs")
             else:
                 p.go_back()
+        p.wait_for_load_state("load")
+        expect(p.locator("html")).to_have_class("js")
         print("Checked",len(paths),"distinct gallery sources",flush=True)
         first=cards.filter(has_text="Aster House")
         expect(p.locator(".activity-link")).to_be_hidden()
@@ -333,11 +376,12 @@ class PortfolioJourney(Journey):
         p.locator('header [href="/compare"]').click()
         expect(p.locator(".compare-heads article")).to_have_count(2)
         self.check(p,"09-compare")
+        p.wait_for_load_state('load')
         p.locator('[name=priority]').select_option('trust')
         expect(p.locator(".match-panel")).to_contain_text("Highest Trust Score")
         p.reload()
         expect(p.locator(".compare-heads article")).to_have_count(2)
-        self.activity(p,"Saved")
+        self.activity(p,"Saved properties")
         expect(p.locator(".pgcard")).to_have_count(1)
         self.check(p,"10-saved")
         p.locator(".pgcard").locator("h3 a").click()
@@ -346,6 +390,7 @@ class PortfolioJourney(Journey):
         self.button(p,"Send enquiry")
         expect(p.locator("main")).to_contain_text("Three meals")
         p.locator(".message-grid a",has_text="Select room").first.click()
+        p.wait_for_load_state("load")
         p.locator('a[data-intent="visit"]').click()
         self.fill(p,question="Can I visit in the afternoon?",visit=first_visit())
         p.locator("#enquiry select[name=slot]").select_option("15:00")
@@ -354,6 +399,7 @@ class PortfolioJourney(Journey):
         expect(p.locator(".message-grid")).to_contain_text("Visit times (IST)")
         self.check(p,"11-enquiries")
         self.link(p.locator("header"),"Explore PGs")
+        p.wait_for_load_state('load')
         third=cards.filter(has_text="Cedar House").locator(".compare-control")
         third.click()
         expect(p.locator("header [data-count]")).to_contain_text("3")

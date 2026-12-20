@@ -9,7 +9,7 @@ from flask import Blueprint, Response, abort, g, request, session
 from inventory import property_for, room_data, today, timestamp
 from model import FACILITIES
 from preview_data import shared_account
-from web import done, field, insert_id, number, one, role, rows, run, save_image, view
+from web import rupees, done, field, insert_id, number, one, role, rows, run, save_image, view
 
 bp = Blueprint("stay", __name__)
 bp.add_app_template_filter(timestamp, "localtime")
@@ -576,7 +576,7 @@ def record(bid):
         bid,
         b["student"],
         b["owner"],
-        f"{kind.title()} {direction} · ₹{amount:,} recorded by owner",
+        f"{kind.title()} {direction} · ₹{rupees(amount)} recorded by owner",
         b["demo"],
     )
     return done(
@@ -604,8 +604,8 @@ def statement(bid):
         b["home"],
         b["unit"],
         f'Move-in: {b["move_in"]} · Check-in: {b["checked_in"] or "—"} · Check-out: {b["checked_out"] or "—"}',
-        f'Monthly rent: ₹{b["rent"]:,}   Deposit: ₹{b["deposit"]:,}   Additional charges: ₹{b["fees"]:,}',
-        f'First month total: ₹{data["total"]:,}',
+        f'Monthly rent: ₹{rupees(b["rent"])}   Deposit: ₹{rupees(b["deposit"])}   Additional charges: ₹{rupees(b["fees"])}',
+        f'First month total: ₹{rupees(data["total"])}',
         "Deposit terms: " + b["terms"],
         "Cancellation and refunds: " + b["cancellation"],
         "",
@@ -613,12 +613,12 @@ def statement(bid):
     ]
     for e in data["entries"]:
         lines.append(
-            f'{timestamp(e["created"])} · {e["kind"]} {e["direction"]} ₹{e["amount"]:,} · {e["reference"]}'
+            f'{timestamp(e["created"])} · {e["kind"]} {e["direction"]} ₹{rupees(e["amount"])} · {e["reference"]}'
         )
-    lines.append(f'Net recorded: ₹{data["net"]:,} · {data["status"]}')
-    lines.append(f'Refunds recorded: ₹{data["refunds"]:,}')
+    lines.append(f'Net recorded: ₹{rupees(data["net"])} · {data["status"]}')
+    lines.append(f'Refunds recorded: ₹{rupees(data["refunds"])}')
     if data["outstanding"] is not None:
-        lines.append(f'Initial charges outstanding: ₹{data["outstanding"]:,}')
+        lines.append(f'Initial charges outstanding: ₹{rupees(data["outstanding"])}')
     return Response(
         "\n".join(lines),
         mimetype="text/plain",

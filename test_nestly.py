@@ -110,6 +110,12 @@ class Workflows(unittest.TestCase):
         self.assertEqual(count("view"),before)
         self.post(self.client,path+"/contact",403)
 
+    def test_currency_formatting(self):
+        from web import rupees
+        for value, rendered in ((0, "0"), (11050, "11,050"), (31550, "31,550"),
+                                (100000, "1,00,000"), (12500000, "1,25,00,000")):
+            self.assertEqual(rupees(value), rendered)
+
     def test_discovery(self):
         c = self.client
         for route in [
@@ -128,7 +134,8 @@ class Workflows(unittest.TestCase):
         for html in (home_html,explore_html,preview_detail):
             self.assertNotIn("Concept home",html)
         self.assertNotIn("Presentation Trust Score",preview_detail)
-        self.assertIn(" Trust Score</h3>",preview_detail)
+        self.assertIn("Nestly Trust Score</h2>",preview_detail)
+        self.assertRegex(preview_detail, r'<strong class="score">[0-9]+</strong> / 100')
         self.assertEqual(preview_detail.count("<progress"),5)
         self.assertNotIn("Log in to verify residency", preview_detail)
         previews = self.db.execute(
@@ -385,7 +392,8 @@ class Workflows(unittest.TestCase):
             password="local-test-password",
         )
         preview_html = self.client.get("/pg/1").text
-        self.assertIn(" Trust Score</h3>", preview_html)
+        self.assertIn("Nestly Trust Score</h2>", preview_html)
+        self.assertRegex(preview_html, r'<strong class="score">[0-9]+</strong> / 100')
         self.assertNotIn('action="/pg/1/verify"', preview_html)
         self.assertNotIn('action="/pg/1/review"', preview_html)
         self.assertNotIn('action="/pg/1/photo"', preview_html)

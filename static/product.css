@@ -6,7 +6,7 @@ h2{font-size:clamp(1.35rem,2.1vw,1.85rem)}
 h3{font-size:1.15rem;letter-spacing:-.025em}
 .page{padding-block:28px 50px;overflow-wrap:anywhere}
 .panel,.tablewrap,.pgcard{border-radius:12px}
-.wrap,.navwrap{width:min(92%,1640px)}
+.wrap{width:min(92%,1640px)}
 button,.button,.outline,.chip{border-radius:8px;font-weight:650}
 button,.button,.outline{min-height:42px;line-height:1.35}
 button:disabled{cursor:wait;opacity:.65}
@@ -239,7 +239,7 @@ meter::-moz-meter-bar{background:var(--green)}
 .compare-heads img{height:100%;min-height:160px}
 }
 @media(max-width:680px){
-.wrap,.navwrap{width:93%}
+.wrap{width:93%}
 .page{padding-top:20px}
 .hero .herocontent{padding-top:26px;padding-bottom:20px}
 .hero h1{max-width:350px;line-height:1.04}
@@ -286,15 +286,9 @@ body:has(.phone-book input:focus) .phone-book{display:none}
 .shortcuts .wrap:has(a:only-child){display:flex}
 .shortcuts a{font-size:.79rem;line-height:1.18;justify-content:center;text-align:center}
 .shortcuts .icon{display:none}
-.account{gap:5px}.account .button{padding-inline:9px}.account .bell{padding:8px}
-.navwrap{gap:6px}.navwrap .brand{font-size:1.35rem}
-.navwrap .brand svg{width:31px}
-.navwrap nav a{font-size:.88rem;padding-inline:5px;gap:4px}
 .review-scores{gap:10px}
 }
 @media(max-width:380px){
-.account .button{font-size:.8rem}.navwrap .brand{font-size:1.25rem}
-.navwrap nav a{font-size:.82rem}.navwrap nav a .icon{display:none}
 .hero form.mainsearch label:first-child,.hero .mainsearch button{grid-column:1/-1}
 .hero form.mainsearch label:nth-of-type(4){grid-column:1/-1}
 .hero form.mainsearch button{margin-top:4px}

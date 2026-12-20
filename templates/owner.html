@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Owner dashboard{% endblock %}
 {% block content %}
-  <div class="wrap page">
+  <div class="wrap page dashboard owner-dashboard">
     <div class="line">
       <h1>Property overview</h1>
       <a class="button" href="/owner/new">Add PG</a>
@@ -18,7 +18,7 @@
             {% if p.status=='pending' %}<p>Under review. Set up rooms and beds now so students can request them once approved.</p>{% elif p.status=='rejected' %}<p>Edit your listing and resubmit it for review.</p>{% endif %}
             <h3>{% if p.status in ("workspace","approved") %}<a href="/pg/{{p.id}}">{{p.name}}</a>{% else %}{{p.name}}{% endif %}</h3>
             <p>{{ p.address }}, {{ p.locality }}, {{ p.city }}</p>
-            <p><b>₹{{ '{:,}'.format(p.rent) }}</b> / month · ₹{{ '{:,}'.format(p.deposit) }} deposit · {{p.sharing ~ ' sharing' if p.sharing!='Unspecified' else 'Sharing not specified'}}{{' · ' ~ p.gender if p.gender!='Unspecified'}}</p>
+            <p><b>₹{{p.rent|rupees}}</b> / month · ₹{{p.deposit|rupees}} deposit · {{p.sharing ~ ' sharing' if p.sharing!='Unspecified' else 'Sharing not specified'}}{{' · ' ~ p.gender if p.gender!='Unspecified'}}</p>
             <p>{% if p.managed %}{{p.occupied}} of {{p.capacity}} beds occupied · {% endif %}{{p.rooms}} {{"room" if p.rooms==1 else "rooms"}} available{% if p.managed %} · {{p.free_beds}} open {{"bed" if p.free_beds==1 else "beds"}}{% else %} · Add individual beds to take requests{% endif %}</p>
             <div class="checks">{% for facility in p.amenities %}<span class="chip">{{facility}}</span>{% endfor %}</div>
           </div>

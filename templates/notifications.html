@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Notifications{% endblock %}
 {% block content %}
-<div class="wrap page narrow journey">
+<div class="wrap page narrow journey inbox">
   <a class="back" href="/dashboard">← Dashboard</a>
   <div class="line"><h1>Notifications</h1>
     {% if unread %}<form method="post">{{token()}}<button name="all" value="1">Mark all as read</button></form>{% endif %}

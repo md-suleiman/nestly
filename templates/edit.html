@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Listing editor{% endblock %}
 {% block content %}
-  <div class="wrap page narrow">
+  <div class="wrap page narrow listing-editor">
     <h1>{{'Edit listing' if p else 'Add a PG'}}</h1>
-    <p>New listings and edits go to the admin team for verification before publication.</p>
+    <p>We review new listings and changes before they go live.</p>
     <form method="post" enctype="multipart/form-data" class="panel">
       {{ token() }}
+      <h2>Property and location</h2>
       <div class="fields">
         {% for k,label in [('name','PG name'),('city','City'),('locality','Locality'),('address','Street address'),('contact','Owner contact email')] %}
           <label>
@@ -16,7 +17,16 @@
                               value="{{ p.get(k,'') }}">
           </label>
         {% endfor %}
+        {% for k,label in [('lat','Latitude'),('lon','Longitude')] %}
+          <label>
+            {{ label }} (optional)<input type="number"
+                                         step="any"
+                                         name="{{ k }}"
+                                         value="{{ p.get(k) if p.get(k) is not none else '' }}">
+          </label>
+        {% endfor %}
       </div>
+      <h2>About the property</h2>
       {% for k,label in [('description','Description'),('food','Food information'),('safety','Safety information')] %}
         <label>
           {{ label }}<textarea name="{{k}}" required maxlength="1600">{{p.get(k,'')}}</textarea>
@@ -32,7 +42,8 @@
         <label class="check"><input type="checkbox" name="publish" value="yes" {{'checked' if contact and contact.publish}}>Show my contact email publicly after an administrator checks it.</label>
         <small>Enquiries work without public email. Contact check {{'complete' if contact and contact.verified_by else 'pending'}}.</small>
       {% endif %}
-      <p>Listing estimates apply until you add rooms and beds. Manage live pricing and openings from your dashboard.</p>
+      <h2>Rent and availability</h2>
+      <p>These estimates appear until you set up individual rooms and beds.</p>
       <div class="fields">
         {% for k,label in [('rent' ,'Monthly rent (₹)'),('deposit','Deposit (₹)'),('rooms','Estimated rooms available')] %}
           <label>
@@ -44,16 +55,8 @@
                               {{'readonly' if managed and k=='rooms'}} required>
           </label>
         {% endfor %}
-        {% for k,label in [('lat','Latitude'),('lon','Longitude')] %}
-          <label>
-            {{ label }} (optional)<input type="number"
-                                         step="any"
-                                         name="{{ k }}"
-                                         value="{{ p.get(k) if p.get(k) is not none else '' }}">
-          </label>
-        {% endfor %}
       </div>
-      <div class="fields">{% for k,options in preferences.items() %}<label>{{"Sharing type" if k=="sharing" else "Gender category"}}<select name="{{k}}"><option>Unspecified</option>{% for opt in options %}<option {{'selected' if p.get(k)==opt}}>{{opt}}</option>{% endfor %}</select></label>{% endfor %}</div>
+      <div class="fields">{% for k,options in preferences.items() %}<label>{{"Sharing type" if k=="sharing" else "Who can stay"}}<select name="{{k}}"><option>Unspecified</option>{% for opt in options %}<option {{'selected' if p.get(k)==opt}}>{{opt}}</option>{% endfor %}</select></label>{% endfor %}</div>
       <h3>Facilities</h3>
       <div class="checks">
         {% for f in facilities %}
