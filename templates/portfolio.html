@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% set title={'bookings':'My bookings','saved':'Saved PGs','enquiries':'Enquiries and visits','notifications':'Notifications'}[tab] %}
+{% set title={'bookings':'My bookings','saved':'Saved properties','enquiries':'Enquiries and visits','notifications':'Notifications'}[tab] %}
 {% block title %}{{k.name if k else title}}{% endblock %}
 {% block content %}
 <div class="wrap page journey portfolio-hub">
@@ -43,24 +43,24 @@
 {% else %}
   <h1>My activity</h1>
   <nav class="activity-tabs" aria-label="My activity">
-    {% for key,label in [('bookings','My bookings'),('saved','Saved'),('enquiries','Enquiries and visits'),('notifications','Notifications')] %}
+    {% for key,label in [('bookings','My bookings'),('saved','Saved properties'),('enquiries','Enquiries and visits'),('notifications','Notifications')] %}
       <a href="{{url_for('portfolio.hub',tab=key)}}" {{'aria-current=page' if tab==key}}>{{label}}</a>
     {% endfor %}
   </nav>
   {% if tab=='saved' %}
-  <div id="saved"></div><div class="grid">{% for p in saved %}{{card(p)}}{% else %}<p>Use the heart on a PG to save it here.</p>{% endfor %}</div>
+  <div id="saved"></div><div class="grid">{% for p in saved %}{{card(p)}}{% else %}<div class="empty-list">{{icon("heart",28)}}<h2>No saved properties</h2><p>Tap the heart on a listing to keep it here.</p><a href="/explore" class="outline">Explore PGs</a></div>{% endfor %}</div>
   {% elif tab=='bookings' %}
-  {% for records,label in [(data.bookings|selectattr('status','in',['accepted','confirmed'])|list,'Upcoming'),(data.bookings|rejectattr('status','in',['accepted','confirmed'])|list,'History')] if records %}
+  {% for records,label in [(data.bookings|selectattr('status','in',['accepted','confirmed'])|list,'Upcoming'),(data.bookings|rejectattr('status','in',['accepted','confirmed'])|list,'Booking history')] if records %}
     <h2>{{label}}</h2>
     {% for b in records %}
     <article class="stay-row">
       <a class="stay-summary" href="/pg/{{b.pg}}"><img src="{{homes[b.pg].cover}}" alt=""><div><h3>{{b.name}}</h3><small>{{b.ref}} · Room {{b.cost.number}} · Bed {{b.label}}</small></div></a>
-      <div>Move-in · {{b.move_in}}<small class="block">₹{{'{:,}'.format(b.cost.total)}} initial cost</small></div>
+      <div>Move-in · {{b.move_in}}<small class="block">₹{{b.cost.total|rupees}} to move in</small></div>
       <span class="state" data-state="{{b.status}}">{{'Awaiting confirmation' if b.status=='accepted' else b.status|title}}</span>
       <a class="{{'button' if b.status=='accepted' else 'outline'}}" href="{{b.url}}">{{'Review & confirm' if b.status=='accepted' else 'View booking'}}</a>
     </article>
     {% endfor %}
-  {% else %}<p class="empty">Choose a room in Explore to start your first booking.</p>{% endfor %}
+  {% else %}<div class="empty-list">{{icon("calendar",28)}}<h2>No bookings yet</h2><p>Choose a room to request your first stay.</p><a href="/explore" class="outline">Explore PGs</a></div>{% endfor %}
   {% elif tab=='enquiries' %}
     <div class="message-grid">
     {% for m in data.enquiries %}

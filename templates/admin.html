@@ -9,9 +9,9 @@
 {% endmacro %}
 {% block title %}Admin dashboard{% endblock %}
 {% block content %}
-  <div class="wrap page">
+  <div class="wrap page dashboard moderation">
     <h1>Moderation desk</h1>
-    <div class="admin-stats">{% for label,count in [('Accounts',users|length),('Listings',pgs|length),('Residency requests pending',verifies|selectattr('status','equalto','pending')|list|length),('Reviews pending',reviews|selectattr('status','equalto','pending')|list|length),('Reports pending',reports|selectattr('status','equalto','pending')|list|length)] %}<div><strong>{{count}}</strong><span>{{label}}</span></div>{% endfor %}</div><div class="actions">
+    <div class="admin-stats">{% for label,count in [('Accounts',users|length),('Listings',pgs|length),('Residency checks',verifies|selectattr('status','equalto','pending')|list|length),('Pending reviews',reviews|selectattr('status','equalto','pending')|list|length),('Open reports',reports|selectattr('status','equalto','pending')|list|length)] %}<div><strong>{{count}}</strong><span>{{label}}</span></div>{% endfor %}</div><div class="actions">
       {% for id,label in [('bookings','Bookings'),('disputes','Disputes'),('listings','Listings'),('residency','Residency'),('reviews','Reviews'),('reports','Reports'),('accounts','Accounts')] %}
         <a class="chip" href="#{{ id }}">{{ label }}</a>
       {% endfor %}
@@ -22,7 +22,7 @@
       {% for p in pgs %}
         <div class="entry">
           <b>{{ p.name }} · {{ p.status }}</b>
-          <p>{{ p.address }}, {{ p.locality }}, {{ p.city }} · ₹{{ p.rent }} rent · ₹{{ p.deposit }} deposit</p>
+          <p>{{ p.address }}, {{ p.locality }}, {{ p.city }} · ₹{{p.rent|rupees}} rent · ₹{{p.deposit|rupees}} deposit</p>
           <details>
             <summary>Review listing information</summary>
             <p>{{ p.description }}</p>{% if p.rules %}<p>House rules · {{p.rules}}</p>{% endif %}
@@ -76,7 +76,7 @@
             <p>
               {% for k in food_keys+safety_keys %}
               {{ k|replace('_', ' ')|title }} {{ r[k] }}/5 · {% endfor %}Cleanliness {{ r.cleanliness }}/5 · Management {{ r.management }}/5</p>
-            <p>Resident deposit ₹{{ r.amount }} · {{ r.refund }} · {{ "Disputed" if r.dispute else "No dispute reported" }}. {{ r.experience }}</p>
+            <p>Resident deposit ₹{{r.amount|rupees}} · {{ r.refund }} · {{ "Disputed" if r.dispute else "No dispute reported" }}. {{ r.experience }}</p>
           </details>
           <small>{{ r.created }} · {{ r.status }}</small>{{ control('review',r.id,[('approved','Publish review'),('rejected','Reject review')]) }}
         </div>

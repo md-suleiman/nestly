@@ -6,12 +6,12 @@
   <a class="back" href="{{'/dashboard' if p.status=='workspace' else g.results_link or '/explore'}}" data-back>← {{'Dashboard' if p.status=='workspace' else 'Home' if g.from_home else 'Explore PGs'}}</a>
   <div class="line title-row">
     <div>
-      <div class="eyebrow green">{{p.gender|upper if p.portfolio else 'ILLUSTRATIVE CATALOGUE' if p.demo else 'APPROVED LISTING'}}</div>
+      {% if p.demo and not p.portfolio %}<div class="eyebrow green">Illustrative listing</div>{% endif %}
       <h1>{{p.name}}</h1>
       <div class="listing-meta">
         <a href="#location">{{icon('pin',16)}} {{p.locality}}, {{p.city}}</a>
-        <a href="#reviews">{{icon('star',16)}} {% if p.feedback %}{{'%.1f'|format(p.display_stats.overall)}} · {{p.feedback|length}} {{'reviews' if p.portfolio else 'illustrative ratings' if p.demo else ('review' if p.feedback|length==1 else 'reviews')}}{% else %}No reviews yet{% endif %}</a>
-        <a href="#trust-score">{{icon('shield',16)}} {{p.display_score ~ '/100 Trust Score' if p.display_score is not none else 'Trust Score · ' ~ score_status(p)}}</a>
+        <a class="rating" href="#reviews">{{icon('star',16)}} {% if p.feedback %}{{'%.1f'|format(p.display_stats.overall)}} · {{p.feedback|length}} {{'reviews' if p.portfolio else 'illustrative ratings' if p.demo else ('review' if p.feedback|length==1 else 'reviews')}}{% else %}No reviews yet{% endif %}</a>
+        <a class="trust-link" href="#trust-score">{{icon('shield',16)}} {{p.display_score ~ '/100 Trust Score' if p.display_score is not none else 'Trust Score · ' ~ score_status(p)}}</a>
       </div>
     </div>
     {% if p.status=='approved' %}<div class="actions">{{save_button(p,true)}}{{compare_button(p,false)}}
@@ -36,15 +36,15 @@
   <div class="listing-columns">
   <aside class="price-panel panel">
     {% if p.demo and not p.portfolio %}<span class="fiction-note">Illustrative · No real accommodation</span>{% endif %}
-    <div><strong>₹{{'{:,}'.format(p.rent)}}</strong> / month</div>
+    <div><strong>₹{{p.rent|rupees}}</strong> / month</div>
     <p>{{p.sharing ~ ' sharing' if p.sharing!='Unspecified' else 'Ask about sharing'}}{{' · ' ~ p.gender if p.gender!='Unspecified'}}</p>
     {% if not p.selected_unit %}<p>{{p.rooms}} {{'room' if p.rooms==1 else 'rooms'}} available {{'in simulation' if p.simulated else ('· Owner estimate' if not p.managed else '· ' ~ p.free_beds ~ (' bed open' if p.free_beds==1 else ' beds open'))}}</p>
     {% endif %}{% if p.selected_unit and (p.portfolio or not p.demo) %}<p class="selected-room">Room {{p.selected_unit.number}} · {{p.selected_unit.category}} · {{p.selected_beds}} {{'bed' if p.selected_beds==1 else 'beds'}} {{'from ' ~ p.next_date if p.next_date>today else 'open'}}</p>
     {% elif p.first_opening %}<p>Available from {{p.first_opening}}</p>{% endif %}
     <dl class="charges">
-      <div><dt>{{'Security deposit' if p.portfolio else 'Simulated deposit' if p.demo else 'Owner-listed deposit'}}</dt><dd>₹{{'{:,}'.format(p.deposit)}}</dd></div>
+      <div><dt>{{'Security deposit' if p.portfolio else 'Simulated deposit' if p.demo else 'Owner-listed deposit'}}</dt><dd>₹{{p.deposit|rupees}}</dd></div>
       <div><dt>Additional charges</dt><dd>{{'₹' ~ '{:,}'.format(p.fees) if p.bookable or p.demo else 'Ask owner'}}</dd></div>
-      <div><dt>{{'First month total' if p.bookable or p.demo else 'Rent + deposit'}}</dt><dd>₹{{'{:,}'.format(p.initial)}}</dd></div>
+      <div><dt>{{'Total move-in cost' if p.bookable or p.demo else 'Rent + deposit'}}</dt><dd>₹{{p.initial|rupees}}</dd></div>
     </dl>
     {% if p.portfolio and p.changed_offer %}<p role="status">Your chosen room isn’t available for this date. Please choose another offer.</p>
     {% elif p.price_changed %}<p role="status">The costs changed. Review the current price before continuing.</p>{% endif %}
@@ -52,15 +52,15 @@
     {% if p.managed and move_date %}<small class="block">Availability by {{move_date}} · <a href="/pg/{{p.id}}/rooms{{'?dates=any' if p.portfolio}}">Other dates</a></small>{% endif %}
     {% if p.portfolio or not p.demo %}
       {% if p.bookable and (not me or me.role=="student") %}<h3>Contact owner</h3>{% endif %}
-      {% if p.portfolio or not me or me.role=='student' %}<div class="actions"><a href="/pg/{{p.id}}/rooms?{% if p.portfolio and p.offer_id %}unit={{p.offer_id}}&amp;{% endif %}intent=question#enquiry">Ask a question</a><a href="/pg/{{p.id}}/rooms?{% if p.portfolio and p.offer_id %}unit={{p.offer_id}}&amp;{% endif %}intent=visit#enquiry">{{'Schedule a visit' if p.portfolio else 'Request a visit'}}</a></div>{% endif %}
+      {% if p.portfolio or not me or me.role=='student' %}<div class="actions"><a href="/pg/{{p.id}}/rooms?{% if p.portfolio and p.offer_id %}unit={{p.offer_id}}&amp;{% endif %}intent=question#enquiry">{{icon('mail',17)}} Ask a question</a><a href="/pg/{{p.id}}/rooms?{% if p.portfolio and p.offer_id %}unit={{p.offer_id}}&amp;{% endif %}intent=visit#enquiry">{{icon('calendar',17)}} {{'Schedule a visit' if p.portfolio else 'Request a visit'}}</a></div>{% endif %}
       {% if p.publish and not practice_account %}<a class="outline" data-contact="{{p.id}}" data-csrf="{{session.csrf}}" href="mailto:{{p.contact|urlencode}}">{{icon('mail',16)}} Email owner</a><small class="block">{{p.contact}} · Admin-checked address</small>{% endif %}
     {% endif %}
   </aside>
   <div class="listing-main">
     <section id="overview" class="listing-section">
       <h2>About this home</h2><p>{{p.description}}</p>
-      {% if p.rules %}<h3>House rules</h3><p class="house-rules">{{p.rules}}</p>{% endif %}
-      <h3 id="facilities">Facilities</h3>
+      {% if p.rules %}<details class="rules"{% if p.rules|length <= 160 %} open{% endif %}><summary>House rules</summary><p class="house-rules">{{p.rules}}</p></details>{% endif %}
+      <h3 id="facilities">Property amenities</h3>
       <div class="amenities">{% for f in p.amenities %}<span>{{icon(f,19)}} {{f}}</span>{% else %}<small>No facilities listed.</small>{% endfor %}</div>
       <div class="twocol"><div><h3>{{icon('food',18)}} {{'Self-catering' if p.self_catering else 'Meals'}}</h3><p>{{p.food}}</p></div><div><h3>{{icon('shield',18)}} Safety</h3><p>{{p.safety}}</p></div></div>
     </section>
@@ -70,18 +70,19 @@
         {% if p.portfolio and not r.open %}<p class="occupied-unit">Room {{r.number}} · {{r.sharing}} · {{'Reserved' if r.beds|selectattr('state','equalto','reserved')|list else 'Occupied'}}</p>
         {% else %}<article class="room-teaser">
           {% if r.photos %}<button data-photo="{{r.photos[0].path}}"><img src="{{r.photos[0].path}}" alt="Room {{r.number}}"></button>{% endif %}
-          <div><h3>{% if p.portfolio %}{{r.number}} · {{r.sharing}} · {% endif %}{{r.category}} · {{r.matching_beds|default(r.open)}} of {{r.beds|length}} {{'bed' if r.beds|length==1 else 'beds'}} open{% if move_date %} by {{move_date}}{% endif %}</h3>
-          <b>₹{{'{:,}'.format(r.rent)}} / month</b> · Deposit ₹{{'{:,}'.format(r.deposit)}} · Charges ₹{{'{:,}'.format(r.fees)}}
-          <p>{{r.terms}}</p><small>Cancellation · {{r.cancellation}}</small></div>
+          <div class="teaser-info"><h3>Room {{r.number}} · {{r.sharing}} <small>{{r.category}}</small></h3>
+          <span class="room-count">{{icon('bed',18)}} {{r.matching_beds|default(r.open)}} of {{r.beds|length}} {{'bed' if r.beds|length==1 else 'beds'}} open{% if move_date %} by {{move_date}}{% endif %}</span>
+          <div><b>₹{{r.rent|rupees}} / month</b> <small> · Deposit ₹{{r.deposit|rupees}} · Charges ₹{{r.fees|rupees}}</small></div>
+          <details><summary>Deposit and cancellation</summary><p>{{r.terms}}</p><p>{{r.cancellation}}</p></details></div>
           {% if r.matching_beds|default(r.open) and p.status=='approved' and not r.current and not p.active_booking %}<a class="outline" href="{{url_for('stay.rooms',pid=p.id,unit=r.id,move_in=move_date or none)}}">{{'Simulate booking' if p.demo and not p.portfolio else 'Choose bed'}}</a>{% endif %}
         </article>{% endif %}
       {% else %}<p>The owner has not published individual beds or cancellation terms. Ask about availability before making plans.</p>{% endfor %}
     </section>
     <section class="listing-section trustbox" id="trust-score">
-      <h3>{{ icon("shield") }} Trust Score</h3>
+      <h2>{{ icon("shield",24) }} Nestly Trust Score</h2>
       {% if p.display_score is not none %}
         <strong class="score">{{p.display_score}}</strong> / 100
-        <p>{{'Based on feedback for this home.' if p.portfolio else 'Illustrative score based on seeded catalogue feedback.' if p.demo else 'Based on approved reviews and verified resident evidence.'}} {{'Self-catering · The four applicable categories contribute 25% each.' if p.self_catering else 'Each category contributes 20%.'}}</p>
+        <p>{{'Based on this home’s catalogue reviews.' if p.portfolio else 'Illustrative score based on seeded catalogue feedback.' if p.demo else 'Based on approved reviews and verified resident evidence.'}} {{'Self-catering · The four applicable categories contribute 25% each.' if p.self_catering else 'Each category contributes 20%.'}}</p>
         {% for key,n in (p.presentation_parts if p.demo else p.parts).items() %}
           {% if n is not none %}<div class="line"><small>{{key}}</small><b>{{n}} / 100</b></div><progress max="100" value="{{n}}" aria-label="{{key}}"></progress>{% endif %}
         {% endfor %}
@@ -187,7 +188,7 @@
           <label>Residency status<select name="residency_status" required><option value="currently">Currently staying</option><option value="previously" selected>Stayed previously</option></select></label>
           <h3>Deposit report</h3>
           {% if stays %}<label>Checked-in stay<select name="stay" required>
-            {% for stay in stays %}<option value="{{stay.id}}" data-stay="{{'previously' if stay.checked_out else 'currently'}}">{{stay.checked_in}} · {{stay.unit}} · Agreed deposit ₹{{stay.deposit}}</option>{% endfor %}
+            {% for stay in stays %}<option value="{{stay.id}}" data-stay="{{'previously' if stay.checked_out else 'currently'}}">{{stay.checked_in}} · {{stay.unit}} · Agreed deposit ₹{{stay.deposit|rupees}}</option>{% endfor %}
           </select></label>{% endif %}
           <div class="fields">
             <label>
@@ -256,6 +257,6 @@
 {% endif %}
   </div>
 </div>
-{% if p.status=='approved' %}<div class="phone-book"><b>₹{{'{:,}'.format(p.rent)}}<small> / mo</small></b>{{booking_link(p)}}</div>{% endif %}
+{% if p.status=='approved' %}<div class="phone-book"><b>₹{{p.rent|rupees}}<small> / mo</small></b>{{booking_link(p)}}</div>{% endif %}
 </div>
 {% endblock %}

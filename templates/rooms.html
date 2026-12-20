@@ -88,7 +88,7 @@
         <form method="post" action="{{url_for('portfolio.enquiry',pid=p.id) if p.portfolio else '/pg/' ~ p.id ~ '/enquiry'}}">{{token()}}
           {% if p.portfolio %}
           <div class="fields">
-            <label>Room<select name="unit">{% for r in units %}<option value="{{r.id}}">{{r.number}} · {{r.sharing}} · ₹{{'{:,}'.format(r.rent)}}/month</option>{% endfor %}</select></label>
+            <label>Room<select name="unit">{% for r in units %}<option value="{{r.id}}">{{r.number}} · {{r.sharing}} · ₹{{r.rent|rupees}}/month</option>{% endfor %}</select></label>
             <label><span id="visit-title">Visit date{{' (optional)' if request.args.intent!='visit'}}</span><input type="date" min="{{first_visit}}" name="visit" {{'required' if request.args.intent=='visit'}}></label>
             <label>Time (IST)<select name="slot" {{'required' if request.args.intent=='visit'}}><option value="">Choose time</option>{% for slot in visit_slots %}<option>{{slot}}</option>{% endfor %}</select></label>
           </div>

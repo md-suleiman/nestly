@@ -100,8 +100,7 @@ button:hover,
   flex-shrink: 0;
   vertical-align: -0.18em;
 }
-.wrap,
-.navwrap {
+.wrap {
   width: min(1248px, 90%);
   margin: auto;
 }
@@ -109,10 +108,7 @@ header {
   background: white;
   border-bottom: 1px solid var(--line);
 }
-.navwrap,
 .line,
-.account,
-nav,
 .actions,
 .eyebrow,
 .mainsearch,
@@ -126,11 +122,6 @@ nav,
 .checks {
   display: flex;
   align-items: center;
-}
-.navwrap {
-  min-height: 75px;
-  justify-content: space-between;
-  gap: 20px;
 }
 .brand {
   font-size: 2rem;
@@ -149,36 +140,14 @@ nav,
   color: #de975c;
   margin-left: -9px;
 }
-.account,
-nav,
 .actions,
 .mod,
 .checks {
   gap: 12px;
 }
-.account form,
 .mod {
   margin: 0;
 }
-nav a {
-  padding: 8px 14px;
-  border-radius: 7px;
-  color: #495b52;
-  font-size: 0.9rem;
-  font-weight: 560;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-nav a.active {
-  background: #eaf2eb;
-  color: #215943;
-}
-.account .button {
-  min-height: 38px;
-  padding: 7px 19px;
-}
-.loginlink,
 .textbtn {
   font-size: 0.9rem;
   font-weight: 600;
@@ -769,16 +738,6 @@ img {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .navwrap {
-    width: 94%;
-    gap: 8px;
-  }
-  nav a {
-    padding: 6px 8px;
-  }
-  nav {
-    gap: 3px;
-  }
   .herocaption {
     font-size: 0.69rem;
   }
@@ -793,30 +752,6 @@ img {
   }
 }
 @media (max-width: 680px) {
-  .navwrap {
-    flex-wrap: wrap;
-    padding: 12px 0 6px;
-  }
-  .brand {
-    font-size: 1.7rem;
-  }
-  .brand svg {
-    width: 32px;
-    height: 32px;
-  }
-  .account {
-    margin-left: auto;
-  }
-  .navwrap nav {
-    order: 3;
-    width: 100%;
-    justify-content: space-between;
-    border-top: 1px solid var(--line);
-    padding-top: 6px;
-  }
-  nav a {
-    font-size: 0.82rem;
-  }
   .heroimg {
     left: 0;
     background-position:
@@ -914,17 +849,10 @@ img {
 }
 
 /* Let the directory and dashboards expand while keeping reading measures comfortable. */
-.wrap,.navwrap{width:min(94%,1760px)}
+.wrap{width:min(94%,1760px)}
 .page p:not(.notice){max-width:78ch}
 .discover,.page{padding-block:clamp(28px,3vw,56px)}
 .cardphoto{height:auto;aspect-ratio:1.85}
-.account-menu{position:relative}
-.account-menu summary{list-style:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#fff;background:#28634d;font-size:1.05rem;border:2px solid #c5dfc8}
-.account-menu summary::-webkit-details-marker{display:none}
-.account-menu[open]>summary{margin:0}
-.menu-items{position:absolute;z-index:10;right:0;top:calc(100% + 8px);width:min(230px,85vw);background:white;border:1px solid var(--line);padding:14px;border-radius:12px;box-shadow:0 12px 24px #183d2b21;display:grid}
-.menu-items a,.menu-items button{display:flex;align-items:center;min-height:44px;padding:7px 5px}
-.menu-items small{padding-bottom:8px;border-bottom:1px solid var(--line)}
 .profile-grid,.admin-stats{display:grid;gap:20px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .admin-stats{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin:24px 0}
 .admin-stats>div{padding:16px;background:#e8f1e5;border-radius:10px}
@@ -940,7 +868,7 @@ img {
 .narrow{margin-left:max(3vw,calc((100vw - 1760px)/2));max-width:min(100%,900px)}
 .auth{max-width:min(94%,490px)}
 @media(min-width:1450px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.herocontent{padding-block:58px}.detailsgrid{grid-template-columns:minmax(0,2fr) minmax(350px,1fr)}.cover{height:425px}.narrow:has(form){max-width:1200px}.narrow:has(form) .fields{grid-template-columns:repeat(3,minmax(0,1fr))}.page:has(#listings){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;column-gap:22px}.page:has(#listings)>:is(.eyebrow,h1,.admin-stats,.actions){grid-column:1/-1}}
-@media(max-width:680px){.wrap,.navwrap{width:92%}.profile-grid{grid-template-columns:1fr;gap:0}.account-menu summary,nav a,.tab,.mod button{min-height:44px}.cardfoot .trustpill{max-width:55%}.filters .actions{gap:9px}.herocontent{padding-block:26px}.tablewrap table,.tablewrap tbody,.tablewrap tr,.tablewrap td,.tablewrap th{display:block;min-width:0}.tablewrap thead{display:none}.tablewrap td:before{content:attr(data-home);display:block;font-weight:700;color:var(--green);font-size:.82rem}.tablewrap td,.tablewrap th{padding:10px 14px}.tablewrap td p{margin:4px 0}.tablewrap tr+tr{border-top:1px solid #c3d2c6}.account .button{min-height:44px}.narrow{margin-inline:auto}.page{overflow-wrap:anywhere}}
+@media(max-width:680px){.wrap{width:92%}.profile-grid{grid-template-columns:1fr;gap:0}.tab,.mod button{min-height:44px}.cardfoot .trustpill{max-width:55%}.filters .actions{gap:9px}.herocontent{padding-block:26px}.tablewrap table,.tablewrap tbody,.tablewrap tr,.tablewrap td,.tablewrap th{display:block;min-width:0}.tablewrap thead{display:none}.tablewrap td:before{content:attr(data-home);display:block;font-weight:700;color:var(--green);font-size:.82rem}.tablewrap td,.tablewrap th{padding:10px 14px}.tablewrap td p{margin:4px 0}.tablewrap tr+tr{border-top:1px solid #c3d2c6}.narrow{margin-inline:auto}.page{overflow-wrap:anywhere}}
 .launch-panel{display:grid;grid-template-columns:1.2fr 1fr;gap:30px;padding:clamp(20px,3vw,42px);background:#ecf2e9;border:1px solid var(--line);border-radius:14px;margin-top:20px}
 .launch-panel h3{margin:10px 0}.launch-panel p{max-width:58ch}
 @media(max-width:680px){.launch-panel{grid-template-columns:1fr;gap:14px}}
@@ -951,7 +879,7 @@ img {
 .filter-panel>summary::-webkit-details-marker{display:none}
 .filter-panel>summary span{display:grid;place-items:center;border-radius:50%;background:#245a43;color:white;min-width:24px;height:24px}
 .filter-body{background:#f4f7f2;border:1px solid var(--line);padding:clamp(15px,2vw,28px);border-radius:12px;margin:10px 0}
-.filter-body h3{font-size:1rem}.filter-body .checks{margin-bottom:18px}.applied{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:20px 0}.account-menu summary{background:#eaf3e9;color:#245a43}
+.filter-body h3{font-size:1rem}.filter-body .checks{margin-bottom:18px}.applied{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:20px 0}
 @media(min-width:1400px){.filters .fields{grid-template-columns:repeat(3,minmax(0,1fr))}.filters>.fields{grid-template-columns:minmax(400px,2fr) minmax(210px,1fr)}.page:has(#comparison-view){max-width:1760px}}
 
 #comparison-view { overflow-anchor: none; }

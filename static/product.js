@@ -23,8 +23,7 @@ function showActivity(visible) {
   if(link) link.hidden=!visible;
 }
 function drawCompare(ids) {
-  document.querySelector('[data-compare-link]').hidden=!ids.length;
-  document.querySelectorAll('[data-count]').forEach(n=>n.textContent=ids.length?' ('+ids.length+')':'');
+  document.querySelectorAll('[data-count]').forEach(n=>n.textContent=ids.length||'');
   document.querySelectorAll('[data-action="compare"]').forEach(f=>{
     const selected = ids.includes(Number(f.dataset.id));
     f.elements.namedItem('action').value=selected?'remove':'add';
@@ -61,7 +60,7 @@ function drawSave(id,saved) {
     }
     if (!saved && f.closest('#saved + .grid')) {
       f.closest('article').remove();
-      if (!grid.children.length) grid.textContent='Save a home from Explore to keep it here.';
+      if (!grid.children.length) grid.textContent='Tap the heart on a listing to keep it here.';
     }
   });
   const count=document.querySelector('.task-links a[href="#saved"] b');
@@ -258,7 +257,7 @@ if(filters){
     if(!filters.open)return;
     if(e.key==='Escape'){ e.preventDefault();close(); }
     if(e.key!=='Tab')return;
-    const controls=[...sheet.querySelectorAll('input:not([type=hidden]),select,button,a')];
+    const controls=[...sheet.querySelectorAll('input:not([type=hidden]),select,button,a')].filter(el=>el.getClientRects().length);
     const edge=e.shiftKey?controls[0]:controls.at(-1);
     if(document.activeElement===edge){
       e.preventDefault();
@@ -376,3 +375,64 @@ document.addEventListener('click', event => {
   toggle.setAttribute('aria-expanded', String(!rest.hidden));
   toggle.textContent = rest.hidden ? 'Read more' : 'Show less';
 });
+// Enhance the native list only after the keyboard and pointer controls are ready.
+const placeInput=document.querySelector('.place-field input[list]');
+if(placeInput){
+  const places=[...placeInput.list.options].map(option=>option.value);
+  const results=document.querySelector('#suggestions');
+  const fold=s=>s.trim().toLowerCase().replace(/bangalore/g,'bengaluru');
+  let selected=-1;
+  function dismiss(){
+    results.hidden=true;
+    selected=-1;
+    placeInput.removeAttribute('aria-activedescendant');
+    placeInput.setAttribute('aria-expanded','false');
+  }
+  function suggest(){
+    dismiss();
+    const term=fold(placeInput.value);
+    if(!term)return;
+    const options=places.filter(p=>fold(p).includes(term) && fold(p)!==term && p.toLowerCase()!=='bangalore')
+      .sort((a,b)=>fold(a).indexOf(term)-fold(b).indexOf(term)).slice(0,6);
+    results.replaceChildren();
+    for(const text of options){
+      const li=document.createElement('li');
+      li.textContent=text;
+      li.id='place-'+results.children.length;
+      li.setAttribute('role','option');
+      results.append(li);
+    }
+    results.hidden=!options.length;
+    placeInput.setAttribute('aria-expanded',String(!results.hidden));
+  }
+  function choose(li){
+    placeInput.value=li.textContent;
+    dismiss();
+    placeInput.focus();
+  }
+  placeInput.addEventListener('input',suggest);
+  placeInput.addEventListener('click',suggest);
+  placeInput.addEventListener('keydown',e=>{
+    if(results.hidden)return;
+    if(e.key==='Escape'){e.preventDefault();dismiss();return;}
+    if(e.key==='Enter' && selected>=0)choose(results.children[selected]);
+    if(!['ArrowDown','ArrowUp'].includes(e.key))return;
+    e.preventDefault();
+    const count=results.children.length;
+    selected=e.key==='ArrowDown'?(selected+1)%count:(selected<=0?count-1:selected-1);
+    [...results.children].forEach((li,i)=>li.setAttribute('aria-selected',String(i===selected)));
+    placeInput.setAttribute('aria-activedescendant',results.children[selected].id);
+    results.children[selected].scrollIntoView({block:'nearest'});
+  });
+  results.addEventListener('pointerdown',e=>{if(e.target.matches('li'))e.preventDefault();});
+  results.addEventListener('mousedown',e=>e.preventDefault());
+  results.addEventListener('click',e=>{if(e.target.matches('li'))choose(e.target);});
+  placeInput.addEventListener('blur',dismiss);
+  placeInput.form.addEventListener('submit',dismiss);
+  window.addEventListener('pageshow',dismiss);
+  placeInput.removeAttribute('list');
+  placeInput.setAttribute('role','combobox');
+  placeInput.setAttribute('aria-autocomplete','list');
+  placeInput.setAttribute('aria-controls',results.id);
+  dismiss();
+}

@@ -24,12 +24,12 @@
   {% if me.role!='admin' %}
     <div class="task-links">
       {% set priority='pending' if me.role=='owner' else 'accepted' %}
-      <a href="#bookings">{{icon('calendar',20)}} <b>{{bookings|selectattr('status','equalto',priority)|list|length}}</b>{{'To review' if me.role=='owner' else 'To confirm'}}</a>
-      <a href="#bookings">{{icon('key',20)}} <b>{{arrivals|length}}</b>Upcoming move-ins</a>
-      {% if me.role=='owner' %}<a href="#properties">{{icon('bed',20)}} <b>{{items|selectattr('managed')|sum(attribute='free_beds',start=0)}}</b>Open beds</a>
-      {% else %}<a href="#saved">{{icon('heart',20)}} <b>{{saved|length}}</b>Saved homes</a>{% endif %}
-      <a href="/enquiries">{{icon("mail",20)}} <b>{{waiting}}</b>Enquiries awaiting reply</a>
-      <a href="/notifications">{{icon("bell",20)}} <b>{{unread}}</b>Unread notifications</a>
+      <a href="#bookings">{{icon('calendar',20)}} <b>{{bookings|selectattr('status','equalto',priority)|list|length}}</b> <span>{{'To review' if me.role=='owner' else 'To confirm'}}</span></a>
+      <a href="#bookings">{{icon('key',20)}} <b>{{arrivals|length}}</b> <span>Upcoming move-ins</span></a>
+      {% if me.role=='owner' %}<a href="#properties">{{icon('bed',20)}} <b>{{items|selectattr('managed')|sum(attribute='free_beds',start=0)}}</b> <span>Open beds</span></a>
+      {% else %}<a href="#saved">{{icon('heart',20)}} <b>{{saved|length}}</b> <span>Saved properties</span></a>{% endif %}
+      <a href="/enquiries">{{icon("mail",20)}} <b>{{waiting}}</b> <span>Enquiries awaiting reply</span></a>
+      <a href="/notifications">{{icon("bell",20)}} <b>{{unread}}</b> <span>Unread notifications</span></a>
     </div>
   {% endif %}
   {% if me.role=='student' and selection %}
@@ -38,8 +38,8 @@
   {% if trial_active %}<p><a href="/simulation">Continue private simulated bookings →</a></p>{% endif %}
   <section id="bookings" class="panel">
     <div class="line">
-      <h2>{{icon("key")}} {{'Booking oversight' if me.role=='admin' else 'My bookings' if me.role=='student' else 'Bookings & requests'}}</h2>
-      <small>{{bookings|selectattr('status','equalto','pending')|list|length}} pending · {{arrivals|length}} upcoming · {{occupied|length}} checked in</small>
+      <h2>{{icon("key")}} {{'Booking oversight' if me.role=='admin' else 'My bookings' if me.role=='student' else 'Booking requests'}}</h2>
+      {% if bookings %}<small>{{bookings|selectattr('status','equalto','pending')|list|length}} pending · {{arrivals|length}} upcoming · {{occupied|length}} checked in</small>{% endif %}
     </div>
     {% for b in bookings %}{{record(b)}}{% else %}<p>{{'Choose a room and bed to request a booking.' if me.role=='student' else 'No active requests or stays.'}}</p>{% endfor %}
     {% if past %}<details class="archive"><summary>Booking history &amp; statements ({{past|length}})</summary>

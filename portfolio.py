@@ -10,7 +10,7 @@ from flask import Blueprint, abort, g, redirect, request, session, url_for
 
 from inventory import IST, offer, timestamp, today
 from portfolio_data import AREAS, PHOTOS, SHARING, homes
-from web import done, field, one, run, view
+from web import rupees, done, field, one, run, view
 
 bp = Blueprint("portfolio", __name__)
 HOLD = 48 * 3600
@@ -210,7 +210,7 @@ def favourite(pid):
     store()
     if request.headers.get("X-Nestly-Action")=="save":
         return dict(saved=pid in saved, activity=has_activity())
-    return done("detail", "Saved PGs updated.", pid=pid)
+    return done("detail", "Saved properties updated.", pid=pid)
 
 
 def selection(draft):
@@ -411,11 +411,11 @@ def reply(p, question, room=None):
 
     room = room or units(p)[0]
     if (asks("how much") and not asks("coffee|deposit|refund")) or asks("rent|monthly|price|pricing|cost|total|move[- ]in|charges?|fees?"):
-        answers.append(f"Room {room['number']} costs ₹{room['rent']:,} per month. "
-                       f"With a ₹{room['deposit']:,} security deposit and ₹{room['fees']:,} in additional charges, "
-                       f"the move-in total is ₹{room['total']:,}.")
+        answers.append(f"Room {room['number']} costs ₹{rupees(room['rent'])} per month. "
+                       f"With a ₹{rupees(room['deposit'])} security deposit and ₹{rupees(room['fees'])} in additional charges, "
+                       f"the move-in total is ₹{rupees(room['total'])}.")
     elif asks("deposit|advance|refund"):
-        answers.append(f"The security deposit for room {room['number']} is ₹{room['deposit']:,}.")
+        answers.append(f"The security deposit for room {room['number']} is ₹{rupees(room['deposit'])}.")
     if asks("refund|deposit|advance|fees?|charges?"):
         answers.append(room["terms"])
     if asks("cancellation|cancel"):

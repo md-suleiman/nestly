@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Booking #{{b.id}}{% endblock %}
 {% block content %}
-<div class="wrap page journey">
+<div class="wrap page booking-detail journey">
   <a class="back" href="/dashboard#bookings">← Bookings</a>
   <div class="eyebrow green">BOOKING #{{b.id}} · {{b.created|localtime}}</div>
   <h1>{{b.home}}</h1>
@@ -41,9 +41,9 @@
       <h2>Payment records</h2>
       <span class="state">{{money.status}}</span>
       <p>{{'Simulated entries only.' if b.demo else 'Owner records of offline transactions. Nestly does not process or verify funds.'}}</p>
-      <dl class="charges">{% for k,title in [('rent','First rent'),('deposit','Deposit held'),('fees','Charges')] %}<div><dt>{{title}}</dt><dd>₹{{'{:,}'.format(money.balance[k])}}</dd></div>{% endfor %}<div><dt>Refunded</dt><dd>₹{{'{:,}'.format(money.refunds)}}</dd></div>
-      {% if money.outstanding is not none %}<div><dt>Outstanding initial charges</dt><dd>₹{{'{:,}'.format(money.outstanding)}}</dd></div>{% endif %}<div><dt>Net recorded</dt><dd>₹{{'{:,}'.format(money.net)}}</dd></div></dl>
-      {% for e in money.entries %}<div class="entry"><b>{{e.kind|title}} {{e.direction}} · ₹{{'{:,}'.format(e.amount)}}</b><small class="block">{{e.reference}} · {{e.created|localtime}}</small></div>{% endfor %}
+      <dl class="charges">{% for k,title in [('rent','First month’s rent'),('deposit','Deposit held'),('fees','Additional charges')] %}<div><dt>{{title}}</dt><dd>₹{{money.balance[k]|rupees}}</dd></div>{% endfor %}<div><dt>Refunded</dt><dd>₹{{money.refunds|rupees}}</dd></div>
+      {% if money.outstanding is not none %}<div><dt>Outstanding initial charges</dt><dd>₹{{money.outstanding|rupees}}</dd></div>{% endif %}<div><dt>Net recorded</dt><dd>₹{{money.net|rupees}}</dd></div></dl>
+      {% for e in money.entries %}<div class="entry"><b>{{e.kind|title}} {{e.direction}} · ₹{{e.amount|rupees}}</b><small class="block">{{e.reference}} · {{e.created|localtime}}</small></div>{% endfor %}
       {% if me.role=='owner' and (b.status in ('confirmed','completed') or money.net) %}
       <details id="record"><summary>Record {{'a simulated entry' if b.demo else 'an offline transaction'}}</summary>
         <form method="post" action="/bookings/{{b.id}}/record">{{token()}}

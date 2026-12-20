@@ -9,6 +9,17 @@ from flask import abort, flash, g, redirect, render_template, request, url_for
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 
+def rupees(amount):
+    """Format whole rupees using Indian digit groups for UI and statements."""
+    digits = str(abs(int(amount)))
+    groups = [digits[-3:]]
+    rest = digits[:-3]
+    while rest:
+        groups.append(rest[-2:])
+        rest = rest[:-2]
+    return ("-" if int(amount) < 0 else "") + ",".join(reversed(groups))
+
+
 def rows(sql, *args):
     return g.db.execute(sql, args).fetchall()
 

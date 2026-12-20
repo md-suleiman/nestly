@@ -14,14 +14,14 @@
 {% endmacro %}
 {% macro deposit_note(r,p) %}
       <div class="deposit-note {{'disputed' if r.dispute}}">
-        <b>{{'Deposit details' if p.demo else 'Resident-reported deposit'}} · ₹{{'{:,}'.format(r.amount)}}</b> <span>{{'During stay' if r.refund=='Still resident' else 'Refund ' ~ ('received' if r.refund=='Returned' else r.refund|lower)}}{{' · Dispute reported' if r.dispute}}</span>
+        <b>{{'Deposit details' if p.demo else 'Resident-reported deposit'}} · ₹{{r.amount|rupees}}</b> <span>{{'During stay' if r.refund=='Still resident' else 'Refund ' ~ ('received' if r.refund=='Returned' else r.refund|lower)}}{{' · Dispute reported' if r.dispute}}</span>
         {% if r.experience %}<p>{{r.experience}}</p>{% endif %}
       </div>
 {% endmacro %}
 {% set ratings=p.display_stats %}
 <section id="reviews" class="listing-section">
   <div class="line">
-    <h2>{{'Reviews' if p.portfolio else 'Illustrative feedback' if p.demo else 'Resident reviews'}}</h2>
+    <h2>{{'Ratings and reviews' if p.portfolio else 'Illustrative feedback' if p.demo else 'Resident reviews'}}</h2>
     {% if not p.demo and not practice_account and (not me or me.role=='student') %}
       {% if not me %}<a class="outline" href="/login?resume=review&amp;pg={{p.id}}">Log in to verify residency</a>
       {% elif verification and verification.status=='approved' %}
@@ -76,11 +76,11 @@
     <article class="review-item {{'sample-review' if p.demo and not p.portfolio}}" data-stars="{{r.overall}}" data-dispute="{{r.dispute}}">
       <div class="review-author">
         <span class="person" aria-hidden="true">{{author[0]|upper}}{{author.split()[-1][0] if p.portfolio}}</span>
-        <div><b>{{author}}</b><small class="block"><time>{{r.created}}</time> · {{'Resident at review' if r.refund=='Still resident' else 'Past stay' if r.residency_status=='previously' else 'Stay feedback'}}</small></div>
-        <div>{{stars(r.overall)}} <b>{{r.overall}}/5</b></div>
+        <div><b>{{author}}</b><small class="block"><time datetime="{{r.created}}">{{r.created|display_date}}</time> · {{'Living here when reviewed' if r.refund=='Still resident' else 'Past stay' if r.residency_status=='previously' else 'Stay feedback'}}</small></div>
+        <div>{{stars(r.overall)}}</div>
       </div>
       {% if not p.demo %}<span class="verification">{{icon("shield",15)}} Verified resident</span>{% endif %}
-      <p class="review-body">{{r.body[:360]}}{% if r.body|length>360 %}<span class="more-dots">…</span><span hidden>{{r.body[360:]}}</span> <button type="button" class="textbtn read-rest" aria-expanded="false">Read more</button>{% endif %}</p>
+      <p class="review-body">{{r.body[:260]}}{% if r.body|length>260 %}<span class="more-dots">…</span><span hidden>{{r.body[260:]}}</span> <button type="button" class="textbtn read-rest" aria-expanded="false">Read more</button>{% endif %}</p>
       {% set issue=r.dispute or r.refund in ("Delayed","Denied") %}
       {% if issue %}
       {{deposit_note(r,p)}}

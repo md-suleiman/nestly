@@ -6,7 +6,13 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#164b3d">
     <title>
-      {% block title %}Find your student home{% endblock %} · Nestly</title><link rel="icon" href="/static/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/product.css"><link rel="stylesheet" href="/static/market.css"><script defer src="/static/product.js"></script><script defer src="/static/app.js"></script>
+      {% block title %}Find your student home{% endblock %} · Nestly</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+    <link rel="preload" href="/static/fonts/dm-sans.ttf" as="font" type="font/ttf" crossorigin>
+    {% if request.endpoint=='home' %}<link rel="preload" as="image" href="/static/images/hero.jpg">{% endif %}
+    {% set revision = '?v=' ~ asset_version if asset_version else '' %}
+    {% for style in ['style','product','market'] %}<link rel="stylesheet" href="/static/{{style}}.css{{revision}}">{% endfor %}
+    {% for script in ['product','app'] %}<script defer src="/static/{{script}}.js{{revision}}"></script>{% endfor %}
   </head>
   <body {{'data-catalogue' if portfolio}} data-user="{{me.id if me else ''}}">
     <header>
@@ -21,49 +27,51 @@
             <path d="m8 19 12-10 12 10M12 18v12h6v-8h5v8h5V18" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
             <path d="m26 10 4 3" stroke="#ffbe77" stroke-width="3" stroke-linecap="round" />
           </svg>Nestly<span>.</span></a>
+          {% set current = 'home' if request.endpoint=='home' else 'compare' if request.endpoint=='compare' else 'explore' if request.endpoint in ('explore','detail','stay.rooms','stay.checkout','portfolio.checkout') else '' %}
           <nav aria-label="Primary navigation">
-            <a class="discover-link {{'active' if request.endpoint in ('explore','detail','stay.rooms','stay.checkout','portfolio.checkout')}}" href="/explore" aria-label="Explore PGs">{{icon('compass',19)}}<span>Explore PGs</span></a>
-            <a data-compare-link class="{{'active' if request.endpoint=='compare'}}" href="/compare" {% if not comparison %}hidden{% endif %}>{{icon('compare',19)}}<span class="compare-label">Compare</span><span data-count>{{" (" ~ comparison|length ~ ")" if comparison}}</span></a>
+            <a href="/" {{'aria-current=page' if current=='home'}}>Home</a>
+            <a href="/explore" {{'aria-current=page' if current=='explore'}}>Explore PGs</a>
+            <a href="/compare" data-compare-link {{'aria-current=page' if current=='compare'}}>Compare<span data-count>{{comparison|length if comparison}}</span></a>
           </nav>
           <div class="account">
-            {% if not me %}
-              {% if portfolio %}<a href="/my-stays" class="activity-link" {% if not has_activity %}hidden{% endif %}>My activity</a>{% endif %}
-              {% set resume_query = '?resume=portfolio' if request.endpoint=='portfolio.checkout' else '?resume=rooms&pg=' ~ p.id ~ '&unit=' ~ (p.preferred_room or p.offer_id or '') ~ '&move_in=' ~ move_date if portfolio and p and request.endpoint in ('detail','stay.rooms') else '' %}
-              <a class="loginlink" href="/login{{resume_query}}">Log in</a><a class="button" href="/register{{resume_query}}">Sign up</a>
-            {% else %}
+            {% if not me and portfolio %}<a href="/my-stays" class="activity-link" {% if not has_activity %}hidden{% endif %}>My activity</a>{% endif %}
             {% set trips=portfolio and me.role=='student' %}
             {% set updates=activity.alerts|rejectattr('read')|list|length if trips else unread %}
             {% set badge=updates + unread if trips else updates %}
-            <details class="account-menu">
-              <summary aria-label="Profile menu{{', ' ~ badge ~ ' unread notifications' if badge}}">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M4.7 20a7.4 7.4 0 0 1 14.6 0" stroke-linecap="round"/></svg>
-                {% if badge %}<span class="unread">{{badge if badge<10 else '9+'}}</span>{% endif %}
+            <details class="account-menu {{'member' if me else 'guest'}}">
+              <summary aria-label="{{'Profile menu' if me else 'Account menu'}}{{', ' ~ badge ~ ' unread notifications' if me and badge}}">
+                {{icon('user',22)}}{{icon('down',16)}}
+                {% if me and badge %}<span class="unread">{{badge if badge<10 else '9+'}}</span>{% endif %}
               </summary>
               <div class="menu-items">
+                {% if not me %}
+                {% set resume_query = '?resume=portfolio' if request.endpoint=='portfolio.checkout' else '?resume=rooms&pg=' ~ p.id ~ '&unit=' ~ (p.preferred_room or p.offer_id or '') ~ '&move_in=' ~ move_date if portfolio and p and request.endpoint in ('detail','stay.rooms') else '' %}
+                <a class="loginlink" href="/login{{resume_query}}">{{icon('enter',18)}}Log in</a>
+                <a href="/register{{resume_query}}">{{icon('person-add',18)}}Sign up</a>
+                <a class="menu-divide" href="/register?role=owner">{{icon('home',18)}}List your property</a>
+                {% else %}
                 <b>{{me.name}}</b>
-                <a href="/dashboard">Dashboard</a>
+                <a href="/dashboard">{{icon("grid",18)}}Dashboard</a>
                 <a href="{{'/my-stays?tab=bookings' if trips else '/dashboard#bookings'}}">{{icon('calendar',17)}} {{'My bookings' if me.role=='student' else 'Bookings'}}</a>
                 {% if trips %}
-                  {% for key,label,symbol in [('saved','Saved','heart'),('enquiries','Enquiries','mail'),('notifications','Notifications','bell')] %}
+                  {% for key,label,symbol in [('saved','Saved properties','heart'),('enquiries','Enquiries and visits','mail'),('notifications','Notifications','bell')] %}
                     <a href="{{url_for('portfolio.hub',tab=key)}}" {{'aria-current=page' if tab==key}}>{{icon(symbol,17)}} {{label}}{{' (' ~ updates ~ ')' if key=='notifications' and updates}}</a>
                   {% endfor %}
                   {% if unread %}<a href="/notifications">Account updates ({{unread}})</a>{% endif %}
                 {% else %}
-                  {% if me.role=='student' %}<a href="/dashboard#saved">{{icon('heart',17)}} Saved</a>
-                  {% elif me.role=='owner' %}<a href="/dashboard#properties">Properties &amp; rooms</a>
-                  {% else %}<a href="/dashboard#listings">Moderation</a><a href="/dashboard#accounts">Accounts</a>{% endif %}
-                  {% if me.role!='admin' %}<a href="/enquiries">{{icon('mail',17)}} Enquiries &amp; visits</a>{% endif %}
+                  {% if me.role=='student' %}<a href="/dashboard#saved">{{icon('heart',17)}} Saved properties</a>
+                  {% elif me.role=='owner' %}<a href="/dashboard#properties">{{icon("home",18)}}Manage properties</a>
+                  {% else %}<a href="/dashboard#listings">{{icon("shield",18)}}Moderation</a><a href="/dashboard#accounts">{{icon("user",18)}}Accounts</a>{% endif %}
+                  {% if me.role!='admin' %}<a href="/enquiries">{{icon('mail',17)}} Enquiries and visits</a>{% endif %}
                   <a href="/notifications">{{icon('bell',17)}} Notifications{{' (' ~ updates ~ ')' if updates}}</a>
                 {% endif %}
                 {% if trial_active %}<a href="/simulation">Simulated bookings</a>{% endif %}
-                {% if me %}
-                  <a href="/profile">View profile</a>
-                  <a href="/profile?edit=1">Edit profile</a>
-                  <form method="post" action="/logout">{{ token() }}<button class="textbtn">Log out</button></form>
+                <a class="menu-divide" href="/profile">{{icon('user',18)}}My profile</a>
+                <a href="/profile?edit=1">{{icon('edit',18)}}Edit profile</a>
+                <form method="post" action="/logout">{{token()}}<button class="textbtn">{{icon('enter',18)}}Log out</button></form>
                 {% endif %}
               </div>
             </details>
-            {% endif %}
           </div>
         </div>
       </header>
@@ -87,7 +95,7 @@
       </dialog>
       <footer>
         <div class="wrap line">
-          <b>Nestly.</b><a href="/trust">How trust works</a>{% if not me %}<a href="/register?role=owner">List your PG</a>{% endif %}
+          <b>Nestly<span>.</span></b><a href="/trust">How Trust Scores work</a>
         </div>
       </footer>
     </body>

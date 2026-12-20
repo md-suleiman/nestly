@@ -17,15 +17,15 @@
     {% set preview=previews[key] %}
     <section id="{{key}}" class="collection" aria-labelledby="{{key}}-heading" data-total="{{total}}">
       <div class="sectiontitle">
-        <h2 id="{{key}}-heading">{{label}}{% if key=='budget' and total==1 %} <small>Up to ₹{{'{:,}'.format(budget_limit)}}/month</small>{% endif %}</h2>
+        <h2 id="{{key}}-heading">{{{'recommended':'Recommended PGs','top':'Top-rated PGs','budget':'Budget-friendly stays','featured':'Featured properties'}.get(key,label)}}{% if key=='budget' and total==1 %} <small>Up to ₹{{budget_limit|rupees}}/month</small>{% endif %}</h2>
         {% if key=='recommended' and total>preview|length %}
           <div class="all-link"><a href="{{url_for('explore')}}">Explore all {{items|length}} PGs</a></div>
         {% elif (key in ('budget','top','featured') and total>preview|length) or (key=='budget' and total>1) %}
-          <div class="all-link"><a href="{{url_for('explore',collection=key,rent=budget_limit if key=='budget' else none)}}">See all {{total}} {{label|lower}} PGs{% if key=='budget' %} up to ₹{{'{:,}'.format(budget_limit)}}{% endif %}</a></div>
+          <div class="all-link"><a href="{{url_for('explore',collection=key,rent=budget_limit if key=='budget' else none)}}">See all {{total}} {{'top-rated' if key=='top' else label|lower}} PGs{% if key=='budget' %} up to ₹{{budget_limit|rupees}}{% endif %}</a></div>
         {% else %}<small>{{total}} {{'PG' if total==1 else 'PGs'}}</small>{% endif %}
         <div class="row-arrows" hidden>
-          <button type="button" data-slide="-1" aria-label="Previous {{label|lower}} homes" aria-controls="{{key}}-row">←</button>
-          <button type="button" data-slide="1" aria-label="Next {{label|lower}} homes" aria-controls="{{key}}-row">→</button>
+          <button type="button" data-slide="-1" aria-label="Previous {{label|lower}} homes" aria-controls="{{key}}-row">{{icon('left',18)}}</button>
+          <button type="button" data-slide="1" aria-label="Next {{label|lower}} homes" aria-controls="{{key}}-row">{{icon('right',18)}}</button>
         </div>
       </div>
       <div class="home-row" id="{{key}}-row" tabindex="0" role="group" aria-labelledby="{{key}}-heading">
@@ -34,7 +34,7 @@
           <a class="recent-home" id="recent-{{p.id}}" data-home-id="{{p.id}}" href="{{url_for('detail',pid=p.id,unit=p.preferred_room or p.offer_id or none,move_in=p.travel_date or none,from_group='recent')}}">
             <img src="{{p.cover}}" loading="lazy" alt="">
             <span><b>{{p.name}}</b><small>{{p.sharing}}{% if p.selected_unit %} · Room {{p.selected_unit.number}}{% endif %}{{' · ' ~ p.travel_date if p.travel_date}}</small>
-            {% if p.bookable %}<small>₹{{'{:,}'.format(p.rent)}}/mo · ₹{{'{:,}'.format(p.initial)}} upfront</small>{% else %}<small>Review availability</small>{% endif %}{% if p.price_changed %}<small>Price changed</small>{% endif %}</span>
+            {% if p.bookable %}<small>₹{{p.rent|rupees}}/mo · ₹{{p.initial|rupees}} upfront</small>{% else %}<small>Review availability</small>{% endif %}{% if p.price_changed %}<small>Price changed</small>{% endif %}</span>
           </a>
         {% else %}{{card(p,key=='recommended' and loop.index<=3,key)}}{% endif %}
         {% endfor %}
@@ -70,7 +70,7 @@
     {% endif %}<div class="center">
       <a class="outline" href="/explore">View all PGs</a>
     </div>
-  {% set saved_homes=items|selectattr("id","in",saved_ids)|list %}{% if saved_homes %}<section data-saved><div class="line"><h2>Saved homes</h2><a href="/dashboard#saved">View saved PGs</a></div>
+  {% set saved_homes=items|selectattr("id","in",saved_ids)|list %}{% if saved_homes %}<section data-saved><div class="line"><h2>Saved properties</h2><a href="/dashboard#saved">View saved PGs</a></div>
     <div class="grid">{% for p in saved_homes[:3] %}{{card(p)}}{% endfor %}</div></section>{% endif %}
   {% endif %}</div>
 {% endblock %}

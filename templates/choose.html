@@ -15,7 +15,7 @@
     {% if photo and (not p.portfolio or loop.first) %}<button class="photo-open unit-photos" data-photo="{{photo}}" aria-label="Open accommodation photograph"><img src="{{photo}}" alt="{{r.category if r.photos else 'Property photo'}}"><small>{{'Room photo' if r.photos else 'Property photo'}}</small></button>{% endif %}
     {% for ph in r.photos[1:] %}<button class="outline" data-photo="{{ph.path}}">Photo {{loop.index+1}}</button>{% endfor %}
     <h2>{{r.category}}</h2>
-    <p>Room {{r.number}} · {{r.sharing}} sharing</p>
+    <p>{{icon('bed',18)}} Room {{r.number}} · {{r.sharing}} sharing</p>
     <div class="amenities">{% for f in r.facilities.split(',') if f %}<span>{{icon('check',15)}} {{f}}</span>{% endfor %}</div>
   </div>
   <div>
@@ -23,7 +23,7 @@
     {% with cost=r %}{% include "cost.html" %}{% endwith %}
   </div>
   <div>
-    <div class="line"><h3>Select a bed</h3><span class="state" data-state="{{'approved' if r.open}}">{{r.open}} of {{r.beds|length}} {{'bed' if r.open==1 and r.beds|length==1 else 'beds'}} open</span></div>
+    <div class="line"><h3>Choose a bed</h3><span class="state" data-state="{{'approved' if r.open}}">{{r.open}} of {{r.beds|length}} {{'bed' if r.open==1 and r.beds|length==1 else 'beds'}} open</span></div>
     {% if p.active_booking %}
       {% for bed in r.beds %}<p>Bed {{bed.label}} · {{bed.state|title}}</p>{% endfor %}
       {% if p.active_booking.bed in r.beds|map(attribute='id')|list %}<a class="button" href="{{p.active_booking.url}}">View booking</a>{% endif %}

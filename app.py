@@ -25,7 +25,7 @@ from flask import (
     url_for,
 )
 from werkzeug.security import check_password_hash, generate_password_hash
-from web import rows, one, run, insert_id, view, done, role, field, number, save_image
+from web import rupees, rows, one, run, insert_id, view, done, role, field, number, save_image
 from summaries import summary
 from model import (
     FACILITIES,
@@ -64,6 +64,9 @@ secret = os.getenv("NESTLY_SECRET_KEY")
 if (REMOTE or HOSTED) and not secret:
     raise RuntimeError("Set NESTLY_SECRET_KEY before deployment.")
 app = Flask(__name__)
+app.jinja_env.filters["rupees"] = rupees
+# Version styles and scripts across releases. Private pages keep no-store.
+app.jinja_env.globals["asset_version"] = os.environ.get("VERCEL_GIT_COMMIT_SHA", "")[:12]
 app.register_blueprint(housing.bp)
 if PORTFOLIO:
     app.register_blueprint(portfolio.bp)
@@ -186,6 +189,16 @@ def headers(r):
     if request.endpoint != "static":
         r.headers["Cache-Control"] = "private, no-store"
     return r
+
+
+@app.template_filter()
+def display_date(value):
+    from datetime import date
+    try:
+        day = date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return value
+    return f"{day.day} {day:%b %Y}"
 
 
 def move_date():
@@ -388,11 +401,11 @@ def explore():
         active.append((label,url_for("explore",**args)))
     if title:
         if collection=="budget":
-            filter_link(f"Budget · up to ₹{rent:,}", "collection", "rent")
+            filter_link(f"Budget · up to ₹{rupees(rent)}", "collection", "rent")
         else:
             filter_link(title,"collection")
     if a.get("q") or area: filter_link(a.get("q") or area,"q","area")
-    if rent is not None and collection!="budget": filter_link(f"Rent up to ₹{rent:,.0f}","rent")
+    if rent is not None and collection!="budget": filter_link(f"Rent up to ₹{rupees(round(rent))}","rent")
     if score is not None: filter_link(f"Trust Score ≥ {score:g}","score")
     if dist is not None: filter_link(f"Within {dist:g} km straight-line","distance")
     if origin:
@@ -757,7 +770,7 @@ def login():
         pid=request.args.get("rooms",type=int)
         if pid and one("select id from pgs where id=? and demo=0 and status='approved'",pid):
             return done("stay.rooms","Welcome back.",pid=pid)
-        return done("dashboard", "Welcome back, " + u["name"].split()[0] + ".")
+        return redirect(url_for("dashboard"))
     return view("auth", signup=False)
 
 
