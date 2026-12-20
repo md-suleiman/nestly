@@ -19,14 +19,14 @@
     </div>{% endif %}
   </div>
   <div class="gallery-layout {{'solo' if not p.gallery and not p.sample_photos}}">
-    {% if p.cover %}<button class="gallery-main" data-photo="{{p.cover}}" aria-label="Open full-screen gallery">
-      <img class="cover" src="{{p.cover}}" alt="Accommodation at {{p.name}}">
+    {% if p.cover %}<button class="gallery-main" data-photo="{{p.cover|asset}}" aria-label="Open full-screen gallery">
+      <img class="cover" src="{{p.cover|asset}}" alt="Accommodation at {{p.name}}">
       <span>View {{1+p.gallery|length+p.sample_photos|length}} {{'photos' if p.gallery or p.sample_photos else 'photo'}}</span>
     </button>{% else %}<p>No cover photograph available.</p>{% endif %}
     {% if p.gallery or p.sample_photos %}
     <div class="photogrid previews">
       {% for ph in (p.gallery+p.sample_photos)[:2] %}
-        <figure><button data-photo="{{ph.path}}" aria-label="View photo {{loop.index+1}}"><img src="{{ph.path}}" alt="{{ph.caption or 'Accommodation photograph'}}"></button>
+        <figure><button data-photo="{{ph.path|asset}}" aria-label="View photo {{loop.index+1}}"><img src="{{ph.path|asset}}" alt="{{ph.caption or 'Accommodation photograph'}}"></button>
         {% if not p.portfolio %}<figcaption><span>{{'Photo contribution'  if ph.stay is defined else ('Illustrative photograph' if p.demo else ('Verified resident update' if ph.source=='resident' else 'Owner photograph'))}}</span> · {{ph.created}}{% if ph.caption %} · {{ph.caption}}{% endif %}</figcaption>{% endif %}</figure>
       {% endfor %}
     </div>
@@ -69,7 +69,7 @@
       {% for r in units %}
         {% if p.portfolio and not r.open %}<p class="occupied-unit">Room {{r.number}} · {{r.sharing}} · {{'Reserved' if r.beds|selectattr('state','equalto','reserved')|list else 'Occupied'}}</p>
         {% else %}<article class="room-teaser">
-          {% if r.photos %}<button data-photo="{{r.photos[0].path}}"><img src="{{r.photos[0].path}}" alt="Room {{r.number}}"></button>{% endif %}
+          {% if r.photos %}<button data-photo="{{r.photos[0].path|asset}}"><img src="{{r.photos[0].path|asset}}" alt="Room {{r.number}}"></button>{% endif %}
           <div class="teaser-info"><h3>Room {{r.number}} · {{r.sharing}} <small>{{r.category}}</small></h3>
           <span class="room-count">{{icon('bed',18)}} {{r.matching_beds|default(r.open)}} of {{r.beds|length}} {{'bed' if r.beds|length==1 else 'beds'}} open{% if move_date %} by {{move_date}}{% endif %}</span>
           <div><b>₹{{r.rent|rupees}} / month</b> <small> · Deposit ₹{{r.deposit|rupees}} · Charges ₹{{r.fees|rupees}}</small></div>
@@ -104,10 +104,10 @@
       <h2>{{'Catalogue gallery' if p.demo else 'Photo updates'}}</h2>
       <div class="photogrid gallery-records">
         {% for ph in (p.gallery+p.sample_photos)[2:] %}<figure>
-          <button data-photo="{{ph.path}}"><img src="{{ph.path}}" loading="lazy" alt="{{ph.caption or 'Accommodation photo'}}"></button>
+          <button data-photo="{{ph.path|asset}}"><img src="{{ph.path|asset}}" loading="lazy" alt="{{ph.caption or 'Accommodation photo'}}"></button>
           <figcaption><span>{{'Photo contribution' if ph.stay is defined else ('Listing photograph' if p.demo else ('Verified resident update' if ph.source=='resident' else 'Owner photograph'))}}</span> · {{ph.created}} · {{ph.caption}}</figcaption>
         </figure>{% endfor %}
-        {% if (p.gallery+p.sample_photos)|length<=2 %}<a href="#overview" data-photo="{{p.cover}}">View all photos</a>{% endif %}
+        {% if (p.gallery+p.sample_photos)|length<=2 %}<a href="#overview" data-photo="{{p.cover|asset}}">View all photos</a>{% endif %}
       </div>
     </section>
     {% endif %}

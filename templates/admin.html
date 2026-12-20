@@ -30,7 +30,7 @@
             <p>{{ p.facilities }} · {{ p.rooms }} rooms · {{ p.contact }}</p>
             {% for img in g.db.execute("select path from photos where pg=? and source='owner'",(p.id,)) %}
               <img class="thumb"
-                   src="{{ img.path }}"
+                   src="{{img.path|asset}}"
                    alt="Submitted accommodation photograph">
             {% endfor %}
           </details>
@@ -91,7 +91,7 @@
           <b>{{ r.pgname }} · {{ r.status }}</b>
           <p>{{ r.reason }}</p>
           {% if r.photo %}
-            <img class="thumb" src="{{ r.path }}" alt="Reported photograph">
+            <img class="thumb" src="{{r.path|asset}}" alt="Reported photograph">
           {% endif %}
           {% if r.status=="pending" %}
             {{ control('report',r.id,[('hide photo','Hide photograph'),('dismissed','Dismiss')] if r.photo else [('deactivate listing','Deactivate listing'),('dismissed','Dismiss')]) }}{% endif %}

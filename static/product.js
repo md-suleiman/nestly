@@ -1,3 +1,36 @@
+// The header keeps its space in the document. Ignore small reversals and
+// rubber-band scrolling at either edge of the mobile viewport.
+const masthead = document.querySelector('body > header');
+if (masthead) {
+  const position = () => Math.max(0, Math.min(scrollY, document.documentElement.scrollHeight - innerHeight));
+  let anchor = position();
+  const reveal = () => {
+    anchor = position();
+    masthead.classList.remove('is-away');
+  };
+  function updateHeader() {
+    const y = position();
+    masthead.classList.toggle('is-scrolled', y > 1);
+    if (y <= masthead.offsetHeight || masthead.querySelector(':focus-visible') ||
+        masthead.querySelector('details[open]')) {
+      reveal();
+      return;
+    }
+    if (document.querySelector('.filter-panel[open]')) {
+      anchor = y;
+      return;
+    }
+    const delta = y - anchor;
+    if (delta > 14 || delta < -6) {
+      masthead.classList.toggle('is-away', delta > 0);
+      anchor = y;
+    }
+  }
+  masthead.addEventListener('focusin', reveal);
+  window.addEventListener('pageshow', reveal);
+  window.addEventListener('scroll', updateHeader, {passive:true});
+}
+
 // Server-rendered forms remain usable without JavaScript.
 const welcome = document.querySelector('.welcome-note');
 if (welcome) {
@@ -236,22 +269,56 @@ if(filters){
   const form=filters.closest('form');
   const trigger=filters.querySelector('summary');
   const sheet=filters.querySelector('.filter-body');
+  const count=trigger.querySelector('[data-filter-count]');
+  const fields=[...sheet.querySelectorAll('select,input')];
+  function updateCount(){
+    const total=fields.filter(el=>el.value && el.name!=='lon' &&
+      (!el.matches('[type=checkbox],[type=radio]') || el.checked)).length;
+    count.textContent=total || '';
+    count.hidden=!total;
+  }
+  function fitPanel(){
+    if(!filters.open || !form.classList.contains('home-search'))return;
+    const gap=innerHeight-form.getBoundingClientRect().bottom-24;
+    sheet.style.setProperty('--filter-height', Math.max(275,gap)+'px');
+  }
+  sheet.addEventListener('input',updateCount);
+  sheet.addEventListener('change',updateCount);
+  window.addEventListener('resize',fitPanel);
+  updateCount();
+  filters.querySelector('[data-reset-filters]').addEventListener('click',()=>{
+    for(const control of fields){
+      if(control.matches('[type=checkbox],[type=radio]'))control.checked=control.value==='';
+      else control.value='';
+    }
+    if(form.elements.sort.value==='distance')form.elements.sort.value='';
+    document.querySelector('#geostatus').textContent='';
+    updateCount();
+    sheet.scrollTop=0;
+    sheet.querySelector('[name=rent]').focus({preventScroll:true});
+  });
   const close=()=>{
     filters.open=false;
     trigger.focus({preventScroll:true});
-    // Discard changes that weren't applied, retaining the current search text.
-    const q=form.elements.q.value;
-    form.reset();
-    form.elements.q.value=q;
+    // Keep optional choices on Home until search. Explore reflects applied results.
+    if(!form.classList.contains('home-search')){
+      const q=form.elements.q.value;
+      form.reset();
+      form.elements.q.value=q;
+    }
     document.querySelector('#geostatus').textContent='';
+    updateCount();
   };
   filters.querySelector('[data-close-filters]').addEventListener('click',close);
   filters.addEventListener('toggle',()=>{
-    if(filters.open) sheet.querySelector('[data-close-filters]').focus({preventScroll:true});
+    if(!filters.open)return;
+    fitPanel();
+    sheet.querySelector('[data-close-filters]').focus({preventScroll:true});
   });
   form.addEventListener('invalid',()=>filters.open=true,true);
   document.addEventListener('click',e=>{
     if(filters.open && (e.target===filters || !form.contains(e.target))) close();
+    if(filters.open && e.target.closest('.place-field'))filters.open=false;
   });
   document.addEventListener('keydown',e=>{
     if(!filters.open)return;
@@ -273,6 +340,7 @@ if(filters){
     }
   });
   window.addEventListener('pageshow',event=>{
+    updateCount();
     if(!event.persisted)return;
     filters.open=false;
     for(const control of form.elements)control.disabled=false;
@@ -307,7 +375,11 @@ if(document.querySelector('.explore,.discover')){
   const source=location.pathname+location.search;
   // History restoration can replay an unsubmitted form over different results.
   window.addEventListener('pageshow', event=>{
-    if(event.persisted) document.querySelector('.filters')?.reset();
+    if(event.persisted){
+      const form=document.querySelector('.filters');
+      form?.reset();
+      form?.querySelector('.filter-body').dispatchEvent(new Event('change'));
+    }
   });
   document.addEventListener('click',event=>{
     const card=event.target.closest('[data-home-id][id]');

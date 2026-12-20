@@ -6,8 +6,8 @@
 
 ## Catalogue behaviour
 
-- Home has one search field. Explore retains the search, sort and applied filters when returning from a property. Choose a date only for a particular room or bed. Ignore legacy search dates.
-- Keep Home, Explore PGs and Compare centred independently of account actions. Show a count only after a selection. Guest account access offers login, signup and owner registration, with a separate My activity link only after a private action. Reserve identity and notification counts for signed-in roles.
+- Home has one search field and shares optional filters with Explore. Reset preserves the typed query. Explore retains the search, sort and applied filters when returning from a property. Choose a date only for a particular room or bed. Ignore legacy search dates.
+- Keep Home, Explore PGs and Compare centred independently of account actions. Highlight the active page with an icon and a soft green background. Reveal navigation on upward scroll, keyboard focus and account interaction. Respect reduced motion. Show a comparison count only after a selection. Guest account access offers login, signup and owner registration, with a separate My activity link only after a private action. Reserve identity and notification counts for signed-in roles.
 - Rank each category from the full eligible inventory. Preview distinct homes across the rows where possible without changing total counts or Explore membership. Limit the recommendation preview to four homes and favour eligible requested sharing types. Keep up to 15 recent homes with their room, date and quote. Validate those offers again before use. Saved and compared offers have independent selections. Featured status never contributes to a score or recommendation.
 - Respect the selected room, price, date and terms in each saved home and comparison. Recheck inventory and the signed quote on submission. Require a new review when the terms have changed.
 - Apply review filters and ordering to every record before showing the first three. Keep disputes and delays visible. Self-catering homes have no meal ratings.

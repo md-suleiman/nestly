@@ -28,7 +28,7 @@
     {% if items %}
     <div class="compare-heads">
       {% for p in items %}<article>
-        {% if p.cover %}<a class="compare-photo" href="{{url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date or none)}}" aria-label="View {{p.name}}"><img src="{{p.cover}}" alt=""></a>{% endif %}
+        {% if p.cover %}<a class="compare-photo" href="{{url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date or none)}}" aria-label="View {{p.name}}"><img src="{{p.cover|asset}}" alt=""></a>{% endif %}
         <div>
         <small>{{icon('pin',16)}} {{'Illustrative · ' if p.demo and not p.portfolio}}{{p.locality}}</small>
         <h2><a href="{{url_for('detail',pid=p.id,unit=p.offer_id or none,move_in=p.travel_date or none)}}">{{p.name}}</a></h2>
