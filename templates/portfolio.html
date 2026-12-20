@@ -9,7 +9,7 @@
   <h1>{{ {'accepted':'Request accepted', 'confirmed':'Booking confirmed', 'past':'Move-in date passed', 'cancelled':'Booking cancelled', 'expired':'Request expired'}[k.status] }}</h1>
   <div class="profile-grid">
     <section class="panel">
-      <a class="stay-summary" href="/pg/{{p.id}}"><img src="{{p.cover}}" alt=""><div><h2>{{p.name}}</h2><span>{{p.locality}} · {{p.city}}</span></div></a>
+      <a class="stay-summary" href="/pg/{{p.id}}"><img src="{{p.cover|asset}}" alt=""><div><h2>{{p.name}}</h2><span>{{p.locality}} · {{p.city}}</span></div></a>
       <dl class="charges">
         <div><dt>Room {{k.cost.number}}</dt><dd>{{k.cost.sharing}} · Bed {{k.label}}</dd></div>
         <div><dt>Move-in</dt><dd>{{k.move_in}}</dd></div>
@@ -54,7 +54,7 @@
     <h2>{{label}}</h2>
     {% for b in records %}
     <article class="stay-row">
-      <a class="stay-summary" href="/pg/{{b.pg}}"><img src="{{homes[b.pg].cover}}" alt=""><div><h3>{{b.name}}</h3><small>{{b.ref}} · Room {{b.cost.number}} · Bed {{b.label}}</small></div></a>
+      <a class="stay-summary" href="/pg/{{b.pg}}"><img src="{{homes[b.pg].cover|asset}}" alt=""><div><h3>{{b.name}}</h3><small>{{b.ref}} · Room {{b.cost.number}} · Bed {{b.label}}</small></div></a>
       <div>Move-in · {{b.move_in}}<small class="block">₹{{b.cost.total|rupees}} to move in</small></div>
       <span class="state" data-state="{{b.status}}">{{'Awaiting confirmation' if b.status=='accepted' else b.status|title}}</span>
       <a class="{{'button' if b.status=='accepted' else 'outline'}}" href="{{b.url}}">{{'Review & confirm' if b.status=='accepted' else 'View booking'}}</a>

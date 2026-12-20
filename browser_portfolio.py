@@ -59,6 +59,88 @@ class PortfolioJourney(Journey):
         self.capture(p,name,selector,mobile=True)
         print("PASS",name,flush=True)
 
+    def header_and_search(self):
+        p=self.start()
+        p.wait_for_load_state("load")
+        expect(p.locator("body[data-catalogue]")).to_be_visible()
+        header=p.locator("header")
+        nav=header.locator("nav")
+        expect(nav.locator("a .icon")).to_have_count(3)
+        expect(nav.locator("[aria-current]")).to_have_text("Home")
+        assert nav.locator("[aria-current]").evaluate(
+            "a=>parseFloat(getComputedStyle(a).borderRadius)>0 && getComputedStyle(a).backgroundColor!=='rgba(0, 0, 0, 0)'")
+        assert p.locator("footer a[href='/register?role=owner']").count()==1
+        def scroll(y):
+            p.evaluate("y=>scrollTo(0,y)",y)
+            p.wait_for_timeout(290)
+        start=p.locator("main").bounding_box()["y"]
+        scroll(500)
+        assert header.bounding_box()["y"] < -40
+        assert abs(p.locator("main").bounding_box()["y"]+500-start)<1
+        scroll(497)
+        assert header.bounding_box()["y"] < -40
+        scroll(455)
+        expect(header).to_be_in_viewport(ratio=1)
+        header.locator(".guest summary").click()
+        scroll(700)
+        expect(header.locator(".loginlink")).to_be_in_viewport(ratio=1)
+        p.keyboard.press("Escape")
+        expect(header.locator("summary")).to_be_focused()
+        scroll(850)
+        expect(header).to_be_in_viewport(ratio=1)
+        p.keyboard.press("Tab")
+        scroll(0)
+        expect(header).to_be_in_viewport(ratio=1)
+        p.emulate_media(reduced_motion="reduce")
+        assert header.evaluate("h=>getComputedStyle(h).transitionDuration")=="0s"
+        form=p.locator(".home-search")
+        query=form.locator("[name=q]")
+        query.fill("Aster House")
+        trigger=form.locator(".filter-panel summary")
+        y=p.locator("#recommended").bounding_box()["y"]
+        if self.width<600:
+            trigger.tap()
+        else:
+            trigger.press("Enter")
+        expect(form.locator("[data-close-filters]")).to_be_focused()
+        assert abs(p.locator("#recommended").bounding_box()["y"]-y)<1
+        expect(form.locator("[name=move_in]")).to_have_count(0)
+        form.locator("[name=rent]").fill("8500")
+        self.button(form,"Reset")
+        expect(form.locator("[name=rent]")).to_have_value("")
+        expect(query).to_have_value("Aster House")
+        form.locator("[name=rent]").fill("12000")
+        form.locator("[name=sharing]").select_option("Single")
+        form.locator("[name=gender][value=Women]").check()
+        form.locator("[name=bookable]").check()
+        form.locator("[value='Wi-Fi']").check()
+        p.keyboard.press("Escape")
+        expect(trigger).to_be_focused()
+        expect(trigger.locator("[data-filter-count]")).to_have_text("5")
+        expect(query).to_have_value("Aster House")
+        trigger.click()
+        self.button(form,"Apply filters")
+        p.wait_for_load_state("load")
+        expect(p.locator(".pgcard")).to_have_count(1)
+        expect(p.locator(".pgcard")).to_contain_text("31,550")
+        expect(p.locator(".filters [name=q]")).to_have_value("Aster House")
+        expect(p.locator(".filters [name=rent]")).to_have_value("12000")
+        expect(p.locator(".filters [name=sharing]")).to_have_value("Single")
+        expect(p.locator(".filters [data-filter-count]")).to_have_text("5")
+        for item in ("[name=bookable]","[value=Women]","[value='Wi-Fi']"):
+            expect(p.locator(".filters "+item)).to_be_checked()
+        p.locator(".pgcard h3 a").click()
+        p.go_back()
+        expect(p.locator("header nav a[aria-current]")).to_have_text("Explore PGs")
+        expect(p.locator(".pgcard")).to_contain_text("31,550")
+        expect(header).to_be_in_viewport()
+        self.link(nav,"Compare")
+        p.wait_for_load_state("load")
+        assert p.evaluate("()=>document.querySelector('footer').getBoundingClientRect().bottom>=innerHeight-1")
+        assert not self.errors,self.errors
+        p.close()
+        print("PASS header direction, focus, filters, Reset, Back and footer",self.width,flush=True)
+
     def navigation(self):
         """Same paths with native links, history, changed queries and no enhancements."""
         for scripts in (False,True):
@@ -87,7 +169,7 @@ class PortfolioJourney(Journey):
                 self.button(p,"Apply filters")
                 expect(p.locator("[name=gender][value=Women]")).to_be_checked()
                 self.link(p.locator("header"),"Home")
-            p.locator(".location-search input").press("Enter")
+            p.locator(".location-search input[name=q]").press("Enter")
             expect(p.locator(".pgcard")).to_have_count(15)
             p.locator(".filter-panel summary").click()
             self.fill(p.locator(".filters"),rent=8000)
@@ -262,7 +344,9 @@ class PortfolioJourney(Journey):
         expect(p.locator(".guest .menu-items a")).to_have_text(["Log in","Sign up","List your property"])
         p.keyboard.press("Escape")
         expect(p.locator(".loginlink")).to_be_hidden()
-        expect(p.locator(".hero input")).to_have_count(1)
+        expect(p.locator(".hero input:visible")).to_have_count(1)
+        expect(p.locator(".hero [name=q]")).to_be_visible()
+        expect(p.locator(".hero [name=move_in]")).to_have_count(0)
         expect(p.get_by_label("City, locality or PG name",exact=True)).to_be_visible()
         self.check(p,"01-home")
         p.locator(".welcome-note button").press("Enter")
@@ -473,6 +557,9 @@ if __name__=="__main__":
         try:
             with pw.chromium.launch(channel="chrome") as browser:
                 walk=PortfolioJourney(browser,origin,sys.argv[1],int(sys.argv[2]))
+                walk.header_and_search()
+                if "--header-only" in sys.argv:
+                    sys.exit()
                 if not live and "--quick" not in sys.argv:
                     walk.navigation()
                 if "--navigation-only" in sys.argv:

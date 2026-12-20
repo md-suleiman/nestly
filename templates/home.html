@@ -4,7 +4,7 @@
     <div class="heroimg"></div>
     <div class="wrap herocontent">
       <h1>Find a PG you can <em>trust.</em></h1>
-      <form class="location-search" action="/explore" role="search">
+      <form class="location-search home-search" autocomplete="off" action="/explore" role="search">
         {% include "places.html" %}
       </form>
     </div>
@@ -32,11 +32,11 @@
         {% for p in preview %}
         {% if key=='recent' %}
           <a class="recent-home" id="recent-{{p.id}}" data-home-id="{{p.id}}" href="{{url_for('detail',pid=p.id,unit=p.preferred_room or p.offer_id or none,move_in=p.travel_date or none,from_group='recent')}}">
-            <img src="{{p.cover}}" loading="lazy" alt="">
+            <img src="{{p.cover|asset}}" loading="lazy" alt="">
             <span><b>{{p.name}}</b><small>{{p.sharing}}{% if p.selected_unit %} · Room {{p.selected_unit.number}}{% endif %}{{' · ' ~ p.travel_date if p.travel_date}}</small>
             {% if p.bookable %}<small>₹{{p.rent|rupees}}/mo · ₹{{p.initial|rupees}} upfront</small>{% else %}<small>Review availability</small>{% endif %}{% if p.price_changed %}<small>Price changed</small>{% endif %}</span>
           </a>
-        {% else %}{{card(p,key=='recommended' and loop.index<=3,key)}}{% endif %}
+        {% else %}{{card(p,key=='recommended' and loop.index<=3,key,wide=(key=='featured' and preview|length==1))}}{% endif %}
         {% endfor %}
       </div>
     </section>

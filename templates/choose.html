@@ -12,8 +12,8 @@
 <article class="panel choice unit" id="room-{{r.id}}">
   <div class="unit-description">
     {% set photo=r.photos[0].path if r.photos else p.cover %}
-    {% if photo and (not p.portfolio or loop.first) %}<button class="photo-open unit-photos" data-photo="{{photo}}" aria-label="Open accommodation photograph"><img src="{{photo}}" alt="{{r.category if r.photos else 'Property photo'}}"><small>{{'Room photo' if r.photos else 'Property photo'}}</small></button>{% endif %}
-    {% for ph in r.photos[1:] %}<button class="outline" data-photo="{{ph.path}}">Photo {{loop.index+1}}</button>{% endfor %}
+    {% if photo and (not p.portfolio or loop.first) %}<button class="photo-open unit-photos" data-photo="{{photo|asset}}" aria-label="Open accommodation photograph"><img src="{{photo|asset}}" alt="{{r.category if r.photos else 'Property photo'}}"><small>{{'Room photo' if r.photos else 'Property photo'}}</small></button>{% endif %}
+    {% for ph in r.photos[1:] %}<button class="outline" data-photo="{{ph.path|asset}}">Photo {{loop.index+1}}</button>{% endfor %}
     <h2>{{r.category}}</h2>
     <p>{{icon('bed',18)}} Room {{r.number}} · {{r.sharing}} sharing</p>
     <div class="amenities">{% for f in r.facilities.split(',') if f %}<span>{{icon('check',15)}} {{f}}</span>{% endfor %}</div>

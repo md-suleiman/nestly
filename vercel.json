@@ -2,11 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "flask",
   "buildCommand": "python build.py",
-  "headers": [
-    {
-      "source": "/static/(.*)",
-      "headers": [{"key": "Cache-Control", "value": "public, max-age=86400"}]
-    }
-  ],
   "regions": ["sin1"]
 }

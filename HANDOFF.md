@@ -1,5 +1,13 @@
 # Nestly handoff
 
+## Discovery refinements · after PR #9
+
+- [x] Restore rounded icon navigation with independent centring and scroll reveal. Keep the account menu, booking shortcuts and private activity. Check the shared filter panel in both Home and Explore, including focus, Reset, Back and mobile scrolling.
+- [x] Version public assets by deployment, including the CSS font, hero and select indicator. One day of public caching applies only to static files. Keep private responses uncached.
+- [x] Run 72 automated checks and verify a restore plus two build rehearsals on disposable PostgreSQL. No schema, catalogue or payment changes.
+- Before release, run the browser commands below and in README. Check the deployed Git SHA on the Vercel alias, repeat the private catalogue booking flow and compare fresh and returning browser loads. Keep screenshots and backups outside Git.
+- To roll back, promote the previous production deployment at 646e7b854216723c7a95682200de2c4a06a7fda4. Preserve live records.
+
 ## Marketplace interface · after PR #8
 
 - [x] Start from 19a10d5. The existing deployment of that commit is the rollback point. No changes to schema, payment processing, Trust Score weights or inventory.

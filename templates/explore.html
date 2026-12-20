@@ -6,43 +6,8 @@
   <form action="/explore" class="filters" autocomplete="off" role="search">
     <div class="location-search">{% include "places.html" %}</div>
     {% if portfolio and a.collection %}<input type="hidden" name="collection" value="{{a.collection}}">{% endif %}
-    <details class="filter-panel" {{'open' if a.filters}}>
-      <summary>{{icon('filter',18)}} Filters</summary>
-      <div class="filter-body" role="group" aria-labelledby="filter-heading">
-        <div class="line"><h2 id="filter-heading">Filters</h2><button type="button" data-close-filters class="textbtn" aria-label="Close filters">×</button></div>
-        <div class="filter-options">
-          <label>Monthly budget (₹)<input type="number" name="rent" min="0" max="10000000" value="{{a.rent}}" placeholder="Any"></label>
-          {% for k,choices in preferences.items() if k=='sharing' %}
-          <label>{{'Room sharing' if k=='sharing' else 'Who can stay'}}<select name="{{k}}"><option value="">Any</option>{% for v in choices %}<option {{'selected' if a.get(k)==v}}>{{v}}</option>{% endfor %}</select></label>
-          {% endfor %}
-        </div>
-        <fieldset class="preference"><legend>Who can stay</legend>
-          {% for value in [''] + preferences.gender|list %}
-            <label><input type="radio" name="gender" value="{{value}}" {{'checked' if a.get('gender','')==value}}><span>{{value or 'Any'}}</span></label>
-          {% endfor %}
-        </fieldset>
-        <div class="filter-options">
-          <label>Minimum Trust Score<input type="number" min="0" max="100" name="score" value="{{a.score}}" placeholder="Any"></label>
-          <div class="checks availability">
-          {% if not portfolio %}<label><input type="checkbox" name="available" value="1" {{'checked' if a.available}}>Available rooms</label>{% endif %}
-          <label><input type="checkbox" name="bookable" value="1" {{'checked' if a.bookable}}>{{'Beds available' if portfolio else 'Bookable beds'}}</label>
-          {% if a.collection!='featured' %}<label><input name="featured" type="checkbox" value="1" {{'checked' if a.featured}}>Featured only</label>{% endif %}
-        </div>
-        </div>
-        <h3>Amenities</h3>
-        <div class="checks">
-          {% for f in facilities %}<label><input name="facility" type="checkbox" value="{{f}}" {{'checked' if f in a.getlist('facility')}}>{{f}}</label>{% endfor %}
-        </div>
-        <div class="filter-options">
-          <label>Calculate distance from<select name="origin"><option value="">{{'Current location' if a.lat else 'Choose locality'}}</option>{% for l in localities %}<option {{'selected' if a.origin==l}}>{{l}}</option>{% endfor %}</select></label>
-          <label>Straight-line distance (km)<input type="number" name="distance" min="0" max="20000" step="any" value="{{a.distance}}" placeholder="Any"></label>
-        </div>
-        <input type="hidden" name="lat" value="{{a.lat}}"><input type="hidden" name="lon" value="{{a.lon}}">
-        <button type="button" class="textbtn" data-near>{{icon('cross',16)}} Use my location</button>
-        <small id="geostatus" role="status"></small>
-        <div class="actions"><a class="textbtn" href="/explore">Reset</a><button>Apply filters</button></div>
-      </div>
-    </details>
+    {% set selected_facilities = a.getlist('facility') %}
+    {% include "filter_panel.html" %}
     <label class="sort">Sort by<select name="sort" data-autosubmit>
       {% if portfolio and a.collection %}<option value="">Collection order</option>{% endif %}
       {% for value,label in [('trust','Trust Score'),('price','Lowest rent'),('price_desc','Highest rent'),('initial','Lowest initial cost'),('distance','Nearest first')] %}<option value="{{value}}" {{'selected' if a.sort==value}}>{{label}}</option>{% endfor %}

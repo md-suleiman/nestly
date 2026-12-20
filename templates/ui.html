@@ -82,12 +82,13 @@
   </form>
 {% endmacro %}
 
-{% macro card(p,eager=false,group=none) %}
+{% macro card(p,eager=false,group=none,wide=false) %}
   {% set details=url_for('detail',pid=p.id,from_group=group,unit=p.offer_id or p.preferred_room or none,move_in=p.travel_date|default(move_date) or none) %}
   <article class="pgcard" data-home-id="{{p.id}}" {% if request.endpoint=='explore' %}id="home-{{p.id}}"{% elif group %}id="{{group}}-{{p.id}}"{% endif %}>
     <div class="photo-wrap">
       <a class="cardphoto" href="{{details}}" aria-label="View {{p.name}}">
-        {% if p.cover %}<img loading="{{'eager' if eager else 'lazy'}}" decoding="async" src="{{p.cover}}" alt="Accommodation at {{p.name}}">{% else %}<span>Photo unavailable</span>{% endif %}
+        {% if p.cover %}<img loading="{{'eager' if eager else 'lazy'}}" decoding="async" src="{{p.cover|asset}}" alt="Accommodation at {{p.name}}">{% else %}<span>Photo unavailable</span>{% endif %}
+        {% if wide and p.gallery %}<img class="second-view" loading="lazy" decoding="async" src="{{p.gallery[0].path|asset}}" alt="">{% endif %}
         {% if p.demo and not p.portfolio %}<b class="fiction">Illustrative</b>{% endif %}
         {% if p.featured and group!="featured" %}<b class="feature">{{icon("spark",13)}} Featured</b>{% endif %}
       </a>

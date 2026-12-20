@@ -7,9 +7,9 @@
     <meta name="theme-color" content="#164b3d">
     <title>
       {% block title %}Find your student home{% endblock %} · Nestly</title>
-    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
-    <link rel="preload" href="/static/fonts/dm-sans.ttf" as="font" type="font/ttf" crossorigin>
-    {% if request.endpoint=='home' %}<link rel="preload" as="image" href="/static/images/hero.jpg">{% endif %}
+    <link rel="icon" href="{{'/static/favicon.svg'|asset}}" type="image/svg+xml">
+    <link rel="preload" href="{{'/static/fonts/dm-sans.ttf'|asset}}" as="font" type="font/ttf" crossorigin>
+    {% if request.endpoint=='home' %}<link rel="preload" as="image" href="{{'/static/images/hero.jpg'|asset}}">{% endif %}
     {% set revision = '?v=' ~ asset_version if asset_version else '' %}
     {% for style in ['style','product','market'] %}<link rel="stylesheet" href="/static/{{style}}.css{{revision}}">{% endfor %}
     {% for script in ['product','app'] %}<script defer src="/static/{{script}}.js{{revision}}"></script>{% endfor %}
@@ -29,9 +29,9 @@
           </svg>Nestly<span>.</span></a>
           {% set current = 'home' if request.endpoint=='home' else 'compare' if request.endpoint=='compare' else 'explore' if request.endpoint in ('explore','detail','stay.rooms','stay.checkout','portfolio.checkout') else '' %}
           <nav aria-label="Primary navigation">
-            <a href="/" {{'aria-current=page' if current=='home'}}>Home</a>
-            <a href="/explore" {{'aria-current=page' if current=='explore'}}>Explore PGs</a>
-            <a href="/compare" data-compare-link {{'aria-current=page' if current=='compare'}}>Compare<span data-count>{{comparison|length if comparison}}</span></a>
+            <a href="/" {{'aria-current=page' if current=='home'}}>{{icon('home',18)}}Home</a>
+            <a href="/explore" {{'aria-current=page' if current=='explore'}}>{{icon('compass',18)}}Explore PGs</a>
+            <a href="/compare" data-compare-link {{'aria-current=page' if current=='compare'}}>{{icon('compare',18)}}Compare<span data-count>{{comparison|length if comparison}}</span></a>
           </nav>
           <div class="account">
             {% if not me and portfolio %}<a href="/my-stays" class="activity-link" {% if not has_activity %}hidden{% endif %}>My activity</a>{% endif %}
@@ -94,8 +94,18 @@
         <div class="viewer-tools"><button data-step="-1" aria-label="Previous photo">←</button><span aria-live="polite"></span><button data-step="1" aria-label="Next photo">→</button></div>
       </dialog>
       <footer>
-        <div class="wrap line">
-          <b>Nestly<span>.</span></b><a href="/trust">How Trust Scores work</a>
+        <div class="wrap site-footer">
+          <div class="footer-brand"><b>Nestly<span>.</span></b>
+            <span>Find, compare and book your student home.</span>
+          </div>
+          <div class="footer-links">
+            <a href="/explore">Explore PGs</a>
+            <a href="/trust">How Trust Scores work</a>
+            {% if not me or me.role=='owner' %}
+            <a href="{{'/owner/new' if me else '/register?role=owner'}}">List your property</a>
+            {% endif %}
+          </div>
+          <small>© {{copyright_year}} Nestly</small>
         </div>
       </footer>
     </body>

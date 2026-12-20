@@ -38,6 +38,27 @@ class ProductionBoundary(TestCase):
         self.app=module.app
         self.app.testing=True
 
+    def test_static_cache_is_limited_to_public_assets(self):
+        c = self.app.test_client()
+        for path in ("/static/market.css?v=1", "/static/product.js?v=1",
+                     "/static/images/hero.jpg", "/static/fonts/dm-sans.ttf"):
+            with c.get(path) as result:
+                self.assertEqual(result.status_code, 200)
+                self.assertTrue(result.cache_control.public)
+                self.assertEqual(result.cache_control.max_age, 86400)
+                self.assertNotIn("Set-Cookie", result.headers)
+                etag = result.headers["ETag"]
+            with c.get(path, headers={"If-None-Match": etag}) as cached:
+                self.assertEqual(cached.status_code, 304)
+                self.assertEqual(cached.cache_control.max_age, 86400)
+        for path in ("/", "/login", "/dashboard", "/static/images/room1.jpg",
+                     "/static/missing.jpg"):
+            with c.get(path) as result:
+                self.assertTrue(result.cache_control.private, path)
+                self.assertTrue(result.cache_control.no_store, path)
+                if path.startswith("/static/"):
+                    self.assertEqual(result.status_code, 404)
+
     def post(self,c,url,status=302,**data):
         c.get("/")
         with c.session_transaction() as s:

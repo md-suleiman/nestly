@@ -66,7 +66,17 @@ if (REMOTE or HOSTED) and not secret:
 app = Flask(__name__)
 app.jinja_env.filters["rupees"] = rupees
 # Version styles and scripts across releases. Private pages keep no-store.
-app.jinja_env.globals["asset_version"] = os.environ.get("VERCEL_GIT_COMMIT_SHA", "")[:12]
+asset_version = os.environ.get("VERCEL_GIT_COMMIT_SHA", "")[:12]
+app.jinja_env.globals["asset_version"] = asset_version
+
+
+@app.template_filter()
+def asset(path):
+    """Only revision public files. User uploads and evidence retain their own routes."""
+    if asset_version and isinstance(path, str) and path.startswith("/static/"):
+        return f"{path}?v={asset_version}"
+    return path
+
 app.register_blueprint(housing.bp)
 if PORTFOLIO:
     app.register_blueprint(portfolio.bp)
@@ -186,7 +196,10 @@ def headers(r):
     r.headers["Referrer-Policy"] = "same-origin"
     r.headers["Content-Security-Policy"] = "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
     r.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(self)"
-    if request.endpoint != "static":
+    # On Vercel Flask can serve /static directly and override the edge headers.
+    if request.endpoint == "static" and r.status_code in (200, 304) and not DEMO:
+        r.headers["Cache-Control"] = "public, max-age=86400"
+    else:
         r.headers["Cache-Control"] = "private, no-store"
     return r
 
@@ -209,6 +222,7 @@ def move_date():
 @app.context_processor
 def shared():
     return dict(
+        copyright_year=today()[:4],
         me=g.get("user"),
         practice_account=shared_account(g.get("user")),
         demo=DEMO,

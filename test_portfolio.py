@@ -348,6 +348,22 @@ class Portfolio(TestCase):
         self.assertTrue(self.c.get("/selections").json["activity"])
         self.assertIn("What is the rent?",self.page("/my-stays"))
 
+    def test_shared_discovery_filters_and_single_search(self):
+        panels=[]
+        for url in ("/", "/explore"):
+            html=self.page(url)
+            form=html.split('role="search"',1)[1].split('</form>',1)[0]
+            self.assertEqual(form.count('name="q"'),1)
+            self.assertNotIn('name="move_in"',form)
+            panel=form.split('class="filter-panel"',1)[1].split('</details>',1)[0]
+            for key in ('rent','sharing','gender','bookable','score','facility','origin','distance'):
+                self.assertIn(f'name="{key}"',panel)
+            panels.append(panel)
+            footer=html.split('<footer>')[1]
+            for link in ('/trust','/explore','/register?role=owner'):
+                self.assertIn(f'href="{link}"',footer)
+        self.assertEqual(*panels)
+
     def test_primary_navigation_for_empty_and_selected_comparison(self):
         for url in ("/", "/explore", "/compare"):
             nav=self.page(url).split("<nav ")[1].split("</nav>")[0]

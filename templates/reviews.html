@@ -86,10 +86,10 @@
       {{deposit_note(r,p)}}
       {% endif %}
       {% if p.portfolio and r.photo %}
-        <button class="review-photo" data-photo="{{r.photo.path}}"><img loading="lazy" src="{{r.photo.path}}" alt="Photo from {{p.name}}">View photo</button>
+        <button class="review-photo" data-photo="{{r.photo.path|asset}}"><img loading="lazy" src="{{r.photo.path|asset}}" alt="Photo from {{p.name}}">View photo</button>
       {% elif not p.demo %}
         {% for ph in p.photos if ph.source=='resident' and ph.uploader==r.student %}
-          <button type="button" class="review-photo" data-photo="{{ph.path}}"><img loading="lazy" src="{{ph.path}}" alt="{{ph.caption or 'Resident photograph'}}">Photo by this resident · {{ph.created}}</button>
+          <button type="button" class="review-photo" data-photo="{{ph.path|asset}}"><img loading="lazy" src="{{ph.path|asset}}" alt="{{ph.caption or 'Resident photograph'}}">Photo by this resident · {{ph.created}}</button>
         {% endfor %}
       {% endif %}
       <details class="rating-detail"><summary>Detailed ratings{{' and deposit' if not issue}}</summary>
